@@ -33,15 +33,14 @@ public class GetMachinerySummaryQueryHandler(
             Performance: summary.Performance,
             MarketDemandAvailable: summary.MarketDemandAvailable,
             MarketDemand: summary.MarketDemand,
+            MarketDemandLevel: summary.MarketDemandLevel,
+            MarketDemandLevelOther: summary.MarketDemandLevelOther,
             Proprietor: summary.Proprietor,
             Owner: summary.Owner,
             MachineAddress: summary.MachineAddress,
             Latitude: summary.Latitude,
             Longitude: summary.Longitude,
             Obligation: summary.Obligation,
-            Other: summary.Other,
-            Assignment: summary.Assignment,
-            ValuationPurpose: summary.ValuationPurpose,
-            PropertyCharacteristics: summary.PropertyCharacteristics);
+            Other: summary.Other);
     }
 }

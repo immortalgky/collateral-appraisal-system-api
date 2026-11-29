@@ -72,4 +72,14 @@ public class CondoSummaryTemplateTests
 
         CollateralCell(html).Should().Be("<td>ห้องชุดเลขที่ 312/429 ชั้นที่ 31</td>").And.NotContain("- ");
     }
+
+    [Fact]
+    public async Task The_condo_building_block_has_no_construction_year_row_and_still_prints_the_age_and_height()
+    {
+        var tpl = "{{ include 'partials/book-funcs' }}{{ cd = model.condo_section }}{{ include 'partials/book-condo-s3' }}";
+        var html = await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance).RenderRawAsync(tpl,
+            new AppraisalSummaryModel { CondoSection = new Reporting.Application.Models.Sections.CondoSection { CondoName = "ตัวอย่างคอนโด", BuildingAge = 2 } }, CancellationToken.None);
+
+        html.Should().Contain("ชื่ออาคารชุด").And.Contain("อายุอาคาร / ความสูง").And.NotContain("ปีที่สร้าง");   // the system has no input for the construction year
+    }
 }

@@ -12,7 +12,7 @@ namespace Reporting.Application.Features.ReportJobs;
 /// Returning 404 (rather than 403) for foreign jobs avoids leaking that the jobId exists at all.
 ///
 /// Returns:
-///   200  { jobId, reportTypeKey, entityId, status, requestedAt, startedAt, completedAt, fileSizeBytes, durationMs, errorMessage }
+///   200  { jobId, reportTypeKey, entityId, status, requestedAt, startedAt, completedAt, fileSizeBytes, durationMs, errorMessage, fileName }
 ///   404  job not found, or belongs to a different user
 ///   401  unauthenticated
 /// </summary>
@@ -63,6 +63,7 @@ public sealed class GetReportJobStatusEndpoint : ICarterModule
             fileSizeBytes = job.FileSizeBytes,
             durationMs = job.DurationMs,
             errorMessage = job.ErrorMessage,
+            fileName = job.FileName,
         });
     }
 }

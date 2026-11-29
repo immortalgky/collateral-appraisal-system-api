@@ -22,6 +22,8 @@ public class MachineryAppraisalSummary : Entity<Guid>
     public string? Performance { get; private set; }
     public bool? MarketDemandAvailable { get; private set; }
     public string? MarketDemand { get; private set; }
+    public string? MarketDemandLevel { get; private set; } // 01 สูง, 02 ปานกลาง, 03 ต่ำ, 99 อื่นๆ
+    public string? MarketDemandLevelOther { get; private set; } // free text when level = 99
 
     // Section 3.3 — Rights & Legal
     public string? Proprietor { get; private set; }
@@ -31,12 +33,6 @@ public class MachineryAppraisalSummary : Entity<Guid>
     public decimal? Longitude { get; private set; }
     public string? Obligation { get; private set; }
     public string? Other { get; private set; }
-
-    // Section 1 — Book Intro (report-only free text; 1.3 dates are derived from the
-    // appointment elsewhere and are intentionally not stored here)
-    public string? Assignment { get; private set; } // 1.1 การมอบหมาย
-    public string? ValuationPurpose { get; private set; } // 1.2 วัตถุประสงค์ในการประเมินมูลค่าทรัพย์สิน
-    public string? PropertyCharacteristics { get; private set; } // 1.4 ลักษณะทรัพย์สินที่ประเมินมูลค่า
 
     private MachineryAppraisalSummary()
     {
@@ -66,6 +62,8 @@ public class MachineryAppraisalSummary : Entity<Guid>
         string? performance = null,
         bool? marketDemandAvailable = null,
         string? marketDemand = null,
+        string? marketDemandLevel = null,
+        string? marketDemandLevelOther = null,
         // Section 3.3 — Rights & Legal
         string? proprietor = null,
         string? owner = null,
@@ -73,11 +71,7 @@ public class MachineryAppraisalSummary : Entity<Guid>
         decimal? latitude = null,
         decimal? longitude = null,
         string? obligation = null,
-        string? other = null,
-        // Section 1 — Book Intro
-        string? assignment = null,
-        string? valuationPurpose = null,
-        string? propertyCharacteristics = null)
+        string? other = null)
     {
         // Section 3.1
         if (inIndustrial is not null) InIndustrial = inIndustrial;
@@ -92,6 +86,8 @@ public class MachineryAppraisalSummary : Entity<Guid>
         if (performance is not null) Performance = performance;
         if (marketDemandAvailable.HasValue) MarketDemandAvailable = marketDemandAvailable.Value;
         if (marketDemand is not null) MarketDemand = marketDemand;
+        if (marketDemandLevel is not null) MarketDemandLevel = marketDemandLevel;
+        if (marketDemandLevelOther is not null) MarketDemandLevelOther = marketDemandLevelOther;
 
         // Section 3.3
         if (proprietor is not null) Proprietor = proprietor;
@@ -101,10 +97,5 @@ public class MachineryAppraisalSummary : Entity<Guid>
         if (longitude.HasValue) Longitude = longitude.Value;
         if (obligation is not null) Obligation = obligation;
         if (other is not null) Other = other;
-
-        // Section 1
-        if (assignment is not null) Assignment = assignment;
-        if (valuationPurpose is not null) ValuationPurpose = valuationPurpose;
-        if (propertyCharacteristics is not null) PropertyCharacteristics = propertyCharacteristics;
     }
 }

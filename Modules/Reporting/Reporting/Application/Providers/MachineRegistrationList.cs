@@ -25,11 +25,12 @@ internal static partial class MachineRegistrationList
         var entries = new List<string>();
         for (var i = 0; i < numbers.Count;)
         {
-            var first = Parse(numbers[i]);
+            var first = MachineRegistrationFormatter.IsRange(numbers[i]) ? null : Parse(numbers[i]);
             var last = i;
             if (first is not null)
             {
                 while (last + 1 < numbers.Count
+                       && !MachineRegistrationFormatter.IsRange(numbers[last + 1])
                        && Parse(numbers[last + 1]) is { } next
                        && next.Prefix == first.Value.Prefix
                        && next.Digits.Length == first.Value.Digits.Length
@@ -37,7 +38,7 @@ internal static partial class MachineRegistrationList
                     last++;
             }
 
-            entries.Add(last > i ? $"{numbers[i]} ถึง {Parse(numbers[last])!.Value.Digits}" : numbers[i]);
+            entries.Add(last > i ? $"{numbers[i]} ถึง {Parse(numbers[last])!.Value.Digits}" : MachineRegistrationFormatter.Format(numbers[i])!);
             i = last + 1;
         }
         return entries;

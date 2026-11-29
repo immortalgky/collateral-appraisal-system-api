@@ -11,7 +11,7 @@ public class BookCondoTransportTests
 {
     private static Task<string> RenderCondoAsync(CondoSection condo) =>
         new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance)
-            .RenderRawAsync("{{ include 'partials/book-flow-condo' }}",
+            .RenderRawAsync("{{ include 'partials/book-flow-main' }}",
                 new AppraisalSummaryModel { CondoSection = condo }, CancellationToken.None);
 
     [Fact]

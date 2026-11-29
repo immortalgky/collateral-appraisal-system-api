@@ -1,0 +1,16 @@
+
+<div class="bk-keep">
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.1</span><span>ที่ตั้งทรัพย์สินที่ประเมิน</span></div>
+{{ pic = appx_img 'BRIEF_MAP' 'DETAILED_MAP' 'EARTH_MAP' }}{{ if pic && pic.img_src }}<div class="bk-img"><img alt="" src="{{ pic.img_src }}"/>{{ if pic.caption }}<div class="cap">{{ pic.caption }}</div>{{ end }}</div>{{ end }}
+<div class="vk">
+  {{ addr = '' }}
+  {{ if model.collateral_address }}{{ addr = model.collateral_address }}{{ else if model.collateral_location }}{{ addr = model.collateral_location }}{{ end }}
+  {{ if addr == '' }}{{ for ls in model.all_lands }}{{ addr = addr == '' ? (place ls) : addr + "\n" + (place ls) }}{{ end }}{{ end }}
+  {{ vk 'ที่ตั้ง' addr }}{{ if mx_mac }}
+  {{ vk 'สถานที่ตั้งเครื่องจักร' ms.machine_location }}{{ end }}
+  {{ for ls in model.all_lands }}{{ vk ('พิกัด' + (lsuf ls (for.index + 1))) (gps ls.latitude ls.longitude) }}{{ end }}
+  {{ for ls in model.all_lands }}{{ vk ('ระยะห่างจากถนนสายหลัก' + (lsuf ls (for.index + 1))) (fx ls.distance_from_main_road) 'เมตร' }}{{ end }}
+</div>
+</div>
+
+{{ if model.all_lands.size > 0 }}{{ include 'partials/book-land-location' }}{{ end }}

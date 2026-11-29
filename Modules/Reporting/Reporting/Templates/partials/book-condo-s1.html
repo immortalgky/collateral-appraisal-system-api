@@ -1,0 +1,44 @@
+<div class="bk-keep">
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.1</span><span>ที่ตั้งทรัพย์สินที่ประเมิน</span></div>
+{{ pic = appx_img 'BRIEF_MAP' 'DETAILED_MAP' 'EARTH_MAP' }}{{ if pic && pic.img_src }}<div class="bk-img"><img alt="" src="{{ pic.img_src }}"/>{{ if pic.caption }}<div class="cap">{{ pic.caption }}</div>{{ end }}</div>{{ end }}
+<div class="vk">
+  {{ addr = model.collateral_address ?? model.collateral_location }}
+  {{ vk 'ที่ตั้ง' addr }}{{ if mx_mac }}
+  {{ vk 'สถานที่ตั้งเครื่องจักร' ms.machine_location }}{{ end }}
+  {{ vk 'พิกัด' ((gps cd.latitude cd.longitude) ?? model.gps) }}
+  {{ vk 'ระยะห่างจากถนนสายหลัก' cd.distance_text }}
+</div>
+</div>
+<div class="bk-keep">
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.2</span><span>สภาพแวดล้อมและการใช้ประโยชน์</span></div>
+<div class="vk">
+  {{ vk 'สภาพแวดล้อม' cd.environment }}
+  {{ cp = cplan cd.urban_planning_color cd.land_type }}{{ if cp }}{{ vk 'ผังเมือง' cp }}{{ end }}
+  {{ vk 'การใช้ประโยชน์ที่ดิน' cd.utilization }}
+</div>
+</div>
+<div class="bk-keep">
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.3</span><span>การคมนาคม</span></div>
+<div class="vk">
+  {{ vk 'ถนนผ่านหน้าโครงการ' (cd.road_pass_in_front_of_land ? cd.road_pass_in_front_of_land : cd.located_on_road) }}
+  {{ vk 'ซอย' cd.soi }}
+  {{ vk 'ระยะห่างจากถนนสายหลัก' cd.distance_text }}
+  {{ vk 'การเดินทาง' cd.transportation_access_type }}
+</div>
+</div>
+<div class="bk-keep">
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.4</span><span>ระบบสาธารณูปโภคผ่านหน้าทรัพย์สิน</span></div>
+<div class="vk">{{ vk 'สาธารณูปโภค' cd.public_utility }}</div>
+</div>
+<div class="bk-keep">
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.5</span><span>ปัญหาสภาพแวดล้อมบริเวณใกล้เคียงที่มีผลกระทบต่อทรัพย์สิน</span></div>
+<div class="vk">
+  {{ env_probs cd }}
+</div>
+</div>
+<div class="bk-keep">
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.6</span><span>การตรวจสอบตำแหน่งที่ตั้งทรัพย์สิน</span></div>
+<div class="vk">
+  {{ vk 'ตำแหน่งห้องชุด' ((cb (cd.position_correct == true) 'ถูกต้อง') + (cb (cd.position_correct == false) 'ไม่ถูกต้อง') + (cd.position_correct == false && cd.position_remark != null && (cd.position_remark | string.strip) != '' ? '<span class="rm">หมายเหตุ : ' + cd.position_remark + '</span>' : '')) }}
+</div>
+</div>

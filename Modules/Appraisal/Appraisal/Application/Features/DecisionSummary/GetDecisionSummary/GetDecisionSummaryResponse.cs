@@ -47,5 +47,11 @@ public record GetDecisionSummaryResponse(
     IReadOnlyList<BlockApproachMatrixRow>? BlockApproachMatrix,
     IReadOnlyList<BlockModelPriceRow>? BlockModelPrices,
     ConstructionSummaryData? ConstructionSummary,
-    DateTime? AppraisalDate
+    DateTime? AppraisalDate,
+
+    // ทุนประกันภัยเครื่องจักร, separate from BuildingInsurance / BuildingInsuranceReview (buildings + condos only).
+    // MachineryInsurance is computed live; MachineryInsuranceReview is the stored figure. Null = no priced machinery
+    // (always null for a block appraisal).
+    decimal? MachineryInsurance = null,
+    decimal? MachineryInsuranceReview = null
 );

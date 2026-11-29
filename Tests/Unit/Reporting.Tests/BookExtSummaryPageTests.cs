@@ -56,11 +56,11 @@ public class BookExtSummaryPageTests
     }
 
     [Fact]
-    public async Task A_row_with_no_value_is_left_out_but_the_city_plan_row_stays_with_a_red_dash()
+    public async Task A_row_with_no_value_is_left_out_but_the_city_plan_row_stays_with_a_plain_dash()
     {
         var html = await PageAsync(new AppraisalSummaryModel { IsExternal = true, CustomerName = "นายลูกค้า ตัวอย่าง" });
 
-        html.Should().Contain("ชื่อลูกค้า").And.Contain("<span class=\"l\">ข้อจำกัดทางผังเมือง</span><span class=\"c\">:</span><span class=\"v\"><span class=\"na\">-</span></span>")
+        html.Should().Contain("ชื่อลูกค้า").And.Contain("<span class=\"l\">ข้อจำกัดทางผังเมือง</span><span class=\"c\">:</span><span class=\"v\">-</span>")
             .And.NotContain("วันที่ประเมินมูลค่า").And.NotContain("วัตถุประสงค์").And.NotContain("หลักเกณฑ์").And.NotContain("ที่ตั้งทรัพย์สิน").And.NotContain("รายละเอียดทรัพย์สิน")
             .And.NotContain("ผู้ถือกรรมสิทธิ์").And.NotContain("ภาระผูกพัน").And.NotContain("การรอนสิทธิ").And.NotContain("วิธีการประเมินมูลค่า").And.NotContain("bk-valbox");
     }
@@ -79,7 +79,7 @@ public class BookExtSummaryPageTests
         html.Should().Contain("<div>ทรัพย์สินที่ประเมินมูลค่า เป็นที่ดินพร้อมสิ่งปลูกสร้าง จำนวน 1 รายการ บนที่ดิน ประกอบด้วย</div>")
             .And.Contain("<div class=\"pb\"><b>ที่ดิน</b> ประกอบด้วยเอกสารสิทธิ์ จำนวน 1 ฉบับ ได้แก่ โฉนดที่ดินเลขที่ 12345</div>")
             .And.Contain("<div class=\"pl\">เนื้อที่ดินรวมตามเอกสารสิทธิ์ 1 ไร่ 0 งาน 0 ตารางวา <span style=\"white-space:nowrap\">(หรือ 400 ตารางวา)</span></div>")
-            .And.Contain("<div class=\"pb\"><b>สิ่งปลูกสร้าง</b> จำนวน 2 รายการ และส่วนพัฒนาอื่นๆ (ดูรายละเอียดตามหัวข้อ 3.2)</div>")
+            .And.Contain("<div class=\"pb\"><b>สิ่งปลูกสร้าง</b> จำนวน 2 รายการ และส่วนพัฒนาอื่นๆ (ดูรายละเอียดตามหัวข้อ 4.2)</div>")
             .And.Contain("<div class=\"pl\">บ้านเดี่ยว 3 ชั้น แบบ A1 จำนวน 2 หลัง</div>").And.Contain("<div class=\"pl\">โรงจอดรถ 1 ชั้น จำนวน 1 หลัง</div>")
             .And.NotContain("ห้องชุด</b>").And.NotContain("เครื่องจักร</b>");
     }
@@ -91,7 +91,7 @@ public class BookExtSummaryPageTests
 
         var html = await PageAsync(m);
 
-        html.Should().Contain("<b>ที่ดิน</b> ประกอบด้วยเอกสารสิทธิ์ จำนวน 50 ฉบับ ได้แก่ โฉนดที่ดิน จำนวน 48 ฉบับ และ น.ส.3 ก. จำนวน 2 ฉบับ (ไม่ระบุเลขที่ 1 ฉบับ) (รายละเอียดตามข้อ 2.1)");
+        html.Should().Contain("<b>ที่ดิน</b> ประกอบด้วยเอกสารสิทธิ์ จำนวน 50 ฉบับ ได้แก่ โฉนดที่ดิน จำนวน 48 ฉบับ และ น.ส.3 ก. จำนวน 2 ฉบับ (ไม่ระบุเลขที่ 1 ฉบับ) (รายละเอียดตามข้อ 3.1)");
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public class BookExtSummaryPageTests
     [Fact]
     public void Eviction_reads_the_stored_text_with_its_remark_and_ไม่มี_when_none_is_recorded()
     {
-        LetterOwnerRows.LandEvictions(Lands(Land("1", eviction: "ทางภาระจำยอม", remark: "ผ่านด้านทิศเหนือ"))).Should().Be("ทางภาระจำยอม");   // the typed remark is not on this page (it stays in 2.2)
+        LetterOwnerRows.LandEvictions(Lands(Land("1", eviction: "ทางภาระจำยอม", remark: "ผ่านด้านทิศเหนือ"))).Should().Be("ทางภาระจำยอม");   // the typed remark is not on this page (it stays in 3.2)
         LetterOwnerRows.LandEvictions(Lands(Land("1"))).Should().Be("ไม่มี");
         LetterOwnerRows.LandEvictions(Lands(Land("1", eviction: " - "), Land("2"))).Should().Be("ไม่มี");   // every deed none
         LetterOwnerRows.LandEvictions(new AppraisalSummaryModel()).Should().BeNull();
@@ -176,7 +176,7 @@ public class BookExtSummaryPageTests
 
         // 12 deeds: 6 with one entry, 5 with another, 1 with none; the one with none is not counted
         var many = Enumerable.Range(1, 12).Select(i => Land(i.ToString(), eviction: i <= 6 ? "ทางภาระจำยอม" : i <= 11 ? "สิทธิเหนือพื้นดิน" : null)).ToArray();
-        LetterOwnerRows.LandEvictions(Lands(many)).Should().Be("ทางภาระจำยอม จำนวน 6 ฉบับ\nสิทธิเหนือพื้นดิน จำนวน 5 ฉบับ (รายละเอียดตามข้อ 2.2)");
+        LetterOwnerRows.LandEvictions(Lands(many)).Should().Be("ทางภาระจำยอม จำนวน 6 ฉบับ\nสิทธิเหนือพื้นดิน จำนวน 5 ฉบับ (รายละเอียดตามข้อ 3.2)");
 
         // 5 of 50 deeds: the 5 are listed (at most 10 entries), the other 45 are not mentioned
         var fiveOfFifty = Enumerable.Range(1, 50).Select(i => Land(i.ToString(), eviction: i <= 5 ? "ทางภาระจำยอม" : null)).ToArray();

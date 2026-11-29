@@ -38,7 +38,7 @@ public class BookPropertyProblemsTests
     }
 
     private static Task<string> RenderCondoAsync(CondoSection condo) =>
-        RenderAsync("{{ include 'partials/book-flow-condo' }}", new AppraisalSummaryModel { CondoSection = condo });
+        RenderAsync("{{ include 'partials/book-flow-main' }}", new AppraisalSummaryModel { BodyType = "condo", CondoSection = condo });
 
     [Fact]
     public async Task The_condo_prints_other_legal_limitations_as_a_sub_headed_paragraph_after_the_limitation_rows()
@@ -46,7 +46,7 @@ public class BookPropertyProblemsTests
         var html = await RenderCondoAsync(new CondoSection { OtherLegalLimitations = "ภาระจำยอมทางเดินร่วม\nลานจอดรถส่วนกลาง" });
 
         html.Should().Contain("<div class=\"vk-sub\">ข้อจำกัดอื่นๆ ที่พบ</div>")
-            .And.Contain("white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:14px;\">ภาระจำยอมทางเดินร่วม\nลานจอดรถส่วนกลาง</div>");
+            .And.Contain("white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:var(--ind);\">ภาระจำยอมทางเดินร่วม\nลานจอดรถส่วนกลาง</div>");
         html.IndexOf("ข้อจำกัดอื่นๆ ที่พบ", StringComparison.Ordinal).Should().BeGreaterThan(html.IndexOf("แนวเขตป่าไม้", StringComparison.Ordinal));
         html.Should().NotContain("การรอนสิทธิอื่นๆ"); // the new paragraph replaces the old blank write-in row
         html.IndexOf("ข้อจำกัดอื่นๆ ที่พบ", StringComparison.Ordinal).Should().BeLessThan(html.IndexOf("ราคาประเมินราชการห้องชุด", StringComparison.Ordinal));
@@ -163,8 +163,8 @@ public class BookPropertyProblemsTests
     {
         var condo = new CondoSection { PositionCorrect = correct, PositionRemark = remark };
         var flow = await RenderCondoAsync(condo);
-        var mixed = await RenderAsync("{{ include 'partials/book-funcs' }}{{ cd = model.condo_section }}{{ include 'partials/book-mixed-extras' }}",
-            new AppraisalSummaryModel { CondoSection = condo });
+        var mixed = await RenderAsync("{{ include 'partials/book-flow-main' }}",
+            new AppraisalSummaryModel { BodyType = "standard", CondoSection = condo });
 
         foreach (var html in new[] { flow, mixed })
         {
@@ -278,10 +278,10 @@ public class BookPropertyProblemsTests
     public async Task The_condo_fallback_section_4_is_4_1_to_4_3_with_no_expropriation_block()
     {
         var html = await RenderCondoAsync(new CondoSection { IsInExpropriationLine = true, ExpropriationRemark = "ตามแนวถนนสายใหม่" });
-        var s4 = html[html.IndexOf("<span>4.</span>", StringComparison.Ordinal)..];
+        var s4 = html[html.IndexOf("<span>5.</span>", StringComparison.Ordinal)..];
 
-        s4.Should().Contain("<span>4.1</span>").And.Contain("<span>4.2</span>").And.Contain("<span>4.3</span>")
-            .And.NotContain("<span>4.4</span>").And.NotContain("<span>การเวนคืน</span>").And.NotContain("ตามแนวถนนสายใหม่");
+        s4.Should().Contain("<span>5.1</span>").And.Contain("<span>5.2</span>").And.Contain("<span>5.3</span>")
+            .And.NotContain("<span>5.4</span>").And.NotContain("<span>การเวนคืน</span>").And.NotContain("ตามแนวถนนสายใหม่");
     }
 
     [Fact]
@@ -353,14 +353,14 @@ public class BookPropertyProblemsTests
     [Fact]
     public async Task Soil_level_prints_in_metres_relative_to_the_road()
     {
-        var html = await RenderAsync("{{ include 'partials/book-flow-standard' }}",
+        var html = await RenderAsync("{{ include 'partials/book-flow-main' }}",
             new AppraisalSummaryModel { PropertyGroups = [new PropertyGroupDetail { Lands = [new LandSection { SoilLevel = 0.2m }], Buildings = [] }] });
 
         html.Should().Contain("<span class=\"l\">ระดับดิน</span>").And.Contain("ม. เทียบกับถนน").And.NotContain("ซม. เทียบกับถนน");
     }
 
     private static Task<string> RenderStandardAsync(params LandSection[] lands) =>
-        RenderAsync("{{ include 'partials/book-flow-standard' }}", new AppraisalSummaryModel { PropertyGroups = [new PropertyGroupDetail { Lands = lands, Buildings = [] }] });
+        RenderAsync("{{ include 'partials/book-flow-main' }}", new AppraisalSummaryModel { PropertyGroups = [new PropertyGroupDetail { Lands = lands, Buildings = [] }] });
 
     [Fact]
     public async Task Land_physical_description_is_a_sub_headed_paragraph_not_a_row_and_keeps_line_breaks()
@@ -368,7 +368,7 @@ public class BookPropertyProblemsTests
         var html = await RenderStandardAsync(new LandSection { LandDescriptionText = "ที่ดินรูปสี่เหลี่ยมผืนผ้า\nติดถนนคอนกรีตด้านทิศเหนือ" });
 
         html.Should().Contain("<div class=\"vk-sub\">ลักษณะทางกายภาพ</div>")
-            .And.Contain("white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:14px;\">ที่ดินรูปสี่เหลี่ยมผืนผ้า\nติดถนนคอนกรีตด้านทิศเหนือ</div>")
+            .And.Contain("white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:var(--ind);\">ที่ดินรูปสี่เหลี่ยมผืนผ้า\nติดถนนคอนกรีตด้านทิศเหนือ</div>")
             .And.NotContain("<span class=\"l\">ลักษณะทางกายภาพ</span>"); // no longer a label : value row
         html.IndexOf("<div class=\"vk-sub\">ลักษณะทางกายภาพ", StringComparison.Ordinal)
             .Should().BeGreaterThan(html.IndexOf("การให้เช่า", StringComparison.Ordinal)); // after the vk block
@@ -400,10 +400,10 @@ public class BookPropertyProblemsTests
         var html = await RenderStandardAsync(new LandSection { LandDescriptionText = "รูปสี่เหลี่ยม", OtherLegalLimitations = "มีสายไฟฟ้าแรงสูงพาดผ่าน\nอยู่ในเขตปลอดภัย" });
 
         html.Should().Contain("<div class=\"vk-sub\">ข้อจำกัดอื่นๆ ที่พบ</div>")
-            .And.Contain("white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:14px;\">มีสายไฟฟ้าแรงสูงพาดผ่าน\nอยู่ในเขตปลอดภัย</div>")
+            .And.Contain("white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:var(--ind);\">มีสายไฟฟ้าแรงสูงพาดผ่าน\nอยู่ในเขตปลอดภัย</div>")
             .And.NotContain("<span class=\"l\">การรอนสิทธิอื่นๆ");
         html.IndexOf("ข้อจำกัดอื่นๆ ที่พบ", StringComparison.Ordinal).Should().BeGreaterThan(html.IndexOf("ลักษณะทางกายภาพ", StringComparison.Ordinal));
-        html.IndexOf("ข้อจำกัดอื่นๆ ที่พบ", StringComparison.Ordinal).Should().BeLessThan(html.IndexOf("<span>4.</span>", StringComparison.Ordinal));
+        html.IndexOf("ข้อจำกัดอื่นๆ ที่พบ", StringComparison.Ordinal).Should().BeLessThan(html.IndexOf("<span>5.</span>", StringComparison.Ordinal));
     }
 
     [Theory]

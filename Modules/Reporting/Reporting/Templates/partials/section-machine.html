@@ -2,47 +2,7 @@
 {{- func nz; if $0 != null && $0 != ""; ret $0; end; ret "-"; end -}}
 {{ $ms = model.machine_section }}
 
-<div class="section-bar center">1. วัตถุประสงค์และที่ตั้งเครื่องจักร</div>
-
-<div class="pad">
-
-  <div class="numbered">
-    <span class="no">1.1</span>
-    <div class="body">
-      <div class="t">การมอบหมาย</div>
-      <div class="narrative">{{ nz $ms.assignment }}</div>
-    </div>
-  </div>
-
-  <div class="numbered">
-    <span class="no">1.2</span>
-    <div class="body">
-      <div class="t">วัตถุประสงค์ในการประเมินมูลค่าทรัพย์สิน</div>
-      <div class="narrative">{{ nz $ms.valuation_purpose }}</div>
-    </div>
-  </div>
-
-  <!-- FSD: the survey line is prefixed with the appraiser (internal -> bank, external ->
-       appraisal company). Prefix is omitted when the appraiser could not be resolved. -->
-  <div class="numbered">
-    <span class="no">1.3</span>
-    <div class="body">
-      <div class="t">วันที่สำรวจและประเมินมูลค่าทรัพย์สิน</div>
-      <div class="narrative">{{ if model.appraisal_date }}{{ if model.appraiser }}{{ model.appraiser }} {{ end }}ได้ทำการสำรวจ เมื่อวันที่ {{ thai.date model.appraisal_date }}<br/>ประเมินมูลค่าทรัพย์สิน เมื่อวันที่ {{ thai.date model.appraisal_date }}{{ else }}-{{ end }}</div>
-    </div>
-  </div>
-
-  <div class="numbered">
-    <span class="no">1.4</span>
-    <div class="body">
-      <div class="t">ลักษณะทรัพย์สินที่ประเมินมูลค่า</div>
-      <div class="narrative">{{ nz $ms.property_characteristics }}</div>
-    </div>
-  </div>
-
-</div>
-
-<div style="page-break-before:always;"></div>
+{{~ # The 1.1-1.4 intro is the book intro page (partials/book-intro), printed for every book type. ~}}
 
 <div class="section-bar center">2. รายละเอียดเครื่องจักร</div>
 
@@ -62,8 +22,8 @@
   <div class="kv"><span class="k">ณ วันที่ทำการสำรวจเครื่องจักรและอุปกรณ์</span><span class="c">:</span><span class="v"><span class="chk {{ if $ms.installed_in_use_count > 0 }}on{{ end }}"></span> ได้ทำการติดตั้งเสร็จและใช้งานแล้ว จำนวน {{ if $ms.installed_in_use_count != null }}{{ $ms.installed_in_use_count }}{{ else }}-{{ end }} เครื่อง</span></div>
   <div class="kv"><span class="k"></span><span class="c"></span><span class="v"><span class="chk {{ if $ms.wreckage_count > 0 }}on{{ end }}"></span> ประเมินมูลค่าซาก จำนวน {{ if $ms.wreckage_count != null }}{{ $ms.wreckage_count }}{{ else }}-{{ end }} เครื่อง</span></div>
 
-  <div class="kv"><span class="k">จำนวนเครื่องจักรที่ประเมินมูลค่าตามเอกสาร</span><span class="c">:</span><span class="v">จำนวน {{ if $ms.appraised_by_document_count != null }}{{ $ms.appraised_by_document_count }}{{ else }}-{{ end }} รายการ</span></div>
-  <div class="kv"><span class="k">เครื่องจักรยังไม่ได้ติดตั้ง</span><span class="c">:</span><span class="v">จำนวน {{ if $ms.not_installed_count != null }}{{ $ms.not_installed_count }}{{ else }}-{{ end }} รายการ</span></div>
+  <div class="kv"><span class="k">จำนวนเครื่องจักรที่ประเมินมูลค่าตามเอกสาร</span><span class="c">:</span><span class="v">จำนวน {{ if $ms.appraised_by_document_count != null }}{{ $ms.appraised_by_document_count }}{{ else }}-{{ end }} เครื่อง</span></div>
+  <div class="kv"><span class="k">เครื่องจักรยังไม่ได้ติดตั้ง</span><span class="c">:</span><span class="v">จำนวน {{ if $ms.not_installed_count != null }}{{ $ms.not_installed_count }}{{ else }}-{{ end }} เครื่อง</span></div>
   <!-- Fixed FSD boilerplate qualifying the two document-based rows above; not data-driven. -->
   <div class="note">(บริษัทฯประเมินมูลค่าตามเอกสาร ซึ่งได้รับเอกสารจากผู้ว่าจ้างเป็นสำคัญ)</div>
 
@@ -120,7 +80,7 @@
             <div class="kv"><span class="k">หมายเลขเครื่อง :</span><span class="v">{{ m.serial_no }}</span></div>
             <div class="kv"><span class="k">ใช้ในการ :</span><span class="v">{{ m.usage_purpose }}</span></div>
             <div class="kv"><span class="k">ขนาดความสามารถ :</span><span class="v">{{ m.capacity }}</span></div>
-            <div class="kv"><span class="k">ผู้ผลิต :</span><span class="v">{{ m.manufacturer }}</span></div>
+            <div class="kv"><span class="k">ประเทศผู้ผลิต :</span><span class="v">{{ m.manufacturer }}</span></div>
             <div class="kv"><span class="k">อื่นๆ :</span><span class="v">{{ m.other }}</span></div>
             <div class="kv kv-block"><span class="k"><u>ส่วนประกอบของเครื่องจักร</u> :</span><span class="v">{{ m.machine_parts }}</span></div>
             <div class="kv kv-block"><span class="k"><u>หมายเหตุ</u> :</span><span class="v">{{ m.remark }}</span></div>

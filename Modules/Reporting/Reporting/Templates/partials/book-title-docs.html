@@ -1,5 +1,5 @@
 {{~ # Partial: 2.1-2.3 of the land book — one title table for every land, the ระวาง band, ownership rows, the rights (2.2) and the government-price table (2.3). Needs multi_land / multi_grp and the helper functions. ~}}
-<div class="bk-h2"><span>2.1</span><span>รายละเอียดเอกสารสิทธิ์ที่ดิน</span></div>
+<div class="bk-h2"><span>{{ s2_no ?? 3 }}.1</span><span>รายละเอียดเอกสารสิทธิ์ที่ดิน</span></div>
 {{ chk_off = []; chk_ok = []; chk_bad = [] }}
 {{ for ls in model.all_lands }}{{ chk_off = uadd chk_off ls.land_office }}{{ for t in ls.titles }}{{ if t.document_validation_result == '01' }}{{ chk_ok = uadd chk_ok t.title_number }}{{ else if t.document_validation_result == '02' }}{{ chk_bad = uadd chk_bad t.title_number }}{{ end }}{{ end }}{{ end }}
 <p class="bk-p">{{ doc_check 'เอกสารสิทธิ์' chk_off chk_ok chk_bad }}</p>
@@ -68,7 +68,7 @@
 </div>
 
 <div class="bk-keep">
-<div class="bk-h2"><span>2.2</span><span>การรอนสิทธิ</span></div>
+<div class="bk-h2"><span>{{ s2_no ?? 3 }}.2</span><span>การรอนสิทธิ</span></div>
 {{ for ls in model.all_lands }}
 {{ if multi_land }}{{ lhead ls (for.index + 1) }}{{ end }}
 {{ if legal_in_31 }}
@@ -87,7 +87,7 @@
 </div>
 
 <div class="bk-keep">
-<div class="bk-h2"><span>2.3</span><span>รายละเอียดราคาประเมินราชการ</span></div>
+<div class="bk-h2"><span>{{ s2_no ?? 3 }}.3</span><span>รายละเอียดราคาประเมินราชการ</span></div>
 <p class="bk-p">ราคาประเมินทุนทรัพย์ในการจดทะเบียนสิทธิและนิติกรรม รอบบัญชีปัจจุบัน</p>
 <table class="vt">
   <thead><tr><th style="width:46px;">ลำดับ</th><th>โฉนดเลขที่</th><th>เลขที่ดิน</th><th>หน้าสำรวจ</th><th>เนื้อที่ดิน<br/>(ตารางวา)</th><th>ราคาประเมินราชการ<br/>(บาท/ตร.ว.)</th><th>ราคาประเมินราชการ<br/>(บาท)</th></tr></thead>

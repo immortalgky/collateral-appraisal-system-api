@@ -73,6 +73,7 @@ public class AppraisalValuationSummaryService(
 
         decimal total;
         decimal insuranceTotal;
+        decimal? machineryInsuranceTotal = null; // block: no machinery
         decimal blockForcedSale = 0m;
         string approach;
 
@@ -181,7 +182,51 @@ public class AppraisalValuationSummaryService(
                                (ap.CondoDetail.BuildingInsurancePrice ?? 0m) / 1000,
                                MidpointRounding.AwayFromZero) * 1000);
 
+            // Machinery goes to its OWN column (ValuationAnalyses.MachineryInsuranceValue), never into
+            // InsuranceValue (buildings + condos). Typed ทุนประกันภัย per machine (default its FMV) when the
+            // group's machinery cost method is selected, else the group's appraisal value; null when the
+            // appraisal has no priced machinery. Groups are the ones the machine summary form prints (MAC, VEH, VES).
+            // KEEP IN SYNC with MachineryInsuranceCalculator.cs.
+            // Methods and items are loaded as ENTITIES with no IsSelected filter in SQL: a selection or
+            // typed value changed in this unsaved unit of work is only visible on the tracked instance
+            // (identity resolution), and the filter must run on that, not on the database row.
+            var machineryGroupIds = appraisal.Groups
+                .Where(g => g.Items.Any(i => properties.Any(p =>
+                    p.Id == i.AppraisalPropertyId && p.PropertyType.Code is "MAC" or "VEH" or "VES")))
+                .Select(g => g.Id)
+                .ToHashSet();
+            var machineryAnalyses = pricingAnalyses
+                .Where(pa => pa.AnchorId.HasValue && machineryGroupIds.Contains(pa.AnchorId.Value))
+                .ToList();
+
+            var selectedApproachIds = distinctApproaches
+                .Where(a => a.IsSelected && machineryAnalyses.Any(pa => pa.Id == a.PricingAnalysisId))
+                .Select(a => a.Id)
+                .ToList();
+            var costMethods = (await db.PricingAnalysisMethods
+                    .Where(m => selectedApproachIds.Contains(m.ApproachId) && m.MethodType == "MachineryCost")
+                    .ToListAsync(ct))
+                .Where(m => m.IsSelected)
+                .ToList();
+            var costMethodIds = costMethods.Select(m => m.Id).ToList();
+            var costItems = await db.MachineCostItems
+                .Where(i => costMethodIds.Contains(i.PricingMethodId))
+                .ToListAsync(ct);
+
+            var machineryInsurance = 0m;
+            foreach (var pa in machineryAnalyses)
+            {
+                var methodIds = costMethods
+                    .Where(m => distinctApproaches.Any(a => a.Id == m.ApproachId && a.PricingAnalysisId == pa.Id))
+                    .Select(m => m.Id)
+                    .ToList();
+                machineryInsurance += MachineryGroupInsurance(
+                    pa.FinalAppraisedValue,
+                    methodIds.Count == 0 ? null : costItems.Where(i => methodIds.Contains(i.PricingMethodId)));
+            }
+
             insuranceTotal = buildingInsurance + condoInsurance;
+            machineryInsuranceTotal = machineryAnalyses.Count == 0 ? null : machineryInsurance;
         }
 
         var assignmentIds = await db.AppraisalAssignments
@@ -298,6 +343,7 @@ public class AppraisalValuationSummaryService(
             // while a coverage the appraiser keyed by hand reaches the book exactly as typed.
             // KEEP IN SYNC with BuildingInsuranceCalculator.cs.
             insuranceTotal);
+        row.SetMachineryInsuranceValue(machineryInsuranceTotal);
 
         // Surface the new appraisal-level appraised value to the Workflow module so the
         // approval-tier switch / committee selection route on appraised value (not facility limit).
@@ -320,6 +366,18 @@ public class AppraisalValuationSummaryService(
             "ValuationAnalyses upserted for AppraisalId: {AppraisalId} — Total: {Total}, Forced: {Forced}, Insurance: {Insurance}",
             appraisalId, total, forced, insuranceTotal);
     }
+
+    /// <summary>
+    /// One machinery group's insurance capital. <paramref name="selectedCostItems"/> is null when the group
+    /// has no selected machinery cost method: it then insures at its appraisal value. With a selected
+    /// method it is the sum of each machine's typed value, else that machine's FMV.
+    /// KEEP IN SYNC with MachineryInsuranceCalculator.cs.
+    /// </summary>
+    internal static decimal MachineryGroupInsurance(
+        decimal? groupAppraisalValue, IEnumerable<MachineCostItem>? selectedCostItems)
+        => selectedCostItems is null
+            ? groupAppraisalValue ?? 0m
+            : selectedCostItems.Sum(i => i.EffectiveInsuranceValue);
 
     /// <summary>
     /// Points ValuationDate at a newly booked or rescheduled appointment, WITHOUT recomputing the

@@ -327,6 +327,49 @@ public class PricingFinalValueConsolidationTests
         Assert.Equal(method.Id, method.FinalValue.PricingMethodId);
     }
 
+    [Theory]
+    [InlineData(1_000_000, true)]
+    [InlineData(0, false)]
+    [InlineData(null, false)]
+    public async Task SaveMachineCostItems_MarketDemandAvailable_IsDerivedFromFmv_NotTheClientFlag(
+        int? fmv, bool expected)
+    {
+        var (pa, method) = BuildMachineryAnalysis();
+        var handler = BuildHandler(pa);
+
+        // ValidItem sends MarketDemandAvailable: true; the handler must ignore it.
+        var item = ValidItem(Guid.NewGuid(), 1m) with { FairMarketValue = fmv };
+        await handler.Handle(
+            new SaveMachineCostItemsCommand(pa.Id, method.Id, [item], null),
+            CancellationToken.None);
+
+        Assert.Equal(expected, method.MachineCostItems.Single().MarketDemandAvailable);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(null)]
+    public async Task SaveMachineCostItems_Resave_WithNoFmv_ClearsMarketDemand_EvenIfClientSendsTrue(int? fmv)
+    {
+        var (pa, method) = BuildMachineryAnalysis();
+        var handler = BuildHandler(pa);
+        var propA = Guid.NewGuid();
+
+        await handler.Handle(
+            new SaveMachineCostItemsCommand(pa.Id, method.Id, [ValidItem(propA, 1_000_000m)], null),
+            CancellationToken.None);
+        var saved = method.MachineCostItems.Single();
+        Assert.True(saved.MarketDemandAvailable);
+
+        // Update branch: same Id, FMV gone, client still says true.
+        var resave = ValidItem(propA, 1m, saved.Id) with { FairMarketValue = fmv };
+        await handler.Handle(
+            new SaveMachineCostItemsCommand(pa.Id, method.Id, [resave], null),
+            CancellationToken.None);
+
+        Assert.False(method.MachineCostItems.Single().MarketDemandAvailable);
+    }
+
     [Fact]
     public async Task SaveMachineCostItems_SecondSave_UpdatesPricingFinalValue_InPlace()
     {

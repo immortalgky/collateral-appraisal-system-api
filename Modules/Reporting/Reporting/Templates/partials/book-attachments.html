@@ -7,7 +7,8 @@
 {{ for group in model.appendix_section.groups }}
 {{ if group.is_attachment }}
 {{ if group.images.size > 0 }}
-<div class="bk bk-keep">
+{{ part_kind = 'body'; part_id = ''; part_caption = group.type_name_thai; include 'partials/book-part' }}{{ part_caption = null }}
+<div class="bk">
   <div class="appendix-grid cols-{{ group.layout_columns }}">
     {{ for img in group.images }}
     <div class="cell">
@@ -16,7 +17,6 @@
     </div>
     {{ end }}
   </div>
-  {{ tb_caption = group.type_name_thai; include 'partials/book-title-block' }}
 </div>
 {{ end }}
 {{ if model.attachments_by_slot[group.slot_name] }}

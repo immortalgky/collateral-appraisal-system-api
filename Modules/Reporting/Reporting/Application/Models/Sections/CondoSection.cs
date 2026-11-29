@@ -90,9 +90,6 @@ public sealed class CondoSection
     /// <summary>เขตทางกว้าง (metres) — CondoAppraisalDetails.RightOfWayWidth.</summary>
     public decimal? RightOfWayWidth { get; init; }
 
-    /// <summary>ปีที่สร้าง — CondoAppraisalDetails.ConstructionYear.</summary>
-    public int? ConstructionYear { get; init; }
-
     /// <summary>พิกัด GPS — CondoAppraisalDetails.Latitude / Longitude.</summary>
     public decimal? Latitude { get; init; }
     public decimal? Longitude { get; init; }
@@ -185,7 +182,13 @@ public sealed class CondoSection
     /// </summary>
     public string? FloorMaterial { get; init; }
 
-    /// <summary>วัสดุพื้นห้องน้ำ — source: CondoAppraisalDetails.BathroomFloorMaterialType.</summary>
+    /// <summary>วัสดุปูพื้นชั้นล่าง — CondoAppraisalDetails.GroundFloorMaterialType (group GroundFlooringMaterials; the typed "Other" text when 99).</summary>
+    public string? GroundFloorMaterial { get; init; }
+
+    /// <summary>วัสดุปูพื้นชั้นบน — CondoAppraisalDetails.UpperFloorMaterialType (group UpperFlooringMaterials; the typed "Other" text when 99).</summary>
+    public string? UpperFloorMaterial { get; init; }
+
+    /// <summary>วัสดุปูพื้นห้องน้ำ — source: CondoAppraisalDetails.BathroomFloorMaterialType (group BathroomFlooringMaterials).</summary>
     public string? BathroomFloorMaterial { get; init; }
 
     /// <summary>การตกแต่ง — source: CondoAppraisalDetails.DecorationType.</summary>
@@ -352,13 +355,13 @@ public sealed class CondoValuationDetail
     public decimal? RegistrationAmount { get; init; }
 
     /// <summary>Registration amount per area row = rate x that area (computed; null without a rate or area).</summary>
-    /// <summary>หมายเหตุ of the valuation box — PricingAnalysis.Remark of the unit's group(s).</summary>
-    public string? Remark { get; init; }
-
     public decimal? InteriorAmount { get; init; }
     public decimal? BalconyAmount { get; init; }
     public decimal? AirConAmount { get; init; }
     public decimal? OtherAmount { get; init; }
+
+    /// <summary>หมายเหตุ of the valuation box — PricingAnalysis.Remark of the unit's group(s).</summary>
+    public string? Remark { get; init; }
 
     // ── PART B: market comparison value ────────────────────────────────────────────
 
@@ -366,13 +369,12 @@ public sealed class CondoValuationDetail
     public decimal? MarketArea { get; init; }
 
     /// <summary>
-    /// ตร.ม. ละ (บาท) — market price per sqm. Null (renders as "-") when the method is priced
-    /// as a whole unit / lumpsum (UnitType == "PerUnit"). Otherwise sourced from
-    /// PricingAnalysisMethod.ValuePerUnit, or derived as value ÷ area when not stored.
+    /// ตร.ม. ละ (บาท) — market price per sqm: the stored PricingAnalysisMethod.ValuePerUnit, only for one priced PerSqm group
+    /// (see CondoSectionLoader.MarketRow); null ("-") for a lump sum, PerUnit, PerSqWa, an unknown unit type or several groups.
     /// </summary>
     public decimal? MarketPricePerSqm { get; init; }
 
-    /// <summary>จำนวนเงิน (บาท) — market comparison amount (= rate × area, or lump sum when by-unit).</summary>
+    /// <summary>จำนวนเงิน (บาท) — market comparison amount: rate × area when the rate prints, otherwise the stored value (Σ group value); never value ÷ area.</summary>
     public decimal? MarketAmount { get; init; }
 
     /// <summary>รวมราคาประเมินมูลค่าทรัพย์สิน (ปัดเศษ) — rounded grand total.</summary>

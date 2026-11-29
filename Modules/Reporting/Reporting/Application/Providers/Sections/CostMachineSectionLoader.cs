@@ -19,8 +19,8 @@ namespace Reporting.Application.Providers.Sections;
 ///   appraisal.PropertyGroupItems / PropertyGroups — group bucketing + group name.
 ///   appraisal.PricingAnalysisMethods (MethodType = 'MachineryCost').
 ///
-/// Derived display columns (not stored): P = (1 − n/N) × C and R = N − n,
-/// where N = LifeSpanYears, n = MachineAge, C = ConditionFactor.
+/// Derived display columns (not stored): n, R and P are the pricing screen's own figures (<see cref="ScreenAgeFactors"/>),
+/// where N = LifeSpanYears, C = ConditionFactor, and n comes from the year of manufacture, not from MachineAge.
 ///
 /// Returns <see langword="null"/> when no MachineryCost item rows exist for the appraisal.
 /// </summary>
@@ -56,8 +56,9 @@ internal static class CostMachineSectionLoader
         //         LEFT JOIN PropertyGroupItems (AppraisalPropertyId)
         //           LEFT JOIN PropertyGroups   (Id) — GroupNumber / GroupName
         //
-        // Ordering: group first (COALESCE GroupNumber 0 = ungrouped), then DisplaySequence
-        // for a stable printed sequence within each table.
+        // Ordering: group first (COALESCE GroupNumber 0 = ungrouped), then the machine's place in the group
+        // (SequenceInGroup: the order the machinery section 2.3 and the summary page list them in), then
+        // DisplaySequence for a stable printed sequence within each table.
         const string sql = """
             SELECT
                 COALESCE(pg.GroupNumber, 0) AS GroupNumber,
@@ -71,11 +72,11 @@ internal static class CostMachineSectionLoader
                 mad.Model,
                 mad.Quantity,
                 mad.RegistrationNumber,
+                mad.RegistrationStatus,
                 mad.Manufacturer,
                 mad.ConditionUse,
                 mad.IsPriceCertified,
                 mad.YearOfManufacture,
-                mad.MachineAge,
                 mci.LifeSpanYears,
                 mci.ConditionFactor,
                 mci.FunctionalObsolescence,
@@ -100,7 +101,7 @@ internal static class CostMachineSectionLoader
                 ON pgi.AppraisalPropertyId = ap.Id
             LEFT JOIN appraisal.PropertyGroups pg
                 ON pg.Id = pgi.PropertyGroupId
-            ORDER BY COALESCE(pg.GroupNumber, 0), mci.DisplaySequence, ap.SequenceNumber, ap.Id
+            ORDER BY COALESCE(pg.GroupNumber, 0), pgi.SequenceInGroup, mci.DisplaySequence, ap.SequenceNumber, ap.Id
             """;
 
         var rawRows = (await connection.QueryAsync<RawRow>(sql, p)).ToList();
@@ -109,11 +110,9 @@ internal static class CostMachineSectionLoader
             return [];
 
         // สภาพการใช้งาน code -> Thai (01 = ใช้งานอยู่), the same group the machinery page resolves.
-        var conditionNames = (await connection.QueryAsync<(string Code, string? Description)>(
-                new CommandDefinition(
-                    "SELECT [code] AS Code, [description] AS Description FROM parameter.Parameters WHERE [group] = 'ConditionUse' AND [language] = 'TH' AND [isactive] = 1",
-                    cancellationToken: ct)))
-            .ToDictionary(r => r.Code, r => r.Description, StringComparer.OrdinalIgnoreCase);
+        var conditionNames = await LoadParameterNamesAsync(connection, "ConditionUse", ct);
+        // ประเทศผู้ผลิต: MachineryAppraisalDetails.Manufacturer holds a code of the Country group (DE -> เยอรมนี); an unknown code prints as is.
+        var countryNames = await LoadParameterNamesAsync(connection, "Country", ct);
 
         // ONE MachineryCost method per group. The picker can return several for a group (none selected, or a reference approach next
         // to the used one), and their items would print as one merged, doubled table. Take the non-reference method first, then the
@@ -130,29 +129,37 @@ internal static class CostMachineSectionLoader
         var rcnSources = await PricingSubAnalysisLoader.LoadForHostsAsync(
             connection, rawRows.Select(r => r.PricingMethodId).Distinct().ToList(), toApplicationTime, ct);
 
+        // n / R / P as the screen computes them; blank when N (the life span) is missing, so no fake 0 is printed.
+        (decimal AgeN, decimal RemainingR, decimal PhysicalP)? Age(RawRow r) =>
+            r.LifeSpanYears is null ? null : ScreenAgeFactors(r.LifeSpanYears, r.YearOfManufacture, r.ConditionUse, r.ConditionFactor, currentYearBe);
+
         // ── Bucket rows into groups (preserving GroupNumber order from the query) ──
         var groups = rawRows
             .GroupBy(r => r.GroupNumber)
             .OrderBy(g => g.Key)
             .Select(g =>
             {
-                var groupRows = g.ToList();
+                // Registered machines first, SequenceInGroup order kept inside each bucket (OrderBy is stable): Sequence then runs 1..N down the table.
+                var groupRows = RegisteredFirst(g, r => r.RegistrationStatus);
 
                 var rows = groupRows
                     .Select((r, i) => new MachineCostRow
                     {
                         Sequence            = i + 1,
+                        MachineName         = r.MachineName,
+                        IsRegistered        = r.RegistrationStatus == true,
+                        NotValued           = IsNotValued(r.ConditionUse, r.IsPriceCertified),
                         Quantity            = r.Quantity,
                         MachineDetail       = ComposeMachineDetail(r.MachineName, r.Brand, r.Model),
-                        RegistrationNumber  = r.RegistrationNumber,
-                        ManufacturerCountry = r.Manufacturer,
+                        RegistrationNumber  = MachineRegistrationFormatter.Format(r.RegistrationNumber),
+                        ManufacturerCountry = ParameterCodeFormatter.Translate(r.Manufacturer, countryNames),
                         ConditionUse        = ParameterCodeFormatter.Translate(r.ConditionUse, conditionNames),
                         YearOfUse           = r.YearOfManufacture,
                         LifeSpanN           = r.LifeSpanYears,
-                        AgeN                = r.MachineAge,
-                        RemainingR          = DeriveRemaining(r.LifeSpanYears, r.MachineAge),
+                        AgeN                = Age(r)?.AgeN,
+                        RemainingR          = Age(r)?.RemainingR,
                         ConditionFactorC    = r.ConditionFactor,
-                        PhysicalP           = DerivePhysicalP(r.LifeSpanYears, r.MachineAge, r.ConditionFactor),
+                        PhysicalP           = Age(r)?.PhysicalP,
                         FunctionalF         = r.FunctionalObsolescence,
                         EconomicE           = r.EconomicObsolescence,
                         Rcn                 = r.RcnReplacementCost,
@@ -213,12 +220,35 @@ internal static class CostMachineSectionLoader
                 Context     = rawRows.Where(r => r.GroupNumber == g.GroupNumber)
                                      .Select(r => contexts.GetValueOrDefault(r.PricingMethodId))
                                      .FirstOrDefault(c => c is not null),
-                Groups      = [g]
+                Groups      = [g],
+                Summary     = Summarize(rawRows.Where(r => r.GroupNumber == g.GroupNumber).Select(r => (r.RegistrationStatus, r.Quantity, r.FairMarketValue)))
             })
             .ToList();
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────────
+
+    /// <summary>Registered machines first; the rows keep their incoming (SequenceInGroup) order inside each bucket. A missing flag counts as unregistered.</summary>
+    internal static List<T> RegisteredFirst<T>(IEnumerable<T> rows, Func<T, bool?> registered) => rows.OrderByDescending(r => registered(r) == true).ToList();
+
+    /// <summary>Splits machines into registered / unregistered (a missing flag counts as unregistered): Σ Quantity (null = 0) and Σ FMV (null when none has one).</summary>
+    internal static MachineValueSummary Summarize(IEnumerable<(bool? Registered, int? Quantity, decimal? Fmv)> machines)
+    {
+        var list = machines.ToList();
+        var reg = MachineBucketTotal.Of(list.Where(m => m.Registered == true).Select(m => (m.Quantity, (decimal?)null, m.Fmv)));
+        var unreg = MachineBucketTotal.Of(list.Where(m => m.Registered != true).Select(m => (m.Quantity, (decimal?)null, m.Fmv)));
+        return new MachineValueSummary { RegisteredCount = reg.Count, RegisteredValue = reg.Fmv, UnregisteredCount = unreg.Count, UnregisteredValue = unreg.Fmv };
+    }
+
+    /// <summary>Active Thai descriptions of one parameter group, by code (case-insensitive).</summary>
+    internal static async Task<Dictionary<string, string?>> LoadParameterNamesAsync(IDbConnection connection, string group, CancellationToken ct) =>
+        NameMap(await connection.QueryAsync<(string Code, string? Description)>(new CommandDefinition(
+            "SELECT [code] AS Code, [description] AS Description FROM parameter.Parameters WHERE [group] = @Group AND [language] = 'TH' AND [isactive] = 1",
+            new { Group = group }, cancellationToken: ct)));
+
+    /// <summary>Code -> description; a code listed twice keeps its first description.</summary>
+    internal static Dictionary<string, string?> NameMap(IEnumerable<(string Code, string? Description)> rows) =>
+        rows.GroupBy(r => r.Code, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Description, StringComparer.OrdinalIgnoreCase);
 
     private const string NotFoundConditionCode = "03";
 
@@ -233,6 +263,10 @@ internal static class CostMachineSectionLoader
                           .ThenByDescending(m => PricingMethodPicker.HasValue(m.MethodValue))
                           .First());
 
+    /// <summary>A machine not found on survey (code 03) or whose price certification was withdrawn: a locked row on the screen, worth nothing.</summary>
+    internal static bool IsNotValued(string? conditionUse, bool? isPriceCertified) =>
+        conditionUse == NotFoundConditionCode || isPriceCertified == false;
+
     /// <summary>
     /// The screen's "ความต้องการตลาด" (CostMachineSection.tsx useRowComputedValues): FMV = RCN x P x F x E and the
     /// demand is Y when FMV &gt; 0. n = this year (พ.ศ.) − year of manufacture, R = N − n floored at 5 years
@@ -243,31 +277,31 @@ internal static class CostMachineSectionLoader
         string? conditionUse, bool? isPriceCertified, int? yearOfManufacture, decimal? lifeSpan, decimal? rcn,
         decimal conditionFactor, decimal functionalObsolescence, decimal economicObsolescence, int currentYearBe)
     {
-        if (conditionUse == NotFoundConditionCode || isPriceCertified == false)
+        if (IsNotValued(conditionUse, isPriceCertified))
             return false;
 
-        var n = yearOfManufacture is > 0 ? currentYearBe - yearOfManufacture.Value : 0;
-        var life = lifeSpan ?? 0m;
-        var residual = life - n;
-        if (residual < 5m)
-            residual = 5m; // conditionUse is not "03" here: that case returned above
-        var physical = life != 0m ? Math.Round((1m - (life - residual) / life) * conditionFactor, 2, MidpointRounding.AwayFromZero) : 0m;
+        var physical = ScreenAgeFactors(lifeSpan, yearOfManufacture, conditionUse, conditionFactor, currentYearBe).PhysicalP;
         return (rcn ?? 0m) * physical * functionalObsolescence * economicObsolescence > 0m;
     }
 
-    /// <summary>R = N − n. Null when either input is missing.</summary>
-    private static decimal? DeriveRemaining(decimal? lifeSpanN, decimal? ageN)
-        => lifeSpanN.HasValue && ageN.HasValue ? lifeSpanN.Value - ageN.Value : null;
-
     /// <summary>
-    /// P = (1 − n/N) × C — physical deterioration factor. Null when N is missing/zero
-    /// or n is missing (cannot compute the elapsed-life fraction).
+    /// n, R and P as the pricing screen computes them (CostMachineSection.tsx useRowComputedValues, MACHINE_NOT_FOUND in
+    /// schemas/costMachineForm.ts; both sides use the same rule, so the printed figures multiply out to the stored FMV): n = this year
+    /// (พ.ศ.) − year of manufacture (0 when there is no year; the screen reads today's year, so the book passes the application clock's
+    /// year), R = N − n floored at 5 years but never above N (a life span under 5 years floors R to N, so P = C), except for a machine
+    /// not found (code 03: no floor), P = round((1 − (N − R)/N) × C, 2) and 0 when N is 0. A missing N counts as 0,
+    /// as on the screen. The screen rounds with JS toFixed (binary doubles), this with half-away-from-zero decimals: they can differ
+    /// only on an exact third-decimal 5 that a double cannot represent.
     /// </summary>
-    private static decimal? DerivePhysicalP(decimal? lifeSpanN, decimal? ageN, decimal conditionC)
+    internal static (decimal AgeN, decimal RemainingR, decimal PhysicalP) ScreenAgeFactors(
+        decimal? lifeSpan, int? yearOfManufacture, string? conditionUse, decimal conditionFactor, int currentYearBe)
     {
-        if (!lifeSpanN.HasValue || lifeSpanN.Value == 0m || !ageN.HasValue)
-            return null;
-        return (1m - ageN.Value / lifeSpanN.Value) * conditionC;
+        var n = yearOfManufacture is > 0 ? currentYearBe - yearOfManufacture.Value : 0;
+        var life = lifeSpan ?? 0m;
+        var diff = life - n;
+        var r = diff < 5m && conditionUse != NotFoundConditionCode ? Math.Min(5m, life) : diff;
+        var p = life != 0m ? Math.Round((1m - (life - r) / life) * conditionFactor, 2, MidpointRounding.AwayFromZero) : 0m;
+        return (n, r, p);
     }
 
     private static string? ComposeMachineDetail(string? machineName, string? brand, string? model)
@@ -292,11 +326,11 @@ internal static class CostMachineSectionLoader
         public string? Model { get; init; }
         public int? Quantity { get; init; }
         public string? RegistrationNumber { get; init; }
+        public bool? RegistrationStatus { get; init; }
         public string? Manufacturer { get; init; }
         public string? ConditionUse { get; init; }
         public bool? IsPriceCertified { get; init; }
         public int? YearOfManufacture { get; init; }
-        public decimal? MachineAge { get; init; }
 
         // From MachineCostItems
         public decimal? LifeSpanYears { get; init; }

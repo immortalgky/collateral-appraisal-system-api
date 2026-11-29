@@ -20,6 +20,9 @@ public class MachineCostItem : Entity<Guid>
     // Computed field (set by calculation service on save)
     public decimal? FairMarketValue { get; private set; } // FMV
 
+    // ทุนประกันภัย typed by the appraiser. Null = not typed: insurance falls back to FairMarketValue.
+    public decimal? InsuranceValue { get; private set; }
+
     public bool MarketDemandAvailable { get; private set; }
     public string? Notes { get; private set; }
 
@@ -63,6 +66,7 @@ public class MachineCostItem : Entity<Guid>
             FunctionalObsolescence = source.FunctionalObsolescence,
             EconomicObsolescence = source.EconomicObsolescence,
             FairMarketValue = source.FairMarketValue,
+            InsuranceValue = source.InsuranceValue,
             MarketDemandAvailable = source.MarketDemandAvailable,
             Notes = source.Notes
         };
@@ -92,4 +96,15 @@ public class MachineCostItem : Entity<Guid>
     {
         FairMarketValue = fmv;
     }
+
+    public void SetInsuranceValue(decimal? insuranceValue)
+    {
+        InsuranceValue = insuranceValue;
+    }
+
+    /// <summary>
+    /// Machine insurance capital: the typed figure, else this row's FMV. Single definition shared with
+    /// the SQL in MachineryInsuranceCalculator (keep in sync).
+    /// </summary>
+    public decimal EffectiveInsuranceValue => InsuranceValue ?? FairMarketValue ?? 0m;
 }

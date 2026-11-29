@@ -45,8 +45,7 @@ internal static class MachineSectionLoader
         // Both statements are parameterised only on @AppraisalId.
         //
         // QS1 column notes (MachineryAppraisalSummaryConfiguration.cs, no HasColumnName):
-        //   Assignment, ValuationPurpose, PropertyCharacteristics (book intro narrative,
-        //   FSD §2.1.2.7 section 1), InIndustrial,
+        //   InIndustrial,
         //   SurveyedNumber→SurveyedCount, AppraisalNumber→EvaluatedCount (count of
         //   evaluated machines, not the book number), InstalledAndUseCount→InstalledInUseCount,
         //   AppraisalScrapCount→WreckageCount, AppraisedByDocumentCount,
@@ -66,9 +65,6 @@ internal static class MachineSectionLoader
         const string batchSql = """
             -- RS01: QS1 — Machinery appraisal summary (appraisal-level, 1:1)
             SELECT
-                mas.Assignment               AS Assignment,
-                mas.ValuationPurpose         AS ValuationPurpose,
-                mas.PropertyCharacteristics  AS PropertyCharacteristics,
                 mas.InIndustrial             AS InIndustrial,
                 mas.SurveyedNumber           AS SurveyedCount,
                 mas.AppraisalNumber          AS EvaluatedCount,
@@ -90,7 +86,7 @@ internal static class MachineSectionLoader
             WHERE mas.AppraisalId = @AppraisalId;
 
             -- RS02: QS2 — Per-machine detail rows
-            -- Ordered by PropertyGroup then SequenceInGroup for stable printed sequence.
+            -- Ordered by PropertyGroup, registered machines first, then SequenceInGroup: the same order as the cost tables and the summary page.
             SELECT
                 -- The form writes PropertyName and no longer writes MachineName, while rows
                 -- created before that carry the name in MachineName only. Resolve here so the
@@ -115,12 +111,16 @@ internal static class MachineSectionLoader
                 mad.MachineCondition,
                 mad.Remark,
                 mad.Other,
-                mad.AppraiserOpinion
+                mad.AppraiserOpinion,
+                -- The property group the machine sits in (the summary paragraph counts per group).
+                pg.GroupNumber,
+                pg.GroupName
             FROM appraisal.MachineryAppraisalDetails mad
             JOIN appraisal.AppraisalProperties ap ON ap.Id = mad.AppraisalPropertyId
             LEFT JOIN appraisal.PropertyGroupItems pgi ON pgi.AppraisalPropertyId = ap.Id
+            LEFT JOIN appraisal.PropertyGroups pg ON pg.Id = pgi.PropertyGroupId
             WHERE ap.AppraisalId = @AppraisalId
-            ORDER BY pgi.PropertyGroupId, pgi.SequenceInGroup, ap.SequenceNumber;
+            ORDER BY pgi.PropertyGroupId, CASE WHEN mad.RegistrationStatus = 1 THEN 0 ELSE 1 END, pgi.SequenceInGroup, ap.SequenceNumber;
 
             -- RS03: สภาพการใช้งาน — ConditionUse code -> Thai (01 = ใช้งานอยู่)
             SELECT [code] AS Code, [description] AS Description
@@ -149,6 +149,9 @@ internal static class MachineSectionLoader
         if (summary is null && detailRows.Count == 0)
             return null;
 
+        // ประเทศผู้ผลิต: Manufacturer holds a code of the Country group; an unknown code prints as is.
+        var countryNames = await CostMachineSectionLoader.LoadParameterNamesAsync(connection, "Country", ct);
+
         // ── Build MachineRow list (1-based Sequence) ─────────────────────────────
         var machines = detailRows
             .Select((r, i) => new MachineRow
@@ -156,13 +159,13 @@ internal static class MachineSectionLoader
                 Sequence          = i + 1,
                 Quantity          = r.Quantity,
                 MachineName       = r.MachineName,
-                RegistrationNumber = r.RegistrationNumber,
+                RegistrationNumber = MachineRegistrationFormatter.Format(r.RegistrationNumber),
                 Brand             = r.Brand,
                 Model             = r.Model,
                 Series            = r.Series,
                 Type              = r.Series,
                 SerialNo          = r.SerialNo,
-                Manufacturer      = r.Manufacturer,
+                Manufacturer      = ParameterCodeFormatter.Translate(r.Manufacturer, countryNames),
                 YearOfManufacture = r.YearOfManufacture,
                 MachineAge        = r.MachineAge,
                 Location          = r.Location,
@@ -182,9 +185,6 @@ internal static class MachineSectionLoader
         // ── Build section ─────────────────────────────────────────────────────────
         return new MachineSection
         {
-            Assignment                = summary?.Assignment,
-            ValuationPurpose          = summary?.ValuationPurpose,
-            PropertyCharacteristics   = summary?.PropertyCharacteristics,
             InIndustrial              = summary?.InIndustrial,
             SurveyedCount             = summary?.SurveyedCount,
             EvaluatedCount            = summary?.EvaluatedCount,
@@ -202,6 +202,9 @@ internal static class MachineSectionLoader
             MachineLocation           = summary?.MachineLocation,
             Obligation                = summary?.Obligation,
             Other                     = summary?.Other,
+            SummaryText               = MachineSummaryText.Build(
+                summary?.InIndustrial,
+                detailRows.Select(r => new MachineSummaryText.Row(r.GroupNumber, r.GroupName, r.Quantity, r.ConditionUse)).ToList()),
             Machines                  = machines
         };
     }
@@ -210,9 +213,6 @@ internal static class MachineSectionLoader
 
     private sealed class SummaryRow
     {
-        public string? Assignment { get; init; }
-        public string? ValuationPurpose { get; init; }
-        public string? PropertyCharacteristics { get; init; }
         public string? InIndustrial { get; init; }
         public int? SurveyedCount { get; init; }
         public int? EvaluatedCount { get; init; }
@@ -255,5 +255,7 @@ internal static class MachineSectionLoader
         public string? Remark { get; init; }
         public string? Other { get; init; }
         public string? AppraiserOpinion { get; init; }
+        public int? GroupNumber { get; init; }
+        public string? GroupName { get; init; }
     }
 }

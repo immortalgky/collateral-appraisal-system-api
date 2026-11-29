@@ -9,7 +9,7 @@
 {{ for law in model.law_records }}
 {{~ # one row of images (<= 2): the whole record (heading, images, remark) is kept together; more: the heading stays with the first row (break-after:avoid) and the rows flow ~}}
 <div class="{{ law.images.size <= 2 ? 'bk-keep' : '' }}">
-<div class="bk-h2" style="break-after:avoid;"><span>4.{{ for.index + 1 }}</span><span>{{ law.topic }}</span></div>
+<div class="bk-h2" style="break-after:avoid;"><span>{{ law_no ?? 5 }}.{{ for.index + 1 }}</span><span>{{ law.topic }}</span></div>
 {{ if law.images.size > 0 }}
 <div class="appendix-grid cols-2 law-grid">
 {{ for img in law.images }}
@@ -20,6 +20,6 @@
 {{ end }}
 </div>
 {{ end }}
-{{ if law.remark }}<div style="white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:14px;margin-top:6px;">{{ law.remark }}</div>{{ end }}
+{{ if law.remark }}<div style="white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:var(--ind);margin-top:6px;">{{ law.remark }}</div>{{ end }}
 </div>
 {{ end }}

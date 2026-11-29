@@ -64,4 +64,16 @@ public class BookLetterTrimTests
         ExternalBookBuilder.SelectedApproachLine(["Market", "Market", "Cost"]).Should().Be("วิธีเปรียบเทียบราคาตลาด, วิธีต้นทุน");
         ExternalBookBuilder.SelectedApproachLine([]).Should().BeNull();
     }
+
+    [Theory]
+    [InlineData(70, "มูลค่าบังคับขาย 70%</th>")]
+    [InlineData(50, "มูลค่าบังคับขาย 50%</th>")]
+    [InlineData(null, "มูลค่าบังคับขาย</th>")]
+    public async Task The_forced_sale_label_carries_the_resolved_rate(int? rate, string label)
+    {
+        var html = await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance).RenderRawAsync("{{ include 'partials/book-letter-external' }}",
+            new AppraisalSummaryModel { IsExternal = true, CollateralValue = 1_000_000m, ForcedSaleValue = 500_000m, ForceSaleRate = rate }, CancellationToken.None);
+
+        html.Should().Contain(label);
+    }
 }

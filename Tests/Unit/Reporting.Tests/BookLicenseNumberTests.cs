@@ -21,7 +21,7 @@ public class BookLicenseNumberTests
     [Fact]
     public async Task Standard_book_prints_the_number_and_keeps_the_expiry_suffix()
     {
-        var html = await RenderAsync("{{ include 'partials/book-flow-standard' }}",
+        var html = await RenderAsync("{{ include 'partials/book-flow-main' }}",
             Standard(new BuildingSection { LicenseNumber = "ก-123/2566", LicenseExpiration = new DateTime(2027, 5, 1) }));
 
         html.Should().Contain("ใบอนุญาตก่อสร้าง ก-123/2566 (หมดอายุ");
@@ -34,7 +34,7 @@ public class BookLicenseNumberTests
     [InlineData("  ")]
     public async Task Standard_book_drops_the_license_column_when_no_building_has_a_number(string? number)
     {
-        var html = await RenderAsync("{{ include 'partials/book-flow-standard' }}",
+        var html = await RenderAsync("{{ include 'partials/book-flow-main' }}",
             Standard(new BuildingSection { LicenseNumber = number }));
 
         html.Should().NotContain(LicenseHeader).And.NotContain("ใบอนุญาตก่อสร้าง");
@@ -45,7 +45,7 @@ public class BookLicenseNumberTests
     [Fact]
     public async Task Standard_book_keeps_the_column_when_one_building_has_a_number_and_leaves_the_others_blank()
     {
-        var html = await RenderAsync("{{ include 'partials/book-flow-standard' }}", new AppraisalSummaryModel
+        var html = await RenderAsync("{{ include 'partials/book-flow-main' }}", new AppraisalSummaryModel
         {
             PropertyGroups =
             [

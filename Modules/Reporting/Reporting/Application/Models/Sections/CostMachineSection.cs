@@ -34,6 +34,24 @@ public sealed class CostMachineSection
     /// Each group renders as a separate table with its own header and totals.
     /// </summary>
     public IReadOnlyList<MachineCostGroup> Groups { get; init; } = [];
+
+    /// <summary>Registered / unregistered split of the machines in this section (the numbered book prints it under the heading).</summary>
+    public MachineValueSummary Summary { get; init; } = new();
+}
+
+/// <summary>
+/// Machines split by ownership registration: count (Σ Quantity) and value (Σ FMV, null when no machine in the bucket has an FMV).
+/// A machine with no registration flag counts as unregistered. The totals equal the group's SurveyedCount and TotalFmv.
+/// </summary>
+public sealed class MachineValueSummary
+{
+    public int RegisteredCount { get; init; }
+    public decimal? RegisteredValue { get; init; }
+    public int UnregisteredCount { get; init; }
+    public decimal? UnregisteredValue { get; init; }
+
+    public int TotalCount => RegisteredCount + UnregisteredCount;
+    public decimal? TotalValue => RegisteredValue is null && UnregisteredValue is null ? null : (RegisteredValue ?? 0m) + (UnregisteredValue ?? 0m);
 }
 
 /// <summary>
@@ -73,6 +91,33 @@ public sealed class MachineCostGroup
 
     /// <summary>หมายเหตุและสมมติฐาน — PricingAnalysisMethods.Remark of the MachineryCost method(s) of this group.</summary>
     public string? Remark { get; init; }
+
+    /// <summary>(1) เครื่องจักรที่จดทะเบียนกรรมสิทธิ์แล้ว — subtotal of the registered rows (printed first; the rows are sorted registered-first).</summary>
+    public MachineBucketTotal Registered => MachineBucketTotal.Of(Rows.Where(r => r.IsRegistered).Select(r => (r.Quantity, r.Rcn, r.Fmv)));
+
+    /// <summary>(2) เครื่องจักรที่ยังไม่จดทะเบียนกรรมสิทธิ์ — subtotal of the rest (a missing flag counts as unregistered).</summary>
+    public MachineBucketTotal Unregistered => MachineBucketTotal.Of(Rows.Where(r => !r.IsRegistered).Select(r => (r.Quantity, r.Rcn, r.Fmv)));
+}
+
+/// <summary>One registration bucket of a group: rows, Σ Quantity, Σ RCN and Σ FMV (each null when no row has one).</summary>
+public sealed class MachineBucketTotal
+{
+    public int RowCount { get; init; }
+    public int Count { get; init; }
+    public decimal? Rcn { get; init; }
+    public decimal? Fmv { get; init; }
+
+    public static MachineBucketTotal Of(IEnumerable<(int? Quantity, decimal? Rcn, decimal? Fmv)> rows)
+    {
+        var list = rows.ToList();
+        return new MachineBucketTotal
+        {
+            RowCount = list.Count,
+            Count = list.Sum(r => r.Quantity ?? 0),
+            Rcn = list.Any(r => r.Rcn.HasValue) ? list.Sum(r => r.Rcn ?? 0m) : null,
+            Fmv = list.Any(r => r.Fmv.HasValue) ? list.Sum(r => r.Fmv ?? 0m) : null
+        };
+    }
 }
 
 /// <summary>
@@ -85,8 +130,17 @@ public sealed class MachineCostGroup
 /// </summary>
 public sealed class MachineCostRow
 {
-    /// <summary>ลำดับที่ — 1-based row number within the group.</summary>
+    /// <summary>ลำดับที่ — 1-based row number within the group, counted down the printed table (registered machines first).</summary>
     public int Sequence { get; init; }
+
+    /// <summary>The machine's name alone (PropertyName, else the legacy MachineName) — the machine list prints it; <see cref="MachineDetail"/> adds brand and model.</summary>
+    public string? MachineName { get; init; }
+
+    /// <summary>Not found on survey (สภาพการใช้งาน 03) or price certification withdrawn: the row prints in red with RCN / FMV merged into one "not valued" cell. Its figures still count in the sums.</summary>
+    public bool NotValued { get; init; }
+
+    /// <summary>Ownership registered (MachineryAppraisalDetails.RegistrationStatus); a missing flag is false.</summary>
+    public bool IsRegistered { get; init; }
 
     /// <summary>จำนวน — Source: MachineryAppraisalDetails.Quantity (int?).</summary>
     public int? Quantity { get; init; }
@@ -115,16 +169,16 @@ public sealed class MachineCostRow
     /// <summary>N (ปี) อายุใช้งานทางกายภาพ — Source: MachineCostItems.LifeSpanYears (decimal(5,1)).</summary>
     public decimal? LifeSpanN { get; init; }
 
-    /// <summary>n (ปี) อายุตามระยะเวลาที่ใช้งาน — Source: MachineryAppraisalDetails.MachineAge (decimal?).</summary>
+    /// <summary>n (ปี) อายุตามระยะเวลาที่ใช้งาน — the screen's n: this year (พ.ศ.) − year of manufacture (0 without a year). Null when N is missing.</summary>
     public decimal? AgeN { get; init; }
 
-    /// <summary>R (ปี) อายุคงเหลือ — Derived: R = N − n. Null when N or n is missing.</summary>
+    /// <summary>R (ปี) อายุคงเหลือ — the screen's R: N − n, floored at 5 (except a machine not found). Null when N is missing.</summary>
     public decimal? RemainingR { get; init; }
 
     /// <summary>C ปัจจัยทางสภาพ — Source: MachineCostItems.ConditionFactor (decimal(5,2)).</summary>
     public decimal? ConditionFactorC { get; init; }
 
-    /// <summary>P การเสื่อมราคาทางกายภาพ — Derived: P = (1 − n/N) × C. Null when N or n is missing.</summary>
+    /// <summary>P การเสื่อมราคาทางกายภาพ — the screen's P: round((1 − (N − R)/N) × C, 2). Null when N is missing.</summary>
     public decimal? PhysicalP { get; init; }
 
     /// <summary>F การเสื่อมราคาทางประโยชน์ใช้สอย — Source: MachineCostItems.FunctionalObsolescence (decimal(5,2)).</summary>

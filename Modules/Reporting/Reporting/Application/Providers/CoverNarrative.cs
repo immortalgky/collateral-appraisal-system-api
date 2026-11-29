@@ -77,7 +77,7 @@ internal static class CoverNarrative
 
         // One entry per machine row (not the sum of the quantities).
         if (machines > 0)
-            what.Add($"เครื่องจักรและอุปกรณ์ จำนวน {machines} รายการ");
+            what.Add($"เครื่องจักรและอุปกรณ์ จำนวน {MachineCountText.Describe(model.MachineSection!.Machines)}");
 
         if (what.Count == 0)
             return [];

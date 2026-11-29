@@ -45,7 +45,7 @@ public class BookCondoOwnerTests
     [InlineData(null, "นายตัวอย่าง")]
     public async Task The_2_1_room_table_owner_cell_follows_the_rule(bool? verified, string shown)
     {
-        var html = await RenderAsync("{{ include 'partials/book-flow-condo' }}", Condo(verified));
+        var html = await RenderAsync("{{ include 'partials/book-flow-main' }}", Condo(verified));
 
         html.Should().Contain($"<td>{shown}</td>");
         if (verified == false) html.Should().NotContain("นายตัวอย่าง");
@@ -58,9 +58,10 @@ public class BookCondoOwnerTests
     {
         var m = new AppraisalSummaryModel { BodyType = "standard", CondoSection = new CondoSection { Units = [new CondoUnitAreaRow { RoomNumber = "101", OwnerName = "นายตัวอย่าง", IsOwnerVerified = verified }] } };
 
-        var html = await RenderAsync("{{ include 'partials/book-funcs' }}{{ n3 = 0 }}{{ include 'partials/book-mixed-extras' }}", m);
+        // The mixed book's หนังสือกรรมสิทธิ์ห้องชุด (2.x) is the condo book's table: each room's owner in its own cell.
+        var html = await RenderAsync("{{ include 'partials/book-flow-main' }}", m);
 
-        html.Should().Contain($"<span class=\"l\">ผู้ถือกรรมสิทธิ์</span><span class=\"c\">:</span><span class=\"v\">{shown}</span>")
+        html.Should().Contain($"<td>{shown}</td>")
             .And.NotContain("ตรวจสอบกรรมสิทธิ์").And.NotContain("ตรวจสอบแล้ว").And.NotContain("ไม่ได้ตรวจสอบ");
     }
 
@@ -102,7 +103,7 @@ public class BookCondoOwnerTests
     {
         var rooms = Enumerable.Range(1, 12).Select(i => ((100 + i).ToString(), (string?)"นายเอ", (bool?)(i > 7))).ToArray();   // rooms 1-7 unverified, 8-12 verified
 
-        (await CondoOwnerAsync(rooms)).Should().Be($"{NotVerified} จำนวน 7 ห้อง\nนายเอ จำนวน 5 ห้อง (รายละเอียดตามข้อ 2.1)");
+        (await CondoOwnerAsync(rooms)).Should().Be($"{NotVerified} จำนวน 7 ห้อง\nนายเอ จำนวน 5 ห้อง (รายละเอียดตามข้อ 3.1)");
     }
 
     [Fact]

@@ -1,0 +1,47 @@
+<div class="bk-h2"><span>{{ s2_no ?? 3 }}.{{ n2 = n2 + 1; n2 }}</span><span>{{ condo_t1 }}</span></div>
+{{ chk_off = []; chk_off = uadd chk_off cd.land_office; chk_ok = cd.document_validation_result == '01' ? ['x'] : []; chk_bad = cd.document_validation_result == '02' ? ['x'] : [] }}
+<p class="bk-p">{{ doc_check 'หนังสือกรรมสิทธิ์ห้องชุด' chk_off chk_ok chk_bad }}</p>
+<table class="vt">
+  <thead><tr><th style="width:40px;">ลำดับ</th><th>ห้องชุด<br/>เลขที่</th><th>ชั้นที่</th><th>อาคาร<br/>เลขที่</th><th>ทะเบียน<br/>อาคารชุด</th><th>พื้นที่ห้อง<br/>(ตร.ม.)</th><th>ระเบียง<br/>(ตร.ม.)</th><th>รวม<br/>(ตร.ม.)</th><th>ผู้ถือกรรมสิทธิ์</th></tr></thead>
+  <tbody>
+    {{ for u in cd.units }}
+    <tr>
+      <td class="c">{{ u.sequence }}</td><td class="c">{{ u.room_number }}</td><td class="c">{{ u.floor_number }}</td>
+      <td class="c">{{ cd.building_number }}</td><td class="c">{{ cd.registration_number }}</td>
+      <td class="r">{{ nz (f2 u.interior_area) }}</td><td class="r">{{ nz (f2 u.balcony_area) }}</td><td class="r">{{ nz (f2 u.total_area) }}</td>
+      <td>{{ u.owner_text }}</td>
+    </tr>
+    {{ end }}
+  </tbody>
+</table>
+<div class="vk bk-keep">
+  {{ vk 'ปลูกสร้างบนโฉนดที่ดินเลขที่' cd.built_on_title_number }}
+  {{ vk 'ที่ตั้งเอกสารสิทธิ์' (cd.sub_district || cd.district || cd.province ? (cd.sub_district ?? '') + ' ' + (cd.district ?? '') + ' ' + (cd.province ?? '') : null) }}
+  {{ vk 'ภาระผูกพัน' cd.obligation_mortgage_text }}
+  {{ vk 'ภาระผูกพันอื่นๆ' cd.obligation_others_text }}
+  {{ vk 'การให้เช่า' (cd.is_rented_out == true ? 'มีการให้เช่า' : (cd.is_rented_out == false ? 'ไม่มี' : null)) }}
+</div>
+{{ g }}<div class="bk-keep">
+<div class="bk-h2"><span>{{ s2_no ?? 3 }}.{{ n2 = n2 + 1; n2 }}</span><span>การรอนสิทธิ{{ condo_t2 }}</span></div>
+<div class="vk">
+  {{ vk 'แนวเวนคืน' ((cb (cd.is_in_expropriation_line == false) 'ไม่อยู่ในแนวเวนคืน') + (cb (cd.is_in_expropriation_line == true) 'อยู่ในแนวเวนคืน')) }}
+  {{ prob 'แนวเขตป่าไม้' cd.is_forest_boundary 'ไม่อยู่' 'อยู่' }}
+</div>
+{{~ # ข้อจำกัดอื่นๆ ที่พบ (the form's free-text box) follows the limitation rows, shaped like the land book's; nothing prints when it is blank. ~}}
+{{ if cd.other_legal_limitations && (cd.other_legal_limitations | string.strip) != '' }}
+<div class="vk-sub">ข้อจำกัดอื่นๆ ที่พบ</div>
+<div style="white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:var(--ind);">{{ cd.other_legal_limitations }}</div>
+{{ end }}
+</div>
+{{ g }}<div class="bk-keep">
+<div class="bk-h2"><span>{{ s2_no ?? 3 }}.{{ n2 = n2 + 1; n2 }}</span><span>ราคาประเมินราชการห้องชุด</span></div>
+{{ cv = cd.valuation }}
+{{ if cv }}
+<table class="vt">
+  <thead><tr><th>รายการ</th><th>พื้นที่ (ตร.ม.)</th><th>บาท/ตร.ม.</th><th>ราคาประเมินราชการ (บาท)</th></tr></thead>
+  <tbody>
+    <tr><td>ห้องชุด (พื้นที่ใช้สอย)</td><td class="r">{{ nz (f2 cd.usable_area) }}</td><td class="r">{{ nz (f0 cv.registration_price_per_sqm) }}</td><td class="r">{{ nz (f0 cv.registration_amount) }}</td></tr>
+  </tbody>
+</table>
+{{ else }}<div class="vk">{{ vk 'ราคาประเมินราชการ' null }}</div>{{ end }}
+</div>

@@ -43,7 +43,7 @@ public class BookReviewRound5Tests
         c.Others(grouped: true).Should().Be("ไม่มี");
     }
 
-    // ── C. the letter's pointer only where 2.1 lists the rooms ──────────────────────────────────────────────────────
+    // ── C. the letter's pointer only where 3.1 lists the rooms ──────────────────────────────────────────────────────
 
     private static AppraisalSummaryModel LetterModel(string bodyType, bool land)
     {
@@ -62,8 +62,8 @@ public class BookReviewRound5Tests
     [Fact]
     public void The_letter_points_to_2_1_in_a_condo_book_and_to_nothing_in_a_land_and_condo_book()
     {
-        LetterOwnerRows.CondoOwners(LetterModel("condo", false)).Should().Be("นายเอ จำนวน 7 ห้อง\nนายบี จำนวน 5 ห้อง (รายละเอียดตามข้อ 2.1)");
-        LetterOwnerRows.Obligations(LetterModel("condo", false)).Mortgage.Should().Be("จำนองกับธนาคาร ก จำนวน 7 ห้อง\nจำนองกับธนาคาร ข จำนวน 5 ห้อง (รายละเอียดตามข้อ 2.1)");
+        LetterOwnerRows.CondoOwners(LetterModel("condo", false)).Should().Be("นายเอ จำนวน 7 ห้อง\nนายบี จำนวน 5 ห้อง (รายละเอียดตามข้อ 3.1)");
+        LetterOwnerRows.Obligations(LetterModel("condo", false)).Mortgage.Should().Be("จำนองกับธนาคาร ก จำนวน 7 ห้อง\nจำนองกับธนาคาร ข จำนวน 5 ห้อง (รายละเอียดตามข้อ 3.1)");
 
         LetterOwnerRows.CondoOwners(LetterModel("standard", true)).Should().Be("นายเอ จำนวน 7 ห้อง\nนายบี จำนวน 5 ห้อง");
         LetterOwnerRows.Obligations(LetterModel("standard", true)).Mortgage.Should().NotContain("รายละเอียดตามข้อ").And.Contain("จำนวน");
@@ -75,7 +75,7 @@ public class BookReviewRound5Tests
         var lands = Enumerable.Range(1, 12).Select(i => new LandSection { ObligationMortgage = i <= 7 ? "จำนองกับธนาคาร ก" : "จำนองกับธนาคาร ข", ObligationOthers = "ไม่มี", Titles = [new LandTitleRow { TitleTypeDisplay = "โฉนดที่ดิน", TitleNumber = $"{i}" }] }).ToList();
         var m = new AppraisalSummaryModel { BodyType = "standard", PropertyGroups = [new PropertyGroupDetail { GroupNumber = 1, Lands = lands }] };
 
-        LetterOwnerRows.Obligations(m).Mortgage.Should().EndWith("(รายละเอียดตามข้อ 2.1)");
+        LetterOwnerRows.Obligations(m).Mortgage.Should().EndWith("(รายละเอียดตามข้อ 3.1)");
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class BookReviewRound5Tests
     {
         var items = Enumerable.Range(1, 12).Select(i => ($"ห้อง {i}", (string?)(i <= 7 ? "นายเอ" : "นายบี"), 1)).ToList();
 
-        LetterOwnerRows.Summarise(items, "ห้อง", "2.1").Should().Be("นายเอ จำนวน 7 ห้อง\nนายบี จำนวน 5 ห้อง (รายละเอียดตามข้อ 2.1)");
+        LetterOwnerRows.Summarise(items, "ห้อง", "3.1").Should().Be("นายเอ จำนวน 7 ห้อง\nนายบี จำนวน 5 ห้อง (รายละเอียดตามข้อ 3.1)");
         LetterOwnerRows.Summarise(items, "ห้อง", null).Should().NotContain("ข้อ");
         LetterOwnerRows.Summarise(items, "ห้อง", null, null, group: false)!.Split('\n').Should().HaveCount(12);
     }
