@@ -86,7 +86,7 @@ internal static class MachineSectionLoader
             WHERE mas.AppraisalId = @AppraisalId;
 
             -- RS02: QS2 — Per-machine detail rows
-            -- Ordered by PropertyGroup, registered machines first, then SequenceInGroup: the same order as the cost tables and the summary page.
+            -- Ordered by the group's number (not its Guid), registered machines first, then SequenceInGroup: the same order as the cost tables (CostMachineSectionLoader) and the summary page.
             SELECT
                 -- The form writes PropertyName and no longer writes MachineName, while rows
                 -- created before that carry the name in MachineName only. Resolve here so the
@@ -120,7 +120,7 @@ internal static class MachineSectionLoader
             LEFT JOIN appraisal.PropertyGroupItems pgi ON pgi.AppraisalPropertyId = ap.Id
             LEFT JOIN appraisal.PropertyGroups pg ON pg.Id = pgi.PropertyGroupId
             WHERE ap.AppraisalId = @AppraisalId
-            ORDER BY pgi.PropertyGroupId, CASE WHEN mad.RegistrationStatus = 1 THEN 0 ELSE 1 END, pgi.SequenceInGroup, ap.SequenceNumber;
+            ORDER BY COALESCE(pg.GroupNumber, 0), CASE WHEN mad.RegistrationStatus = 1 THEN 0 ELSE 1 END, pgi.SequenceInGroup, ap.SequenceNumber, ap.Id;
 
             -- RS03: สภาพการใช้งาน — ConditionUse code -> Thai (01 = ใช้งานอยู่)
             SELECT [code] AS Code, [description] AS Description

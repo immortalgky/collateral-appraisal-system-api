@@ -209,9 +209,13 @@ public class AppraisalValuationSummaryService(
                 .Where(m => m.IsSelected)
                 .ToList();
             var costMethodIds = costMethods.Select(m => m.Id).ToList();
-            var costItems = await db.MachineCostItems
-                .Where(i => costMethodIds.Contains(i.PricingMethodId))
-                .ToListAsync(ct);
+            // The read only brings the saved rows into the tracker. The items then come from the tracker: this runs BEFORE the save,
+            // so an Added item is not in the database yet and a Deleted one still is.
+            await db.MachineCostItems.Where(i => costMethodIds.Contains(i.PricingMethodId)).ToListAsync(ct);
+            var costItems = db.ChangeTracker.Entries<MachineCostItem>()
+                .Where(e => e.State is not (EntityState.Deleted or EntityState.Detached) && costMethodIds.Contains(e.Entity.PricingMethodId))
+                .Select(e => e.Entity)
+                .ToList();
 
             var machineryInsurance = 0m;
             foreach (var pa in machineryAnalyses)

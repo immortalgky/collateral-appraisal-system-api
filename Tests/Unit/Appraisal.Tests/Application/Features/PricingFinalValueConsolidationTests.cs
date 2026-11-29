@@ -346,6 +346,23 @@ public class PricingFinalValueConsolidationTests
         Assert.Equal(expected, method.MachineCostItems.Single().MarketDemandAvailable);
     }
 
+    [Fact]
+    public async Task SaveMachineCostItems_MarketDemandAvailable_FollowsTheFmvTheRecalculationLeaves()
+    {
+        var (pa, method) = BuildMachineryAnalysis();
+        var handler = BuildHandler(pa);
+
+        // The client sends an FMV, but without an RCN the recalculation clears it: the stored FMV is null, so there is no market demand.
+        var item = ValidItem(Guid.NewGuid(), 1_000_000m) with { RcnReplacementCost = null };
+        await handler.Handle(
+            new SaveMachineCostItemsCommand(pa.Id, method.Id, [item], null),
+            CancellationToken.None);
+
+        var saved = method.MachineCostItems.Single();
+        Assert.Null(saved.FairMarketValue);
+        Assert.False(saved.MarketDemandAvailable);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(null)]

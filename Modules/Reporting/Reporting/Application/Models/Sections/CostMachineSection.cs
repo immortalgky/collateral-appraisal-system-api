@@ -99,7 +99,7 @@ public sealed class MachineCostGroup
     public MachineBucketTotal Unregistered => MachineBucketTotal.Of(Rows.Where(r => !r.IsRegistered).Select(r => (r.Quantity, r.Rcn, r.Fmv)));
 }
 
-/// <summary>One registration bucket of a group: rows, Σ Quantity, Σ RCN and Σ FMV (each null when no row has one).</summary>
+/// <summary>One registration bucket of a group: rows, Σ Quantity (a blank one counting 1), Σ RCN and Σ FMV (each null when no row has one).</summary>
 public sealed class MachineBucketTotal
 {
     public int RowCount { get; init; }
@@ -113,7 +113,7 @@ public sealed class MachineBucketTotal
         return new MachineBucketTotal
         {
             RowCount = list.Count,
-            Count = list.Sum(r => r.Quantity ?? 0),
+            Count = list.Sum(r => r.Quantity ?? 1),   // a blank Quantity is one machine, as in the book's other counts
             Rcn = list.Any(r => r.Rcn.HasValue) ? list.Sum(r => r.Rcn ?? 0m) : null,
             Fmv = list.Any(r => r.Fmv.HasValue) ? list.Sum(r => r.Fmv ?? 0m) : null
         };

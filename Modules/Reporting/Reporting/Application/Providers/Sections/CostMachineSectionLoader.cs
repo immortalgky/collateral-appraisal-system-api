@@ -196,7 +196,7 @@ internal static class CostMachineSectionLoader
                         .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)),
                     Rows          = rows,
                     MachineCount  = groupRows.Count,
-                    SurveyedCount = groupRows.Sum(r => r.Quantity ?? 0),
+                    SurveyedCount = groupRows.Sum(r => r.Quantity ?? 1),   // a blank Quantity is one machine
                     TotalRcn      = groupRows.Any(r => r.RcnReplacementCost.HasValue)
                         ? groupRows.Sum(r => r.RcnReplacementCost ?? 0m)
                         : (decimal?)null,
@@ -231,7 +231,7 @@ internal static class CostMachineSectionLoader
     /// <summary>Registered machines first; the rows keep their incoming (SequenceInGroup) order inside each bucket. A missing flag counts as unregistered.</summary>
     internal static List<T> RegisteredFirst<T>(IEnumerable<T> rows, Func<T, bool?> registered) => rows.OrderByDescending(r => registered(r) == true).ToList();
 
-    /// <summary>Splits machines into registered / unregistered (a missing flag counts as unregistered): Σ Quantity (null = 0) and Σ FMV (null when none has one).</summary>
+    /// <summary>Splits machines into registered / unregistered (a missing flag counts as unregistered): Σ Quantity (blank = 1) and Σ FMV (null when none has one).</summary>
     internal static MachineValueSummary Summarize(IEnumerable<(bool? Registered, int? Quantity, decimal? Fmv)> machines)
     {
         var list = machines.ToList();

@@ -37,6 +37,11 @@ public class SaveMachineCostItemsCommandHandler(
         var calculationService = calculationServiceResolver.Resolve(method.MethodType);
         calculationService?.Recalculate(method);
 
+        // input.MarketDemandAvailable is ignored: the client never refreshes it. Derive it from the item's own FMV once it is final
+        // (Recalculate clears the FMV of a machine without RCN or life span), as the screen does.
+        foreach (var item in method.MachineCostItems)
+            item.SetMarketDemandFromFmv();
+
         // Mirror the committed total into the shared PricingFinalValue (single source of truth).
         // Land area and building value are not applicable for MachineryCost.
         method.MirrorMachineCostTotalToFinalValue();
@@ -53,7 +58,7 @@ public class SaveMachineCostItemsCommandHandler(
         pricingAnalysis.RecalculateRollup();
 
         // The rollup only raises AppraisalFinalValuesChangedEvent when the group value moves. A typed
-        // machine insurance value changes ValuationAnalyses.InsuranceValue without moving it, so
+        // machine insurance value changes ValuationAnalyses.MachineryInsuranceValue without moving it, so
         // raise the event here (once: when the value did move, the rollup already did).
         if (pricingAnalysis.FinalAppraisedValue == valueBefore && pricingAnalysis.AnchorId.HasValue
             && pricingAnalysis.SubjectType == PricingAnalysisSubjectType.PropertyGroup)
@@ -101,8 +106,6 @@ public class SaveMachineCostItemsCommandHandler(
                         input.ConditionFactor,
                         input.FunctionalObsolescence,
                         input.EconomicObsolescence,
-                        // input.MarketDemandAvailable is ignored: the client never refreshes it, so derive it from FMV as the screen does.
-                        input.FairMarketValue > 0,
                         input.Notes,
                         input.DisplaySequence
                     );
@@ -120,8 +123,6 @@ public class SaveMachineCostItemsCommandHandler(
                     input.ConditionFactor,
                     input.FunctionalObsolescence,
                     input.EconomicObsolescence,
-                    // input.MarketDemandAvailable is ignored: the client never refreshes it, so derive it from FMV as the screen does.
-                    input.FairMarketValue > 0,
                     input.Notes,
                     input.DisplaySequence
                 );

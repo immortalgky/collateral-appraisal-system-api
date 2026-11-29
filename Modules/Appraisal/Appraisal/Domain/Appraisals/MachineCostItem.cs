@@ -78,7 +78,6 @@ public class MachineCostItem : Entity<Guid>
         decimal conditionFactor,
         decimal functionalObsolescence,
         decimal economicObsolescence,
-        bool marketDemandAvailable,
         string? notes,
         int displaySequence)
     {
@@ -87,7 +86,6 @@ public class MachineCostItem : Entity<Guid>
         ConditionFactor = conditionFactor;
         FunctionalObsolescence = functionalObsolescence;
         EconomicObsolescence = economicObsolescence;
-        MarketDemandAvailable = marketDemandAvailable;
         Notes = notes;
         DisplaySequence = displaySequence;
     }
@@ -95,6 +93,12 @@ public class MachineCostItem : Entity<Guid>
     public void SetFairMarketValue(decimal? fmv)
     {
         FairMarketValue = fmv;
+    }
+
+    /// <summary>Market demand is derived from the stored FMV (a machine with a value has a market), as the screen shows it. Call after the FMV is final.</summary>
+    public void SetMarketDemandFromFmv()
+    {
+        MarketDemandAvailable = FairMarketValue > 0;
     }
 
     public void SetInsuranceValue(decimal? insuranceValue)

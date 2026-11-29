@@ -185,7 +185,7 @@ public class BookAssemblyTests
         parts.Where(p => p.Caption is not null).Select(p => (p.Kind, p.Caption)).Should().Equal(
             (BookPartKind.Body, "รูปถ่ายหลักประกัน"), (BookPartKind.Body, "แผนที่สังเขป"));   // one part, so a new page, per group
         segments.OfType<HtmlSegment>().Should().NotContain(h => h.Html.Contains("class=\"tb\"><tr>"));   // the block comes from the stamp, not from the page
-        segments.OfType<HtmlSegment>().Where(h => h.Part!.Caption is not null).Should().OnlyContain(h => h.Html.Contains("pdf-margin-y:28mm") && h.Html.Contains("pdf-margin-top:16mm"));
+        segments.OfType<HtmlSegment>().Where(h => h.Part!.Caption is not null).Should().OnlyContain(h => h.Html.Contains("pdf-margin-y:28mm") && h.Html.Contains("pdf-margin-top:16mm") && h.Html.Contains("pdf-margin-x:20mm"));
     }
 
     [Fact]
