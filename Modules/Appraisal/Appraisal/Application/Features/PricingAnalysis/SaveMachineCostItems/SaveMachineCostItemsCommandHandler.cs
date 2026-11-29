@@ -36,11 +36,7 @@ public class SaveMachineCostItemsCommandHandler(
         // Recalculate totals
         var calculationService = calculationServiceResolver.Resolve(method.MethodType);
         calculationService?.Recalculate(method);
-
-        // input.MarketDemandAvailable is ignored: the client never refreshes it. Derive it from the item's own FMV once it is final
-        // (Recalculate clears the FMV of a machine without RCN or life span), as the screen does.
-        foreach (var item in method.MachineCostItems)
-            item.SetMarketDemandFromFmv();
+        // input.MarketDemandAvailable is ignored: the client never refreshes it; Recalculate derives it from each item's final FMV.
 
         // Mirror the committed total into the shared PricingFinalValue (single source of truth).
         // Land area and building value are not applicable for MachineryCost.

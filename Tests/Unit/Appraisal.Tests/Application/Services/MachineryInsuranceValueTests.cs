@@ -28,6 +28,18 @@ public class MachineryInsuranceValueTests
         => Assert.Equal(900m, AppraisalValuationSummaryService.MachineryGroupInsurance(5_000m, [Item(1_000m, 900m)]));
 
     [Fact]
+    public void A_row_with_no_fmv_insures_nothing_even_with_a_typed_value()
+        => Assert.Equal(0m, AppraisalValuationSummaryService.MachineryGroupInsurance(5_000m, [Item(null, 900m)]));   // locked: the typed figure is kept, not counted
+
+    [Fact]
+    public void A_valued_row_with_a_typed_value_insures_the_typed_value()
+        => Assert.Equal(900m, Item(1_000m, 900m).EffectiveInsuranceValue);
+
+    [Fact]
+    public void A_valued_row_without_a_typed_value_insures_its_fmv()
+        => Assert.Equal(1_000m, Item(1_000m, null).EffectiveInsuranceValue);
+
+    [Fact]
     public void Typed_zero_is_a_typed_value_not_a_fallback()
         => Assert.Equal(0m, AppraisalValuationSummaryService.MachineryGroupInsurance(5_000m, [Item(1_000m, 0m)]));
 

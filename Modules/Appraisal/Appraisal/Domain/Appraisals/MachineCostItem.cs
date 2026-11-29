@@ -95,7 +95,7 @@ public class MachineCostItem : Entity<Guid>
         FairMarketValue = fmv;
     }
 
-    /// <summary>Market demand is derived from the stored FMV (a machine with a value has a market), as the screen shows it. Call after the FMV is final.</summary>
+    /// <summary>Market demand is derived from the stored FMV (a machine with a value has a market), as the screen shows it. MachineryCostCalculationService.Recalculate calls it once the FMV is final.</summary>
     public void SetMarketDemandFromFmv()
     {
         MarketDemandAvailable = FairMarketValue > 0;
@@ -107,8 +107,9 @@ public class MachineCostItem : Entity<Guid>
     }
 
     /// <summary>
-    /// Machine insurance capital: the typed figure, else this row's FMV. Single definition shared with
-    /// the SQL in MachineryInsuranceCalculator (keep in sync).
+    /// Machine insurance capital: 0 for a row with no FMV (not valued, or locked: a locked row keeps its typed figure so that re-certifying
+    /// restores it, but insures nothing meanwhile), else the typed figure, else the FMV. Single definition shared with the SQL in
+    /// MachineryInsuranceCalculator (keep in sync).
     /// </summary>
-    public decimal EffectiveInsuranceValue => InsuranceValue ?? FairMarketValue ?? 0m;
+    public decimal EffectiveInsuranceValue => FairMarketValue is { } fmv ? InsuranceValue ?? fmv : 0m;
 }

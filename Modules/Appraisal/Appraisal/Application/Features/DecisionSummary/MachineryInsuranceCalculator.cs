@@ -29,7 +29,8 @@ internal static class MachineryInsuranceCalculator
                 SELECT ISNULL(SUM(x.InsuranceValue), 0)
                 FROM (
                     -- Selected machinery cost method (in a selected approach): one row per machine.
-                    SELECT COALESCE(mci.InsuranceValue, mci.FairMarketValue, 0) AS InsuranceValue
+                    -- no FMV (not valued, or locked) = 0, even with a typed value; KEEP IN SYNC with MachineCostItem.EffectiveInsuranceValue
+                    SELECT CASE WHEN mci.FairMarketValue IS NULL THEN 0 ELSE COALESCE(mci.InsuranceValue, mci.FairMarketValue) END AS InsuranceValue
                     FROM appraisal.PropertyGroups pg
                     JOIN appraisal.PricingAnalysis pa ON pa.AnchorId = pg.Id AND pa.SubjectType = 0
                     JOIN appraisal.PricingAnalysisApproaches pap ON pap.PricingAnalysisId = pa.Id AND pap.IsSelected = 1

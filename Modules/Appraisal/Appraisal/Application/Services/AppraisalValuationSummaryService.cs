@@ -142,9 +142,10 @@ public class AppraisalValuationSummaryService(
             total = pricingAnalyses.Sum(pa => pa.FinalAppraisedValue ?? 0m);
 
             var pricingAnalysisIds = pricingAnalyses.Select(pa => pa.Id).ToList();
-            var distinctApproaches = await db.PricingAnalysisApproaches
-                .Where(a => pricingAnalysisIds.Contains(a.PricingAnalysisId))
-                .ToListAsync(ct);
+            // This runs BEFORE the save, so the approaches, methods and items come from the change tracker (the read only brings the saved
+            // rows into it): an Added one is not in the database yet, a Deleted one still is.
+            await db.PricingAnalysisApproaches.Where(a => pricingAnalysisIds.Contains(a.PricingAnalysisId)).ToListAsync(ct);
+            var distinctApproaches = Live<PricingAnalysisApproach>(a => pricingAnalysisIds.Contains(a.PricingAnalysisId));
 
             var selectedApproachTypes = distinctApproaches
                 .Where(a => a.IsSelected)
@@ -203,19 +204,13 @@ public class AppraisalValuationSummaryService(
                 .Where(a => a.IsSelected && machineryAnalyses.Any(pa => pa.Id == a.PricingAnalysisId))
                 .Select(a => a.Id)
                 .ToList();
-            var costMethods = (await db.PricingAnalysisMethods
-                    .Where(m => selectedApproachIds.Contains(m.ApproachId) && m.MethodType == "MachineryCost")
-                    .ToListAsync(ct))
-                .Where(m => m.IsSelected)
-                .ToList();
+            await db.PricingAnalysisMethods
+                .Where(m => selectedApproachIds.Contains(m.ApproachId) && m.MethodType == "MachineryCost")
+                .ToListAsync(ct);
+            var costMethods = Live<PricingAnalysisMethod>(m => selectedApproachIds.Contains(m.ApproachId) && m.MethodType == "MachineryCost" && m.IsSelected);
             var costMethodIds = costMethods.Select(m => m.Id).ToList();
-            // The read only brings the saved rows into the tracker. The items then come from the tracker: this runs BEFORE the save,
-            // so an Added item is not in the database yet and a Deleted one still is.
             await db.MachineCostItems.Where(i => costMethodIds.Contains(i.PricingMethodId)).ToListAsync(ct);
-            var costItems = db.ChangeTracker.Entries<MachineCostItem>()
-                .Where(e => e.State is not (EntityState.Deleted or EntityState.Detached) && costMethodIds.Contains(e.Entity.PricingMethodId))
-                .Select(e => e.Entity)
-                .ToList();
+            var costItems = Live<MachineCostItem>(i => costMethodIds.Contains(i.PricingMethodId));
 
             var machineryInsurance = 0m;
             foreach (var pa in machineryAnalyses)
@@ -371,10 +366,18 @@ public class AppraisalValuationSummaryService(
             appraisalId, total, forced, insuranceTotal);
     }
 
+    /// <summary>The tracked entities of this unit of work that still exist (not Deleted) and match the filter: Added ones included, Deleted ones left out.</summary>
+    private List<T> Live<T>(Func<T, bool> where) where T : class =>
+        db.ChangeTracker.Entries<T>()
+            .Where(e => e.State is not (EntityState.Deleted or EntityState.Detached))
+            .Select(e => e.Entity)
+            .Where(where)
+            .ToList();
+
     /// <summary>
     /// One machinery group's insurance capital. <paramref name="selectedCostItems"/> is null when the group
     /// has no selected machinery cost method: it then insures at its appraisal value. With a selected
-    /// method it is the sum of each machine's typed value, else that machine's FMV.
+    /// method it is the sum of each machine's typed value, else that machine's FMV (0 for a machine with no FMV).
     /// KEEP IN SYNC with MachineryInsuranceCalculator.cs.
     /// </summary>
     internal static decimal MachineryGroupInsurance(

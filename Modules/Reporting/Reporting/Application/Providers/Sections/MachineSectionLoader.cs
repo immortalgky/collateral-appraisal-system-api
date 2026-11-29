@@ -86,7 +86,7 @@ internal static class MachineSectionLoader
             WHERE mas.AppraisalId = @AppraisalId;
 
             -- RS02: QS2 — Per-machine detail rows
-            -- Ordered by the group's number (not its Guid), registered machines first, then SequenceInGroup: the same order as the cost tables (CostMachineSectionLoader) and the summary page.
+            -- Ordered by the group's number (not its Guid), registered machines first, then SequenceInGroup: the same group and registration order as the cost tables (CostMachineSectionLoader). Those break a remaining tie by the cost item's own DisplaySequence, which needs the selected cost method's item; this list has no such join, so it ends on the property's sequence.
             SELECT
                 -- The form writes PropertyName and no longer writes MachineName, while rows
                 -- created before that carry the name in MachineName only. Resolve here so the

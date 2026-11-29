@@ -22,6 +22,8 @@ public class MachineryInsuranceRecomputeTests
 {
     private readonly AppraisalDbContext _db;
     private readonly AppraisalAggregate _appraisal = AppraisalAggregate.Create(Guid.NewGuid(), "Initial", "Normal", DateTime.Now);
+    private readonly PricingAnalysis _pa;
+    private readonly PricingAnalysisApproach _approach;
     private readonly PricingAnalysisMethod _method;
     private readonly List<(Guid Property, MachineCostItem Item)> _saved = [];
 
@@ -46,8 +48,8 @@ public class MachineryInsuranceRecomputeTests
         _appraisal.AddPropertyToGroup(group.Id, machine.Id);
         _db.SaveChanges();
 
-        var pa = PricingAnalysis.CreateForPropertyGroup(group.Id);
-        var approach = pa.AddApproach("Cost");
+        var pa = _pa = PricingAnalysis.CreateForPropertyGroup(group.Id);
+        var approach = _approach = pa.AddApproach("Cost");
         _method = approach.AddMethod("MachineryCost");
         pa.SelectMethod(_method.Id);
         pa.SelectApproach(approach.Id);
@@ -95,5 +97,23 @@ public class MachineryInsuranceRecomputeTests
         _method.RemoveMachineCostItem(_saved[0].Item.Id);   // Deleted, its row still in the database
 
         Assert.Equal(2_500m, await RecomputeAsync());   // only the other machine (before the fix: 3,500)
+    }
+
+    [Fact]
+    public async Task Removing_the_selected_machinery_cost_component_in_this_unit_of_work_falls_back_to_the_group_value()
+    {
+        // a multi-select Cost approach: land (2,000,000) + machinery cost (1,000); the machinery component is then removed (RemoveMethod path)
+        var land = _approach.AddMethod("WQS");
+        land.SetValue(2_000_000m, null, "PerUnit");
+        _pa.SelectMethod(land.Id);
+        _method.SetValue(1_000m, null, "PerUnit");
+        _pa.RecalculateRollup();
+        await _db.SaveChangesAsync();
+        Assert.Equal(1_000m, await RecomputeAsync());   // the machinery cost method is still selected: the sum of its items
+
+        Assert.True(_pa.TryRemoveSelectedCostComponent(_approach.Id, _method.Id));   // the method (and its items) are Deleted, unsaved
+
+        // no selected machinery cost method is left: the group insures at its appraisal value (the land's 2,000,000), not at 0
+        Assert.Equal(2_000_000m, await RecomputeAsync());
     }
 }
