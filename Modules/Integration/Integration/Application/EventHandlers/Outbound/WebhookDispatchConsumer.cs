@@ -97,7 +97,8 @@ public class WebhookDispatchConsumer(
             {
                 appraisalNumber = keys.AppraisalNumber,
                 previousStatus = prevExternal,
-                status = newExternal
+                status = newExternal,
+                reason = msg.Reason ?? string.Empty
             },
             cancellationToken: context.CancellationToken);
     }
