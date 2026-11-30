@@ -49,11 +49,23 @@ internal sealed class PuppeteerPdfRenderer(
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         TimeSpan.FromSeconds(1));
 
+    // pdf-margin-top overrides ONLY the top margin (pdf-margin-y keeps setting the bottom, and the top when this is absent): the book's
+    // summary pages carry their own header bar, so they start near the top while the bottom still leaves room for the stamped footer.
+    private static readonly Regex TopMarginDirective = new(
+        @"pdf-margin-top:\s*(?<len>\d+(?:\.\d+)?(?:mm|cm|in|px))\s*-->",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
     private static string ResolveHorizontalMargin(string html)
         => ResolveMargin(HorizontalMarginDirective, html);
 
     private static string ResolveVerticalMargin(string html)
         => ResolveMargin(VerticalMarginDirective, html);
+
+    internal static string ResolveTopMargin(string html)
+        => TopMarginDirective.Match(html) is { Success: true } m ? m.Groups["len"].Value : ResolveVerticalMargin(html);
+
+    internal static string ResolveBottomMargin(string html) => ResolveVerticalMargin(html);
 
     private static string ResolveMargin(Regex directive, string html)
     {
@@ -95,7 +107,7 @@ internal sealed class PuppeteerPdfRenderer(
                 PreferCSSPageSize = true,
                 MarginOptions = new MarginOptions
                 {
-                    Top = verticalMargin,
+                    Top = ResolveTopMargin(html),
                     Bottom = verticalMargin,
                     Left = horizontalMargin,
                     Right = horizontalMargin

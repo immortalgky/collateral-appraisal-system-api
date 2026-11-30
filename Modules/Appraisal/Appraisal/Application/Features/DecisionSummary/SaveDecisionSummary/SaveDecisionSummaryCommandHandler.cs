@@ -73,6 +73,7 @@ public class SaveDecisionSummaryCommandHandler(
         decimal appraisedReview;
         decimal forcedReview;
         decimal insuranceReview;
+        decimal? machineryInsuranceReview = null;
 
         if (command.IsPriceVerified == true)
         {
@@ -80,6 +81,9 @@ public class SaveDecisionSummaryCommandHandler(
             var (insurance, block) = await ComputeInsuranceAndBlockSumsAsync(
                 command.AppraisalId, cancellationToken);
             insuranceReview = insurance;
+            // Own column; null for a block (no machinery groups) or an appraisal without priced machinery.
+            machineryInsuranceReview = await MachineryInsuranceCalculator.ComputeAsync(
+                connectionFactory, command.AppraisalId);
             // A block's forced sale scales with the typed total by the units' own ratio (see
             // BlockForcedSaleReview); the override rate only applies to a normal appraisal.
             forcedReview = block is not null
@@ -101,6 +105,8 @@ public class SaveDecisionSummaryCommandHandler(
             appraisedReview = 0m;
             forcedReview = 0m;
             insuranceReview = 0m;
+            // Null, not 0: the book then falls back to the machine appraisal value instead of printing 0.00.
+            machineryInsuranceReview = null;
         }
 
         if (valuation is null)
@@ -125,6 +131,7 @@ public class SaveDecisionSummaryCommandHandler(
             appraisedReview,
             forcedReview,
             insuranceReview);
+        valuation.SetMachineryInsuranceValue(machineryInsuranceReview);
 
         return new SaveDecisionSummaryResult(
             decision.Id,

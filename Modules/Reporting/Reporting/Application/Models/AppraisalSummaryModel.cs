@@ -125,11 +125,10 @@ public sealed class AppraisalSummaryModel
 
     /// <summary>
     /// Field 21 — Building coverage / insurance amount.
-    /// Source: ValuationAnalyses.InsuranceValue (the single InsuranceValue stored at
-    /// the overall appraisal level, not per-group). Exception: the machine summary
-    /// sets it to that form's own machinery appraisal total instead — that stored value
-    /// covers buildings and condos only, so it is 0 or a building figure on a machine
-    /// form. See AppraisalSummaryMachineDataProvider.
+    /// Source: ValuationAnalyses.InsuranceValue (buildings + condos, stored at the overall appraisal level, not
+    /// per-group). Exception: the machine summary sets it to ทุนประกันภัยเครื่องจักร instead —
+    /// ValuationAnalyses.MachineryInsuranceValue, else that form's machinery appraisal total when it is null.
+    /// See AppraisalSummaryMachineDataProvider.
     /// </summary>
     public decimal? BuildingCoverageAmount { get; init; }
 
@@ -568,6 +567,9 @@ public sealed class AppraisalSummaryModel
     /// <summary>Machine details section (§2.1.2.7). Null when not included in this report.</summary>
     public MachineSection? MachineSection { get; set; }
 
+    /// <summary>The report intro page (1.1, 1.2, 1.4 texts); never null: nothing saved is a section of nulls, printed as dashes.</summary>
+    public ReportIntroSection ReportIntro { get; set; } = new();
+
     /// <summary>
     /// Cost approach – machinery sections (§2.1.2.11), one per rendering group.
     /// For the cost-machine section the loader returns a list of 1 (internal grouping is per MachineCostGroup).
@@ -604,7 +606,7 @@ public sealed class AppraisalSummaryModel
     /// </summary>
     public IReadOnlyList<HypothesisSection> HypothesisSections { get; set; } = [];
 
-    /// <summary>The appraiser's Law &amp; Regulation records (book section 4). Empty -> the book prints the land-field fallback.</summary>
+    /// <summary>The appraiser's Law &amp; Regulation records (book section 4). Empty -> the numbered book has no section 4 and the sections after it close up.</summary>
     public IReadOnlyList<LawRecord> LawRecords { get; set; } = [];
 
     /// <summary>Appendix image section (§2.1.2.12+). Null when no image entries exist.</summary>
@@ -648,6 +650,9 @@ public sealed record SummaryMachineSection
     /// a value — a section nobody has priced prints no total rather than a misleading 0.00.
     /// </summary>
     public decimal? TotalValue { get; init; }
+
+    /// <summary>Σ Quantity of the machines in this section (a blank quantity counts 1): the พื้นที่ / จำนวน cell of the section's subtotal row.</summary>
+    public int QuantityTotal { get; init; }
 }
 
 /// <summary>One collateral group row in the per-group valuation table (fields 13–19).</summary>

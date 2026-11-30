@@ -503,7 +503,7 @@ internal static class ExternalBookBuilder
             CompanyTel = companyTel,
             // Field 11 — on an external book the appraising entity IS the assignee company
             // (the internal path resolves this to the bank in AppraisalSummaryCommonLoader).
-            // Consumed by the machine section's §1.3 survey line.
+            // Consumed by the report intro page's survey-and-valuation date sentence.
             Appraiser = companyName,
             CustomerName = customerName,
             AppraisalBookNumber = header.AppraisalNumber,

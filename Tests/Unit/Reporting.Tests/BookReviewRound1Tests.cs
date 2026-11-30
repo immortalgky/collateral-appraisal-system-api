@@ -46,21 +46,21 @@ public class BookReviewRound1Tests
     [Fact]
     public async Task The_2_1_room_table_gives_every_room_its_own_owner()
     {
-        var html = await RenderAsync("{{ include 'partials/book-flow-condo' }}", new AppraisalSummaryModel { BodyType = "condo", CondoSection = TwoOwners() });
+        var html = await RenderAsync("{{ include 'partials/book-flow-main' }}", new AppraisalSummaryModel { BodyType = "condo", CondoSection = TwoOwners() });
 
         html.Should().Contain("<td>นายเอ</td>").And.Contain("<td>ไม่สามารถตรวจสอบได้</td>").And.NotContain("นายบี");
     }
 
     [Fact]
-    public async Task The_mixed_book_owner_row_is_one_name_when_the_units_are_alike_and_one_line_per_room_when_they_differ()
+    public async Task The_mixed_book_prints_each_rooms_own_owner_in_the_title_table()
     {
-        const string tpl = "{{ include 'partials/book-funcs' }}{{ n3 = 0 }}{{ include 'partials/book-mixed-extras' }}";
+        const string tpl = "{{ include 'partials/book-funcs' }}{{ include 'partials/book-flow-main' }}";
         var alike = new CondoSection { OwnerName = "นายเอ", Units = [new CondoUnitAreaRow { RoomNumber = "101", OwnerName = "นายเอ" }, new CondoUnitAreaRow { RoomNumber = "102", OwnerName = "นายเอ" }] };
 
         TwoOwners().OwnersText.Should().Be("ห้อง 101: นายเอ\nห้อง 102: ไม่สามารถตรวจสอบได้");
         alike.OwnersText.Should().Be("นายเอ");
-        (await RenderAsync(tpl, new AppraisalSummaryModel { BodyType = "standard", CondoSection = alike })).Should().Contain("<span class=\"l\">ผู้ถือกรรมสิทธิ์</span><span class=\"c\">:</span><span class=\"v\">นายเอ</span>");
-        (await RenderAsync(tpl, new AppraisalSummaryModel { BodyType = "standard", CondoSection = TwoOwners() })).Should().MatchRegex("ห้อง 101: นายเอ\\r?\\n\\s*ห้อง 102: ไม่สามารถตรวจสอบได้");   // the row is pre-line, so the include's indent after the newline is not shown;
+        (await RenderAsync(tpl, new AppraisalSummaryModel { BodyType = "standard", CondoSection = alike })).Should().Contain("<td>นายเอ</td>").And.NotContain("ไม่สามารถตรวจสอบได้");
+        (await RenderAsync(tpl, new AppraisalSummaryModel { BodyType = "standard", CondoSection = TwoOwners() })).Should().MatchRegex("<td>นายเอ</td>[\\s\\S]*<td>ไม่สามารถตรวจสอบได้</td>");
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public class BookReviewRound1Tests
             ProfitRentSections = [new ProfitRentSection { GroupNumber = 1, Leases = [L("CT-1")] }, new ProfitRentSection { GroupNumber = 1, Leases = [L("CT-1")] }, new ProfitRentSection { GroupNumber = 2, Leases = [L("CT-2")] }]
         };
 
-        var html = await RenderAsync("{{ include 'partials/book-funcs' }}{{ n3 = 0 }}{{ include 'partials/book-mixed-extras' }}", m);
+        var html = await RenderAsync("{{ include 'partials/book-funcs' }}{{ n3 = 0 }}{{ include 'partials/book-lb-leases' }}", m);
 
         html.Split("<span class=\"v\">CT-1</span>").Length.Should().Be(2);   // once
         html.Split("<span class=\"v\">CT-2</span>").Length.Should().Be(2);
@@ -201,7 +201,7 @@ public class BookReviewRound1Tests
             AppendixSection = new AppendixSection { Groups = [new AppendixGroup { TypeCode = "BLUEPRINT", Images = [new AppendixImage { ImgSrc = "file:///plan.png", Caption = "ผังห้อง" }] }] }
         };
 
-        var html = await RenderAsync("{{ include 'partials/book-flow-condo' }}", m);
+        var html = await RenderAsync("{{ include 'partials/book-flow-main' }}", m);
 
         var heading = html.IndexOf("ห้องชุดที่ประเมิน", StringComparison.Ordinal);
         var plan = html.IndexOf("<img alt=\"\" src=\"file:///plan.png\"/>", StringComparison.Ordinal);

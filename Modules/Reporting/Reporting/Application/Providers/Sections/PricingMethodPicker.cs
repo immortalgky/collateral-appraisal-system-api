@@ -33,8 +33,9 @@ internal sealed record PickedMethod
 ///   1. The methods the appraiser selected (pam.IsSelected) — the same ones the domain rolls up into the
 ///      approach value.
 ///   2. When the approach has none selected, every method that carries a value.
-///   3. An approach that is not the selected one (paa.IsSelected = 0) is only a reference: its methods
-///      print, marked IsReference, but only when they carry a value (an untouched method prints nothing).
+///   3. An approach that is not the selected one (paa.IsSelected = 0) is skipped entirely: whatever its methods carry (a value, a
+///      tick), the book prints nothing for it. Reference material the appraiser built on purpose (the reference sub-analyses) is
+///      loaded elsewhere and is not affected.
 /// "Carries a value" means a non-zero MethodValue: the pricing screen calls a method with 0 "Pending", and a
 /// section of nothing but zeros is not an analysis. A SELECTED method is never dropped by this (selecting one
 /// needs a calculated value on the screen).
@@ -42,7 +43,7 @@ internal sealed record PickedMethod
 /// choose) are not printed.
 /// The rule runs over ALL method types of the approach and the requested types are filtered afterwards,
 /// otherwise asking for "SaleGrid" alone would look like "nothing is selected here" and print it.
-/// Output order: group number, selected approaches before reference ones, then method Id.
+/// Output order: group number, then approach / method creation order.
 /// </summary>
 internal static class PricingMethodPicker
 {
@@ -95,6 +96,8 @@ internal static class PricingMethodPicker
         foreach (var approach in rows.GroupBy(r => r.ApproachId))
         {
             var members = approach.ToList();
+            if (!members[0].ApproachSelected)
+                continue;
             var chosen = members.Where(m => m.MethodSelected).ToList();
             if (chosen.Count == 0)
                 chosen = members.Where(m => HasValue(m.MethodValue)).ToList();
@@ -103,10 +106,6 @@ internal static class PricingMethodPicker
             {
                 if (!methodTypes.Contains(m.MethodType, StringComparer.OrdinalIgnoreCase))
                     continue;
-                // Reference approach: an empty method is noise, not an analysis.
-                if (!m.ApproachSelected && !HasValue(m.MethodValue))
-                    continue;
-
                 picked.Add(new PickedMethod
                 {
                     PropertyGroupId = m.PropertyGroupId,
@@ -125,7 +124,6 @@ internal static class PricingMethodPicker
                         ApproachType = m.ApproachType,
                         ApproachLabel = ApproachLabel(m.ApproachType),
                         RoleLabel = RoleLabel(m.Role),
-                        IsReference = !m.ApproachSelected,
                         Remark = string.IsNullOrWhiteSpace(m.Remark) ? null : m.Remark
                     }
                 });

@@ -20,6 +20,7 @@ public class MachineryCostCalculationService : IPricingCalculationService
                 !item.LifeSpanYears.HasValue || item.LifeSpanYears.Value == 0)
             {
                 item.SetFairMarketValue(null);
+                item.SetMarketDemandFromFmv();
                 continue;
             }
 
@@ -35,6 +36,9 @@ public class MachineryCostCalculationService : IPricingCalculationService
             // Here we just sum totals.
             if (item.FairMarketValue.HasValue)
                 totalFmv += item.FairMarketValue.Value;
+
+            // The FMV is final here: keep the market-demand flag in step with it for every caller (the save handler, the property-delete cleanup).
+            item.SetMarketDemandFromFmv();
         }
 
         // Machinery cost is always a whole-unit lumpsum (sum of per-machine FMV).

@@ -39,8 +39,8 @@ public class BookLetterOwnerRowsTests
     }
 
     [Theory]
-    [InlineData("standard", "2.1")]
-    [InlineData("construction", "2")]
+    [InlineData("standard", "3.1")]
+    [InlineData("construction", "3")]
     public void Different_land_owners_above_ten_deeds_are_counted_per_owner_with_the_section(string body, string section)
     {
         var deeds = Enumerable.Range(1, 11).Select(i => (i.ToString(), (string?)(i <= 8 ? "นายเอ" : "นายบี"))).ToArray();
@@ -89,7 +89,7 @@ public class BookLetterOwnerRowsTests
     {
         var m = Model([Land(("1", "x"))], Enumerable.Range(1, 12).Select(i => Bld(i, i <= 5 ? "นายเอ" : "นายบี")));
 
-        LetterOwnerRows.BuildingOwners(m).Should().Be("นายเอ จำนวน 5 หลัง\nนายบี จำนวน 7 หลัง (รายละเอียดตามข้อ 3.2)");   // 3.1 is the land, 3.2 the buildings
+        LetterOwnerRows.BuildingOwners(m).Should().Be("นายเอ จำนวน 5 หลัง\nนายบี จำนวน 7 หลัง (รายละเอียดตามข้อ 4.2)");   // 4.1 is the land, 4.2 the buildings
     }
 
     [Fact]
@@ -100,14 +100,14 @@ public class BookLetterOwnerRowsTests
             BodyType = "standard",
             PropertyGroups =
             [
-                new PropertyGroupDetail { GroupNumber = 1, Lands = [Land(("1", "a"))], Buildings = [Bld(1)] },        // 3.1 land, 3.2 buildings
-                new PropertyGroupDetail { GroupNumber = 2, Lands = [Land(("2", "a"))], Buildings = [] },               // 3.3 land
-                new PropertyGroupDetail { GroupNumber = 3, Lands = [], Buildings = [Bld(2)] }                          // 3.4 buildings
+                new PropertyGroupDetail { GroupNumber = 1, Lands = [Land(("1", "a"))], Buildings = [Bld(1)] },        // 4.1 land, 4.2 buildings
+                new PropertyGroupDetail { GroupNumber = 2, Lands = [Land(("2", "a"))], Buildings = [] },               // 4.3 land
+                new PropertyGroupDetail { GroupNumber = 3, Lands = [], Buildings = [Bld(2)] }                          // 4.4 buildings
             ]
         };
 
-        LetterOwnerRows.BuildingSections(m).Should().Be("3.2, 3.4");
-        LetterOwnerRows.BuildingSections(new AppraisalSummaryModel { BodyType = "construction" }).Should().Be("3");
+        LetterOwnerRows.BuildingSections(m).Should().Be("4.2, 4.4");
+        LetterOwnerRows.BuildingSections(new AppraisalSummaryModel { BodyType = "construction" }).Should().Be("4");
     }
 
     [Fact]
@@ -171,6 +171,6 @@ public class BookLetterOwnerRowsTests
     {
         var rooms = Enumerable.Range(1, 11).Select(i => ((string?)(100 + i).ToString(), (string?)(i <= 6 ? "นายเอ" : "นายบี"))).ToArray();
 
-        (await CondoOwnerAsync(rooms)).Should().Be("นายเอ จำนวน 6 ห้อง\nนายบี จำนวน 5 ห้อง (รายละเอียดตามข้อ 2.1)");
+        (await CondoOwnerAsync(rooms)).Should().Be("นายเอ จำนวน 6 ห้อง\nนายบี จำนวน 5 ห้อง (รายละเอียดตามข้อ 3.1)");
     }
 }

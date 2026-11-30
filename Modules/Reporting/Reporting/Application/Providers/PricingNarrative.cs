@@ -88,52 +88,6 @@ internal static class PricingNarrative
             })
             .ToList();
 
-    // ── Section 6 approach intro ───────────────────────────────────────────────────────────────
-
-    /// <summary>"การประเมินมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach)": the bold title line above an approach's intro paragraph in section 6.</summary>
-    public static string IntroTitle(ApproachValueRow approach) => $"การประเมินมูลค่าทรัพย์สินโดย{ApproachFull(approach.ApproachType)}";
-
-    private static List<string> MethodPhrases(IEnumerable<ApproachMethodRef> methods) =>
-        methods.Select(m => MethodPhrase(m.MethodType)).Distinct().ToList();
-
-    /// <summary>
-    /// The intro paragraph of one used approach in section 6, from the same phrase tables as 5.1. A cost approach reads as the land's market value
-    /// plus the building's depreciated construction cost (or the matching half alone); a market approach says what it compares with; any other
-    /// approach names its methods. The sentence is cut short, never invented, when no method is known.
-    /// </summary>
-    public static string IntroText(ApproachValueRow approach)
-    {
-        var title = IntroTitle(approach);
-        const string Tail = " โดยมีรายละเอียดดังนี้";
-
-        if (string.Equals(approach.ApproachType, "Cost", StringComparison.OrdinalIgnoreCase))
-        {
-            var byRole = approach.Methods.GroupBy(m => m.Role?.ToLowerInvariant() ?? string.Empty).ToDictionary(g => g.Key, g => g.ToList());
-            var onlyLandAndBuilding = byRole.Count > 0 && byRole.Keys.All(k => k is "land" or "building");
-            if (onlyLandAndBuilding)
-            {
-                var halves = new List<string>();
-                if (byRole.TryGetValue("land", out var land))
-                    halves.Add($"มูลค่าตลาดของที่ดินด้วย{string.Join(" และ", MethodPhrases(land))}");
-                if (byRole.ContainsKey("building"))
-                    halves.Add("ต้นทุนค่าก่อสร้างตามสภาพปัจจุบันของสิ่งปลูกสร้างหลังหักค่าเสื่อมราคา");
-                return $"{title} เป็นการพิจารณา{string.Join(" รวมกับ", halves)}{Tail}";
-            }
-        }
-        else if (string.Equals(approach.ApproachType, "Market", StringComparison.OrdinalIgnoreCase))
-        {
-            var compare = $"{title} เป็นการเปรียบเทียบกับข้อมูลซื้อขายหรือเสนอขายทรัพย์สินที่คล้ายคลึงกัน";
-            return approach.Methods.Count > 0
-                ? $"{compare} ด้วย{string.Join(" และ", MethodPhrases(approach.Methods))}{Tail}"
-                : $"{compare}{Tail}";
-        }
-
-        // Income / Residual / anything else, and a cost approach with parts other than land and building (machinery ...): name the methods.
-        return approach.Methods.Count > 0
-            ? $"{title} ด้วย{string.Join(" และ", MethodPhrases(approach.Methods))}{Tail}"
-            : $"{title}{Tail}";
-    }
-
     /// <summary>One group's paragraphs: how the value was reached, then (only when there are reference approaches) what was kept for reference.</summary>
     private static IEnumerable<string> ForGroup(IReadOnlyList<ApproachValueRow> rows, string? groupLead)
     {

@@ -20,6 +20,9 @@ public class MachineCostItem : Entity<Guid>
     // Computed field (set by calculation service on save)
     public decimal? FairMarketValue { get; private set; } // FMV
 
+    // ทุนประกันภัย typed by the appraiser. Null = not typed: insurance falls back to FairMarketValue.
+    public decimal? InsuranceValue { get; private set; }
+
     public bool MarketDemandAvailable { get; private set; }
     public string? Notes { get; private set; }
 
@@ -63,6 +66,7 @@ public class MachineCostItem : Entity<Guid>
             FunctionalObsolescence = source.FunctionalObsolescence,
             EconomicObsolescence = source.EconomicObsolescence,
             FairMarketValue = source.FairMarketValue,
+            InsuranceValue = source.InsuranceValue,
             MarketDemandAvailable = source.MarketDemandAvailable,
             Notes = source.Notes
         };
@@ -74,7 +78,6 @@ public class MachineCostItem : Entity<Guid>
         decimal conditionFactor,
         decimal functionalObsolescence,
         decimal economicObsolescence,
-        bool marketDemandAvailable,
         string? notes,
         int displaySequence)
     {
@@ -83,7 +86,6 @@ public class MachineCostItem : Entity<Guid>
         ConditionFactor = conditionFactor;
         FunctionalObsolescence = functionalObsolescence;
         EconomicObsolescence = economicObsolescence;
-        MarketDemandAvailable = marketDemandAvailable;
         Notes = notes;
         DisplaySequence = displaySequence;
     }
@@ -92,4 +94,22 @@ public class MachineCostItem : Entity<Guid>
     {
         FairMarketValue = fmv;
     }
+
+    /// <summary>Market demand is derived from the stored FMV (a machine with a value has a market), as the screen shows it. MachineryCostCalculationService.Recalculate calls it once the FMV is final.</summary>
+    public void SetMarketDemandFromFmv()
+    {
+        MarketDemandAvailable = FairMarketValue > 0;
+    }
+
+    public void SetInsuranceValue(decimal? insuranceValue)
+    {
+        InsuranceValue = insuranceValue;
+    }
+
+    /// <summary>
+    /// Machine insurance capital: 0 for a row with no FMV (not valued, or locked: a locked row keeps its typed figure so that re-certifying
+    /// restores it, but insures nothing meanwhile), else the typed figure, else the FMV. Single definition shared with the SQL in
+    /// MachineryInsuranceCalculator (keep in sync).
+    /// </summary>
+    public decimal EffectiveInsuranceValue => FairMarketValue is { } fmv ? InsuranceValue ?? fmv : 0m;
 }

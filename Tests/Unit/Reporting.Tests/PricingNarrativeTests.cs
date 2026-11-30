@@ -122,71 +122,22 @@ public class PricingNarrativeTests
         PricingNarrative.Build([], false).Should().BeEmpty();
     }
 
-    // ── Section 6 approach intro ──────────────────────────────────────────────────────────
+    // ── Section 6 approach intro (no longer printed) ──────────────────────────────────────
 
     [Fact]
-    public void The_cost_intro_with_land_and_building_is_prose_with_the_land_method_then_the_depreciated_building_cost()
+    public async Task Section_6_no_longer_prints_an_intro_line_per_approach()
     {
-        var a = Row("Cost", methods: [("BuildingCost", "Building"), ("WQS", "Land")]);
-
-        PricingNarrative.IntroTitle(a).Should().Be("การประเมินมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach)");
-        PricingNarrative.IntroText(a).Should().Be(
-            "การประเมินมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach) เป็นการพิจารณามูลค่าตลาดของที่ดินด้วยวิธีเปรียบเทียบตลาดแบบถ่วงน้ำหนักคะแนน (WQS) " +
-            "รวมกับต้นทุนค่าก่อสร้างตามสภาพปัจจุบันของสิ่งปลูกสร้างหลังหักค่าเสื่อมราคา โดยมีรายละเอียดดังนี้");
-    }
-
-    [Fact]
-    public void A_cost_intro_with_one_part_keeps_only_the_matching_half()
-    {
-        PricingNarrative.IntroText(Row("Cost", methods: ("BuildingCost", "Building"))).Should().Be(
-            "การประเมินมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach) เป็นการพิจารณาต้นทุนค่าก่อสร้างตามสภาพปัจจุบันของสิ่งปลูกสร้างหลังหักค่าเสื่อมราคา โดยมีรายละเอียดดังนี้");
-        PricingNarrative.IntroText(Row("Cost", methods: ("SaleGrid", "Land"))).Should().Be(
-            "การประเมินมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach) เป็นการพิจารณามูลค่าตลาดของที่ดินด้วยวิธีเปรียบเทียบตลาดแบบปรับปรุงราคา (Sale Adjustment Grid) โดยมีรายละเอียดดังนี้");
-    }
-
-    [Fact]
-    public void The_market_intro_says_what_it_compares_with_and_joins_several_methods_the_usual_way()
-    {
-        PricingNarrative.IntroText(Row("Market", methods: ("WQS", null))).Should().Be(
-            "การประเมินมูลค่าทรัพย์สินโดยวิธีเปรียบเทียบตลาด (Market Approach) เป็นการเปรียบเทียบกับข้อมูลซื้อขายหรือเสนอขายทรัพย์สินที่คล้ายคลึงกัน ด้วยวิธีเปรียบเทียบตลาดแบบถ่วงน้ำหนักคะแนน (WQS) โดยมีรายละเอียดดังนี้");
-        PricingNarrative.IntroText(Row("Market", methods: [("WQS", "Land"), ("SaleGrid", "Land"), ("WQS", "LandAndBuilding")])).Should().Contain(
-            "ด้วยวิธีเปรียบเทียบตลาดแบบถ่วงน้ำหนักคะแนน (WQS) และวิธีเปรียบเทียบตลาดแบบปรับปรุงราคา (Sale Adjustment Grid) โดยมีรายละเอียดดังนี้");
-    }
-
-    [Fact]
-    public void The_income_and_other_intros_name_their_methods_and_no_methods_cuts_the_with_clause()
-    {
-        PricingNarrative.IntroText(Row("Income", methods: ("Income", null))).Should().Be(
-            "การประเมินมูลค่าทรัพย์สินโดยวิธีรายได้ (Income Approach) ด้วยวิธีวิเคราะห์รายได้ (Income) โดยมีรายละเอียดดังนี้");
-        PricingNarrative.IntroText(Row("Residual", methods: ("Hypothesis", null))).Should().Be(
-            "การประเมินมูลค่าทรัพย์สินโดยวิธีสมมติฐาน (Residual Approach) ด้วยวิธีสมมติฐานการพัฒนา (Hypothesis) โดยมีรายละเอียดดังนี้");
-        // a cost approach with machinery is not a land + building one: it names its method like the others
-        PricingNarrative.IntroText(Row("Cost", methods: ("MachineryCost", "Machinery"))).Should().Contain("ด้วยวิธีต้นทุนทดแทนหักค่าเสื่อมราคา โดยมีรายละเอียดดังนี้");
-        // no method recorded
-        PricingNarrative.IntroText(Row("Income")).Should().Be("การประเมินมูลค่าทรัพย์สินโดยวิธีรายได้ (Income Approach) โดยมีรายละเอียดดังนี้");
-        PricingNarrative.IntroText(Row("Market")).Should().Be("การประเมินมูลค่าทรัพย์สินโดยวิธีเปรียบเทียบตลาด (Market Approach) เป็นการเปรียบเทียบกับข้อมูลซื้อขายหรือเสนอขายทรัพย์สินที่คล้ายคลึงกัน โดยมีรายละเอียดดังนี้");
-        PricingNarrative.IntroText(Row("Cost")).Should().Be("การประเมินมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach) โดยมีรายละเอียดดังนี้");
-    }
-
-    [Fact]
-    public async Task Section_6_prints_a_bold_title_and_the_intro_paragraph_for_each_used_approach_and_nothing_in_the_reference_pass()
-    {
-        const string template = "{{ include 'partials/book-funcs' }}{{ grp = model.property_groups[0]; multi6 = false; n6 = 0; any6 = false; h6 = '6.' }}{{ ref_pass = false }}{{ include 'partials/book-flow-methods' }}|REF|{{ ref_pass = true }}{{ include 'partials/book-flow-methods' }}";
+        const string template = "{{ include 'partials/book-funcs' }}{{ grp = model.property_groups[0]; multi6 = false; n6 = 0; any6 = false; h6 = '6.' }}{{ ref_pass = false }}{{ include 'partials/book-flow-methods' }}";
         var model = new AppraisalSummaryModel
         {
             PropertyGroups = [new Reporting.Application.Models.Sections.PropertyGroupDetail { GroupNumber = 1 }],
-            ApproachValues = [Row("Cost", methods: [("WQS", "Land"), ("BuildingCost", "Building")]), Row("Market", reference: true, methods: ("WQS", null))]
+            ApproachValues = [Row("Cost", methods: [("WQS", "Land"), ("BuildingCost", "Building")])]
         };
 
         var html = await new Reporting.Infrastructure.Rendering.ScribanTemplateRenderer(NullLogger<Reporting.Infrastructure.Rendering.ScribanTemplateRenderer>.Instance)
             .RenderRawAsync(template, model, CancellationToken.None);
-        var main = html[..html.IndexOf("|REF|", StringComparison.Ordinal)];
-        var reference = html[html.IndexOf("|REF|", StringComparison.Ordinal)..];
 
-        main.Should().Contain("<p class=\"bk-p\"><b>การประเมินมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach)</b></p>")
-            .And.Contain("<p class=\"bk-p\">การประเมินมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach) เป็นการพิจารณามูลค่าตลาดของที่ดินด้วย")
-            .And.NotContain("มูลค่าตลาด = ").And.NotContain("Market Approach");   // the reference Market approach has no intro
-        reference.Should().NotContain("การประเมินมูลค่าทรัพย์สินโดย");
+        html.Should().NotContain("การประเมินมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach)").And.NotContain("โดยมีรายละเอียดดังนี้");
     }
 
     // ── 5.2 assumptions ───────────────────────────────────────────────────────────────
@@ -197,8 +148,8 @@ public class PricingNarrativeTests
 
     private static string Section52(string html)
     {
-        var s = html.IndexOf("<span>5.2</span>", StringComparison.Ordinal);
-        return html[s..html.IndexOf("<span>5.3</span>", s, StringComparison.Ordinal)];
+        var s = html.IndexOf("<span>6.2</span>", StringComparison.Ordinal);
+        return html[s..html.IndexOf("<span>6.3</span>", s, StringComparison.Ordinal)];
     }
 
     [Fact]

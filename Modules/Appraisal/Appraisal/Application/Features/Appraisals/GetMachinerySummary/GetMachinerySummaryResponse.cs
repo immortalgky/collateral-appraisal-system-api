@@ -19,6 +19,8 @@ public record GetMachinerySummaryResponse(
     string? Performance,
     bool? MarketDemandAvailable,
     string? MarketDemand,
+    string? MarketDemandLevel,
+    string? MarketDemandLevelOther,
     // Section 3.3 — Rights & Legal
     string? Proprietor,
     string? Owner,
@@ -26,9 +28,5 @@ public record GetMachinerySummaryResponse(
     decimal? Latitude,
     decimal? Longitude,
     string? Obligation,
-    string? Other,
-    // Section 1 — Book Intro (report-only free text)
-    string? Assignment,
-    string? ValuationPurpose,
-    string? PropertyCharacteristics
+    string? Other
 );

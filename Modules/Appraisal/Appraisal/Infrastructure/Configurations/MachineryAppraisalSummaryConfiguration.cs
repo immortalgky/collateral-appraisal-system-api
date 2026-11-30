@@ -20,6 +20,8 @@ public class MachineryAppraisalSummaryConfiguration : IEntityTypeConfiguration<M
         builder.Property(e => e.Performance).HasMaxLength(500);
         // FSD: Market Demand is "MAX" (unbounded) — nvarchar(max).
         builder.Property(e => e.MarketDemand).HasColumnType("nvarchar(max)");
+        builder.Property(e => e.MarketDemandLevel).HasMaxLength(10);
+        builder.Property(e => e.MarketDemandLevelOther).HasMaxLength(100);
 
         // Section 3.3 — Rights & Legal
         builder.Property(e => e.Proprietor).HasMaxLength(500);
@@ -29,10 +31,5 @@ public class MachineryAppraisalSummaryConfiguration : IEntityTypeConfiguration<M
         builder.Property(e => e.Longitude).HasPrecision(11, 8);
         builder.Property(e => e.Obligation).HasMaxLength(2000);
         builder.Property(e => e.Other).HasMaxLength(4000);
-
-        // Section 1 — Book Intro (report-only free text)
-        builder.Property(e => e.Assignment).HasMaxLength(4000);
-        builder.Property(e => e.ValuationPurpose).HasMaxLength(4000);
-        builder.Property(e => e.PropertyCharacteristics).HasMaxLength(4000);
     }
 }

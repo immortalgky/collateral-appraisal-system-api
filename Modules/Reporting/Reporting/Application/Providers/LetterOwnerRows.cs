@@ -19,7 +19,7 @@ internal static class LetterOwnerRows
     /// one "{value} จำนวน N {unit}" line per value, N adding up each item's count, with " (รายละเอียดตามข้อ {section})" on the last line.
     /// An item with no value is left out; none at all gives null. Several lines are separated by "\n"; the letter prints one line per
     /// entry. Used for the owner rows and for the obligation rows. <paramref name="group"/> = false never groups (the book's per-room lines, however many there are). A null <paramref name="section"/> prints no "(รายละเอียดตามข้อ …)" pointer (the condo texts
-    /// of the mixed book and of the condo summary have no section to point to; the letter's condo rows point to 2.1 only in a condo book, see <see cref="CondoPointer"/>).
+    /// of the mixed book and of the condo summary have no section to point to; the letter's condo rows point to 3.1 only in a condo book, see <see cref="CondoPointer"/>).
     /// <paramref name="noneText"/> (the obligation and eviction rows pass "ไม่มี") is the value that means "nothing recorded": such items are never
     /// listed or counted, only the items that do have an entry are, so a few deeds with an entry do not read "ไม่มี จำนวน 45 ฉบับ". When every item
     /// is none the row reads that text; when only some are, the entries are paired or counted even if they are all the same (a lone value would
@@ -47,7 +47,7 @@ internal static class LetterOwnerRows
     }
 
     /// <summary>
-    /// One item per numbered deed: "โฉนดที่ดิน 12345", with the text its land gives for it. The deeds are listed in 2.1 (the construction book's section 2).
+    /// One item per numbered deed: "โฉนดที่ดิน 12345", with the text its land gives for it. The deeds are listed in 3.1 (the construction book's section 3).
     /// A land with no numbered deed still counts, as "ที่ดินแปลงที่ N", so its row is never dropped or replaced by another land's.
     /// <paramref name="perTitle"/> (the owners, which differ per deed row) also gives every deed row without a number its own item: "ที่ดินแปลงที่ N" when the land has no
     /// numbered row, "ที่ดินแปลงที่ N (ไม่ระบุเลขที่)" next to numbered ones. A land-level text (eviction, obligation) is the same on every row, so it stays one item.
@@ -70,15 +70,15 @@ internal static class LetterOwnerRows
         return items;
     }
 
-    private static string? LandRows(AppraisalSummaryModel model, Func<LandSection, LandTitleRow?, string?> text, string standardSection = "2.1", string? noneText = null, bool perTitle = false) =>
-        Summarise(LandItems(model, text, perTitle), "ฉบับ", model.BodyType == "construction" ? "2" : standardSection, noneText);
+    private static string? LandRows(AppraisalSummaryModel model, Func<LandSection, LandTitleRow?, string?> text, string standardSection = "3.1", string? noneText = null, bool perTitle = false) =>
+        Summarise(LandItems(model, text, perTitle), "ฉบับ", model.BodyType == "construction" ? "3" : standardSection, noneText);
 
     /// <summary>
-    /// การรอนสิทธิ of every deed on the external summary page: the eviction type(s) as the book prints them in 2.2, without the typed remark (the remark stays in 2.2);
+    /// การรอนสิทธิ of every deed on the external summary page: the eviction type(s) as the book prints them in 3.2, without the typed remark (the remark stays in 3.2);
     /// a land with none recorded reads "ไม่มี", like the obligation rows beside it. Null when there is no land.
     /// </summary>
     public static string? LandEvictions(AppraisalSummaryModel model) =>
-        LandRows(model, (l, _) => ThaiAddressFormatter.Stated(l.EvictionType) ?? ObligationText.None, "2.2", ObligationText.None);
+        LandRows(model, (l, _) => ThaiAddressFormatter.Stated(l.EvictionType) ?? ObligationText.None, "3.2", ObligationText.None);
 
     /// <summary>The deeds' owners: "โฉนดที่ดิน 12345: {owner}".</summary>
     public static string? LandOwners(AppraisalSummaryModel model) => LandRows(model, (_, t) => t?.OwnerName, perTitle: true);
@@ -101,14 +101,14 @@ internal static class LetterOwnerRows
         }
 
         var unit = model.AllLands.Count > 0 && condo.Count > 0 ? "รายการ" : condo.Count > 0 ? "ห้อง" : "ฉบับ";
-        // the pointer has to find every grouped item there: the land deeds are in 2.1 (2 in the construction book), the rooms only in a condo book's 2.1
-        var section = condo.Count == 0 ? (model.BodyType == "construction" ? "2" : "2.1") : model.AllLands.Count == 0 ? CondoPointer(model) : null;
+        // the pointer has to find every grouped item there: the land deeds are in 3.1 (3 in the construction book), the rooms only in a condo book's 3.1
+        var section = condo.Count == 0 ? (model.BodyType == "construction" ? "3" : "3.1") : model.AllLands.Count == 0 ? CondoPointer(model) : null;
         return (Summarise(Items(l => l.ObligationMortgage, c => c.Mortgage), unit, section, ObligationText.None),
                 Summarise(Items(l => l.ObligationOthers, c => c.Others), unit, section, ObligationText.None));
     }
 
-    /// <summary>The letter's condo rows point to 2.1 only in a condo book, whose 2.1 lists every room; in a land + condo book 2.1 is the land deeds, so there is no pointer.</summary>
-    private static string? CondoPointer(AppraisalSummaryModel model) => model.BodyType == "condo" ? "2.1" : null;
+    /// <summary>The letter's condo rows point to 3.1 only in a condo book, whose 3.1 lists every room; in a land + condo book 3.1 is the land deeds, so there is no pointer.</summary>
+    private static string? CondoPointer(AppraisalSummaryModel model) => model.BodyType == "condo" ? "3.1" : null;
 
     /// <summary>The condo rooms' owners on the letter: "ห้อง 101: {owner}" per room, grouped above 10 (see <see cref="Summarise"/>).</summary>
     public static string? CondoOwners(AppraisalSummaryModel model) =>
@@ -127,20 +127,20 @@ internal static class LetterOwnerRows
             "หลัง", BuildingSections(model));
 
     /// <summary>
-    /// The section(s) that print the building table: 3.n for every group that has buildings, numbered the way book-flow-standard numbers
-    /// them (one 3.n per group with lands, then one per group with buildings). The construction-inspection book lists them in section 3.
+    /// The section(s) that print the building table: 4.n for every group that has buildings, numbered the way book-flow-main numbers
+    /// them (one 4.n per group with lands, then one per group with buildings). The other books list them in section 4 (the intro page is section 1).
     /// </summary>
     internal static string BuildingSections(AppraisalSummaryModel model)
     {
-        if (model.BodyType != "standard") return "3";
+        if (model.BodyType != "standard") return "4";
         var n = 0;
         var sections = new List<string>();
         foreach (var g in model.PropertyGroups)
         {
             if (g.Lands.Count > 0) n++;
-            if (g.RealBuildings.Count > 0) sections.Add($"3.{++n}");
+            if (g.RealBuildings.Count > 0) sections.Add($"4.{++n}");
         }
-        return sections.Count > 0 ? string.Join(", ", sections) : "3";
+        return sections.Count > 0 ? string.Join(", ", sections) : "4";
     }
 
     /// <summary>

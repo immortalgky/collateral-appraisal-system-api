@@ -88,7 +88,7 @@
              subtotal, so it takes an unlucky break to hit. Revisit with a repeating thead if real
              reports start splitting groups across pages. -->
         <td>{{ if multi && for.first }}<div class="g-name">{{ g.group_label }}</div>{{ end }}<div class="m-head">{{ s.heading }}</div>{{ for it in s.items }}<div class="m-item">{{ for.index + 1 }}. {{ it.description }}</div>{{ if it.remark }}{{ remark_item = it.remark }}{{ include 'partials/summary-remark' }}{{ end }}{{ end }}{{ if row_has }}<div class="m-total">สรุปมูลค่าเครื่องจักร</div>{{ end }}</td>
-        <td>&nbsp;</td>
+        {{ if row_has }}<td class="num foot">{{ s.quantity_total }} เครื่อง</td>{{ else }}<td>&nbsp;</td>{{ end }}
         <td>&nbsp;</td>
         <td class="num{{ if row_has }} foot{{ end }}">{{ if row_has; row_value | math.format "N2"; end }}</td>
       </tr>

@@ -33,6 +33,10 @@ public class ReportGenerationCompletedNotificationIntegrationEventHandler
     public Task Consume(ConsumeContext<ReportGenerationCompletedIntegrationEvent> context) =>
         _inboxGuard.RunOnceAsync(context.MessageId, GetType().Name, _ => HandleAsync(context), context.CancellationToken);
 
+    // Show the file name (no extension) when present, else the report key.
+    internal static string BuildMessage(ReportGenerationCompletedIntegrationEvent msg) =>
+        $"Your report '{(string.IsNullOrWhiteSpace(msg.FileName) ? msg.ReportTypeKey : Path.GetFileNameWithoutExtension(msg.FileName))}' is ready to download.";
+
     private async Task HandleAsync(ConsumeContext<ReportGenerationCompletedIntegrationEvent> context)
     {
         var msg = context.Message;
@@ -42,7 +46,7 @@ public class ReportGenerationCompletedNotificationIntegrationEventHandler
             await _notificationService.SendNotificationToUserAsync(
                 msg.RequestedByCode,
                 "Report ready",
-                $"Your report '{msg.ReportTypeKey}' is ready to download.",
+                BuildMessage(msg),
                 NotificationType.ReportReady,
                 actionUrl: $"/reports/jobs/{msg.JobId}/download",
                 metadata: new Dictionary<string, object>
