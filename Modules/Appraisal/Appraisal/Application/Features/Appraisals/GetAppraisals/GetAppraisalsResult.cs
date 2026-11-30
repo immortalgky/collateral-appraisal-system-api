@@ -142,6 +142,8 @@ public record AppraisalDto
     /// changed between the page query and the match query.
     /// </summary>
     public IReadOnlyList<SearchMatch>? MatchedOn { get; init; }
+
+    public string? PrevAppraisalNumber { get; init; }
 }
 
 /// <summary>

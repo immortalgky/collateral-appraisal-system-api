@@ -91,11 +91,19 @@ SELECT a.Id,
        -- used here on purpose: an apply runs for every row before ORDER BY ... TOP can pick a page,
        -- so sorting or range-filtering on this column would cost ~3.5 s CPU over 105k rows.
        -- Appended last for the same reason as AssigneeName.
-       COALESCE(va.ValuationDate, a.CompletedAt)                                           AS AppraisalDate
+       COALESCE(va.ValuationDate, a.CompletedAt)                                           AS AppraisalDate,
        -- ElapsedHours / RemainingHours are computed in C# (GetAppraisalsQueryHandler) using
        -- IBusinessTimeCalculator so they exclude weekends, holidays and lunch. They are NOT
        -- derived here: a SQL DATEDIFF would count calendar hours (nights/weekends included).
        -- CreatedAt (elapsed start) and SLADueDate (remaining end) are already exposed above.
+       --
+       -- The previous appraisal this one continues from (ReAppraisal / Progressive). Two sources,
+       -- never both set: PrevAppraisalId for a prior appraisal in CAS (its number is looked up),
+       -- the row's own PrevAppraisalNumber for a legacy AS400 "99A…" book that is not in CAS.
+       -- A PK seek, evaluated only for the page rows (the handler selects by Id). Appended last
+       -- for the same reason as AssigneeName.
+       COALESCE((SELECT p.AppraisalNumber FROM appraisal.Appraisals p WHERE p.Id = a.PrevAppraisalId),
+                a.PrevAppraisalNumber)                                                     AS PrevAppraisalNumber
 FROM appraisal.Appraisals a
          LEFT JOIN request.Requests r ON r.Id = a.RequestId
          -- ORDER BY Id, not a bare TOP 1: without it SQL Server may return a different customer
