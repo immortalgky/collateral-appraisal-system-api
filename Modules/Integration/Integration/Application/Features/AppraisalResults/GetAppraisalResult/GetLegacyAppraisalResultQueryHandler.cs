@@ -36,6 +36,14 @@ public class GetLegacyAppraisalResultQueryHandler(
 
             if (header is null) return Empty();
 
+            if (header.IsSuspended)
+            {
+                logger.LogInformation(
+                    "Legacy appraisal result withheld: appraisal {AppraisalNumber} is suspended",
+                    query.ApplicationNo);
+                return Empty();
+            }
+
             var assignmentParams = new DynamicParameters();
             assignmentParams.Add("AppraisalId", header.Id);
             var assignment = await conn.QueryFirstOrDefaultAsync<AssignmentRow>(
