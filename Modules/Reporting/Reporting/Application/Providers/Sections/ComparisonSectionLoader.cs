@@ -90,6 +90,110 @@ internal static class ComparisonSectionLoader
         var groupNumbers = (await connection.QueryAsync<int>(
             "SELECT GroupNumber FROM appraisal.PropertyGroups WHERE AppraisalId = @AppraisalId ORDER BY GroupNumber", p)).ToList();
 
+        // The factors each group's comparative methods (WQS / Sale Grid / Direct Comparison) use, for the factor rows of §8.
+        var methodFactorsByGroup = await LoadMethodFactorsAsync(connection, printedMethods, ct);
+
+        // The subject's fallback photo when no real building of the group has one: any property of the group with an image —
+        // a thumbnail first, then by position in the group, SequenceNumber, LinkedAt. Same mime/path rules as the comparables'
+        // photos. One query for all groups.
+        var groupPhotoFallback = subjectValues is null
+            ? new Dictionary<int, string?>()
+            : (await connection.QueryAsync<(int GroupNumber, string? FilePath)>("""
+                SELECT GroupNumber, FilePath
+                FROM (
+                    SELECT pg.GroupNumber,
+                           COALESCE(d.StoragePath, g.FilePath) AS FilePath,
+                           ROW_NUMBER() OVER (PARTITION BY pg.GroupNumber
+                                              ORDER BY ppm.IsThumbnail DESC, pgi.SequenceInGroup, ppm.SequenceNumber, ppm.LinkedAt, ppm.Id) AS Rn
+                    FROM appraisal.PropertyGroups pg
+                    JOIN appraisal.PropertyGroupItems pgi ON pgi.PropertyGroupId = pg.Id
+                    JOIN appraisal.PropertyPhotoMappings ppm ON ppm.AppraisalPropertyId = pgi.AppraisalPropertyId
+                    JOIN appraisal.AppraisalGallery g ON g.Id = ppm.GalleryPhotoId
+                    LEFT JOIN document.Documents d ON d.Id = g.DocumentId
+                    WHERE pg.AppraisalId = @AppraisalId
+                      AND (d.Id IS NULL OR (d.IsActive = 1 AND d.IsDeleted = 0))   -- unfiltered join: see Q4
+                      AND COALESCE(d.MimeType, g.MimeType) LIKE 'image/%'
+                      AND COALESCE(d.StoragePath, g.FilePath) IS NOT NULL
+                ) x
+                WHERE Rn = 1
+                """, p)).ToDictionary(r => r.GroupNumber, r => AppendixSectionLoader.ToFileUri(r.FilePath));
+
+        var tables = await BuildTablesAsync(
+            connection, linkRows, printedMethods, methodFactorsByGroup, subjectValues, groupPhotoFallback, toApplicationTime, ct);
+
+        // No group has comparative factors: no section at all (the templates drop the heading and the contents entry).
+        if (tables.Count == 0)
+            return [];
+
+        // Wrap in a list of 1. The comparison section aggregates all property groups'
+        // comparables into a single section — GroupNumber = 0, GroupName = null.
+        return [new ComparisonSection { Tables = tables, MultiGroup = groupNumbers.Count > 1 }];
+    }
+
+    /// <summary>
+    /// The block-project counterpart of <see cref="LoadAllAsync"/>: a block appraisal is priced per ProjectModel (PricingAnalysis SubjectType 1,
+    /// AnchorId = ProjectModels.Id), so each model gets its OWN section (<see cref="ComparisonSection.ModelName"/>) holding the comparables its
+    /// printed grids (<see cref="PricingSubAnalysisLoader.LoadModelMethodsAsync"/>, the list the book's own WQS / Sale Grid pages print) link, with
+    /// the same numbering rule. <paramref name="models"/> is in the book's model order; a model's key in <paramref name="subjectValues"/> is its
+    /// 1-based position in it. A model with nothing to print has no section.
+    /// </summary>
+    public static async Task<IReadOnlyList<ComparisonSection>> LoadForModelsAsync(
+        IDbConnection connection,
+        IReadOnlyList<(Guid Id, string? Name)> models,
+        Func<DateTime, DateTime> toApplicationTime,
+        Func<int, IReadOnlyDictionary<string, string?>>? subjectValues = null,
+        CancellationToken ct = default)
+    {
+        if (models.Count == 0)
+            return [];
+        var ordinalById = models.Select((m, i) => (m.Id, Ordinal: i + 1)).ToDictionary(x => x.Id, x => x.Ordinal);
+
+        var printedMethods = (await PricingSubAnalysisLoader.LoadModelMethodsAsync(connection, ordinalById.Keys.ToList(), ["WQS", "SaleGrid", "DirectComparison"], ct))
+            .Select(m => m with { GroupNumber = ordinalById[m.PropertyGroupId] }).ToList();
+        if (printedMethods.Count == 0)
+            return [];
+        var printedMethodIds = printedMethods.Select(m => m.PricingMethodId).ToHashSet();
+
+        const string linksSql = """
+            SELECT pa.AnchorId, pam.Id AS MethodId, pcl.MarketComparableId, pcl.DisplaySequence
+            FROM appraisal.PricingAnalysis pa
+            JOIN appraisal.PricingAnalysisApproaches paa ON paa.PricingAnalysisId = pa.Id
+            JOIN appraisal.PricingAnalysisMethods pam ON pam.ApproachId = paa.Id
+            JOIN appraisal.PricingComparableLinks pcl ON pcl.PricingMethodId = pam.Id
+            WHERE pa.SubjectType = 1 AND pa.AnchorId IN @ModelIds
+            ORDER BY pa.AnchorId, paa.IsSelected DESC, CASE WHEN paa.CreatedAt IS NULL THEN 1 ELSE 0 END, paa.CreatedAt, paa.ApproachType, paa.Id, pam.Id, pcl.DisplaySequence, pcl.MarketComparableId
+            """;
+        var linkRows = (await connection.QueryAsync<(Guid AnchorId, Guid MethodId, Guid MarketComparableId, int DisplaySequence)>(
+                new CommandDefinition(linksSql, new { ModelIds = ordinalById.Keys.ToList() }, cancellationToken: ct)))
+            .Where(l => printedMethodIds.Contains(l.MethodId))
+            .Select(l => new LinkRow { GroupNumber = ordinalById[l.AnchorId], MethodId = l.MethodId, MarketComparableId = l.MarketComparableId, DisplaySequence = l.DisplaySequence })
+            .ToList();
+        if (linkRows.Count == 0)
+            return [];
+
+        var tables = await BuildTablesAsync(
+            connection, linkRows, printedMethods, await LoadMethodFactorsAsync(connection, printedMethods, ct), subjectValues,
+            new Dictionary<int, string?>(), toApplicationTime, ct);
+
+        return tables.GroupBy(t => t.GroupNumber).OrderBy(g => g.Key)
+            .Select(g => new ComparisonSection { Tables = g.ToList(), ModelName = models[g.Key - 1].Name })
+            .ToList();
+    }
+
+    /// <summary>
+    /// The tables of every key (a property group, or a block model's position) that has comparables on a printed grid: numbering, comparable and
+    /// factor data, then one table per property type, 3 comparables a table. Empty when no key has comparative factors.
+    /// </summary>
+    private static async Task<List<ComparisonTable>> BuildTablesAsync(
+        IDbConnection connection,
+        IReadOnlyList<LinkRow> linkRows,
+        IReadOnlyList<PickedMethod> printedMethods,
+        IReadOnlyDictionary<int, IReadOnlyList<FactorRef>> methodFactorsByGroup,
+        Func<int, IReadOnlyDictionary<string, string?>>? subjectValues,
+        IReadOnlyDictionary<int, string?> groupPhotoFallback,
+        Func<DateTime, DateTime> toApplicationTime,
+        CancellationToken ct)
+    {
         // The order the book prints the grids of a group in (book-flow-methods.html): the used approaches before the reference ones, and inside each
         // pass every WQS before the Sale Grid / Direct Comparison ones, each kind in the picker's (creation) order. Only methods that have link
         // rows count: a printed method with no comparables is no grid column to follow. The first of them fixes the numbering, and comparables only
@@ -106,9 +210,6 @@ internal static class ComparisonSectionLoader
         var numberingByGroup = new Dictionary<int, IReadOnlyList<(Guid Id, int Number)>>();
         foreach (var g in linkRows.GroupBy(l => l.GroupNumber))
             numberingByGroup[g.Key] = Numbering(g.ToList(), printOrderByGroup.GetValueOrDefault(g.Key) ?? []);
-
-        // The factors each group's comparative methods (WQS / Sale Grid / Direct Comparison) use, for the factor rows of §8.
-        var methodFactorsByGroup = await LoadMethodFactorsAsync(connection, appraisalId, ct);
 
         var usedIds = numberingByGroup.Values.SelectMany(v => v.Select(x => x.Id)).Distinct().ToList();
 
@@ -217,31 +318,6 @@ internal static class ComparisonSectionLoader
             .Where(x => x.Src is not null)
             .ToDictionary(x => x.Id, x => (IReadOnlyList<string>)[x.Src!]);
 
-        // The subject's fallback photo when no real building of the group has one: any property of the group with an image —
-        // a thumbnail first, then by position in the group, SequenceNumber, LinkedAt. Same mime/path rules as the comparables'
-        // photos. One query for all groups.
-        var groupPhotoFallback = subjectValues is null
-            ? new Dictionary<int, string?>()
-            : (await connection.QueryAsync<(int GroupNumber, string? FilePath)>("""
-                SELECT GroupNumber, FilePath
-                FROM (
-                    SELECT pg.GroupNumber,
-                           COALESCE(d.StoragePath, g.FilePath) AS FilePath,
-                           ROW_NUMBER() OVER (PARTITION BY pg.GroupNumber
-                                              ORDER BY ppm.IsThumbnail DESC, pgi.SequenceInGroup, ppm.SequenceNumber, ppm.LinkedAt, ppm.Id) AS Rn
-                    FROM appraisal.PropertyGroups pg
-                    JOIN appraisal.PropertyGroupItems pgi ON pgi.PropertyGroupId = pg.Id
-                    JOIN appraisal.PropertyPhotoMappings ppm ON ppm.AppraisalPropertyId = pgi.AppraisalPropertyId
-                    JOIN appraisal.AppraisalGallery g ON g.Id = ppm.GalleryPhotoId
-                    LEFT JOIN document.Documents d ON d.Id = g.DocumentId
-                    WHERE pg.AppraisalId = @AppraisalId
-                      AND (d.Id IS NULL OR (d.IsActive = 1 AND d.IsDeleted = 0))   -- unfiltered join: see Q4
-                      AND COALESCE(d.MimeType, g.MimeType) LIKE 'image/%'
-                      AND COALESCE(d.StoragePath, g.FilePath) IS NOT NULL
-                ) x
-                WHERE Rn = 1
-                """, p)).ToDictionary(r => r.GroupNumber, r => AppendixSectionLoader.ToFileUri(r.FilePath));
-
         // ── Tables: per group, per property type (first appearance in the group's column order), 3 comparables a table ──
         var tables = new List<ComparisonTable>();
         foreach (var (groupNumber, numbering) in numberingByGroup.OrderBy(kv => kv.Key))
@@ -264,13 +340,7 @@ internal static class ComparisonSectionLoader
             }
         }
 
-        // No group has comparative factors: no section at all (the templates drop the heading and the contents entry).
-        if (tables.Count == 0)
-            return [];
-
-        // Wrap in a list of 1. The comparison section aggregates all property groups'
-        // comparables into a single section — GroupNumber = 0, GroupName = null.
-        return [new ComparisonSection { Tables = tables, MultiGroup = groupNumbers.Count > 1 }];
+        return tables;
     }
 
     // ── Numbering ──────────────────────────────────────────────────────────────────
@@ -443,9 +513,8 @@ internal static class ComparisonSectionLoader
     /// Methods are the ones the book prints (PricingMethodPicker), in its order.
     /// </summary>
     private static async Task<IReadOnlyDictionary<int, IReadOnlyList<FactorRef>>> LoadMethodFactorsAsync(
-        IDbConnection connection, Guid appraisalId, CancellationToken ct)
+        IDbConnection connection, IReadOnlyList<PickedMethod> methods, CancellationToken ct)
     {
-        var methods = await PricingMethodPicker.LoadAsync(connection, appraisalId, ["WQS", "SaleGrid", "DirectComparison"], ct);
         if (methods.Count == 0)
             return new Dictionary<int, IReadOnlyList<FactorRef>>();
 

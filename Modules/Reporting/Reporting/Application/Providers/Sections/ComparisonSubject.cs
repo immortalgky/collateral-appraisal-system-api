@@ -94,13 +94,13 @@ internal static class ComparisonSubject
         var v = new Dictionary<string, string?>
         {
             ["01"] = Text(propertyTypeLabel) ?? (lands.Count > 0 && buildings.Count > 0 ? "ที่ดินพร้อมสิ่งปลูกสร้าง" : lands.Count > 0 ? "ที่ดิน" : buildings.Count > 0 ? "สิ่งปลูกสร้าง" : condo is not null || condoOnly ? "ห้องชุด" : null),
-            ["02"] = landArea.HasValue ? $"{Num(landArea.Value)} ตารางวา" : null,
+            ["02"] = landArea.HasValue ? $"{Area(landArea.Value)} ตารางวา" : null,
             ["03"] = Text(land?.LandFill),
             ["05"] = land?.RoadFrontage is { } rf ? Num(rf) : null,
             ["09"] = Text(building?.ModelName),
             ["11"] = Text(building?.BuildingCondition),
             ["13"] = building?.BuildingAge?.ToString(CultureInfo.InvariantCulture),
-            ["14"] = usable.Count > 0 ? Num(usable.Sum()) : null,
+            ["14"] = usable.Count > 0 ? Area(usable.Sum()) : null,
             ["26"] = Text(land?.RoadSurfaceType),
             ["27"] = Text(land?.LandEntranceExitType),
             ["29"] = Text(land?.LandUseType),
@@ -115,7 +115,7 @@ internal static class ComparisonSubject
         if (condo is not null)
         {
             v["11"] = Text(condo.BuildingCondition);
-            v["14"] = condo.UsableArea is { } ua ? Num(ua) : null;
+            v["14"] = condo.UsableArea is { } ua ? Area(ua) : null;
             v["18"] = Text(condo.CondoName);
             v["32"] = Text(condo.Facilities);
         }
@@ -123,7 +123,49 @@ internal static class ComparisonSubject
         return v;
     }
 
+    /// <summary>
+    /// The subject column of one block-project model (a block appraisal is priced per model, not per property group). The same factor codes (only the
+    /// ones the group path also fills) and the same formats as <see cref="Values(AppraisalSummaryModel, int)"/>, read from the block tables:
+    ///   01 type                the project is land with its houses / condo units
+    ///   02 เนื้อที่ดิน           a house model's standard land area (a condo unit has none)
+    ///   09 ชื่อแบบ              the model's name
+    ///   11 สภาพอาคาร            the model's tower (condo)
+    ///   13 อายุอาคาร            the model's tower, else the model's own BuildingAge
+    ///   14 พื้นที่ใช้สอย          the model's standard usable area
+    ///   18 ชื่อโครงการ/หมู่บ้าน    the project name (every model of the project)
+    ///   32 สิ่งอำนวยความสะดวก     the project's facilities (every model)
+    ///   54 รูปแบบอาคาร           a house model's BuildingStyleType; a condo model's tower BuildingFormType
+    ///   03 / 05 / 26 / 27 / 29 / 52  the project land's fill, road frontage, road surface (a condo tower's own first), entrance/exit, land use, plot location
+    /// Project-level values are the same for every model of the project. Every other factor has no block source and prints "-".
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string?> ModelValues(BlockLandDetail? land, BlockProjectDetail project, bool isCondo, BlockModelDetail model)
+    {
+        var v = new Dictionary<string, string?>
+        {
+            ["01"] = isCondo ? "ห้องชุด" : "ที่ดินพร้อมสิ่งปลูกสร้าง",
+            ["09"] = Text(model.ModelName),
+            ["11"] = Text(model.TowerCondition),
+            ["13"] = (model.TowerBuildingAge ?? model.BuildingAge)?.ToString(CultureInfo.InvariantCulture),
+            ["14"] = model.StandardUsableArea is { } ua ? Area(ua) : null,
+            ["18"] = Text(project.ProjectName),
+            ["32"] = Text(project.Facilities),
+            ["54"] = Text(model.BuildingStyle) ?? Text(model.TowerBuildingForm),
+            ["03"] = Text(land?.LandFill),
+            ["05"] = land?.RoadFrontage is { } rf ? Num(rf) : null,
+            ["26"] = Text(model.TowerRoadSurface) ?? Text(land?.RoadSurface),
+            ["27"] = Text(land?.LandEntranceExit),
+            ["29"] = Text(land?.LandUse),
+            ["52"] = Text(land?.PlotLocation),
+        };
+        if (!isCondo)
+            v["02"] = model.StandardLandArea is { } la ? $"{Area(la)} ตารางวา" : null;
+        return v;
+    }
+
     private static string? Text(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    /// <summary>An area (02 เนื้อที่ดิน as one number, 14 พื้นที่ใช้สอย): always 2 decimals, like the model tables ("46.80").</summary>
+    private static string Area(decimal d) => d.ToString("#,##0.00", CultureInfo.InvariantCulture);
 
     private static string Num(decimal d) => d.ToString("#,##0.##", CultureInfo.InvariantCulture);
 }

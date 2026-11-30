@@ -1,0 +1,9 @@
+{{~ # Partial: the per-model price table (สรุปราคาประเมินรายแบบ), printed in section 5 and again in the conclusion. Needs blk (the block section), model_word and unit_word (set by book-flow-block). ~}}
+<table class="vt">
+  <thead><tr><th>{{ model_word }}</th>{{ if !blk.is_condo }}<th>ที่ดินมาตรฐาน<br/>(ตร.ว.)</th>{{ end }}<th>พื้นที่ใช้สอย<br/>(ตร.ม.)</th><th>ราคาขายโครงการ<br/>(เริ่มต้น)</th><th>ราคาประเมิน<br/>(บาท/{{ unit_word }})</th><th>มูลค่าประกันภัย<br/>(บาท)</th></tr></thead>
+  <tbody>
+    {{ for m in blk.models }}
+    <tr><td>{{ m.model_name }}{{ if m.model_description }} ({{ m.model_description }}){{ end }}</td>{{ if !blk.is_condo }}<td class="r">{{ nz (f2 m.standard_land_area) }}</td>{{ end }}<td class="r">{{ nz (f2 m.standard_usable_area) }}</td><td class="r">{{ nz (f0 m.starting_price_min) }}</td><td class="r">{{ nz (f0 m.appraised_value) }}</td><td class="r">{{ nz (f0 m.coverage_amount) }}</td></tr>
+    {{ end }}
+  </tbody>
+</table>

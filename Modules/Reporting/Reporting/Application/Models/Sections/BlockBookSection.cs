@@ -52,6 +52,14 @@ public sealed class BlockLandDetail
     public string? Eviction { get; init; }
     /// <summary>รายละเอียดการรอนสิทธิ์ — ProjectLands.EvictionRemark.</summary>
     public string? EvictionRemark { get; init; }
+
+    // The land's own factors as the comparison tables' subject column reads them (ComparisonSubject.ModelValues), decoded to Thai.
+    public string? LandFill { get; init; }
+    public decimal? RoadFrontage { get; init; }
+    public string? RoadSurface { get; init; }
+    public string? LandEntranceExit { get; init; }
+    public string? PlotLocation { get; init; }
+    public string? LandUse { get; init; }
 }
 
 /// <summary>รายละเอียดโครงการ — appraisal.Projects.</summary>
@@ -59,6 +67,17 @@ public sealed class BlockProjectDetail
 {
     public string? ProjectName { get; init; }
     public string? Developer { get; init; }
+    /// <summary>Projects.ProjectDescription.</summary>
+    public string? Description { get; init; }
+    /// <summary>"อยู่ระหว่างก่อสร้าง" / "ก่อสร้างแล้วเสร็จ" from Projects.IsUnderConstruction; null when never answered.</summary>
+    public string? ConstructionStatus { get; init; }
+    public int? NumberOfPhase { get; init; }
+    /// <summary>Projects.LandOffice decoded (LandOffice group).</summary>
+    public string? LandOffice { get; init; }
+    /// <summary>อาคารชุดปลูกสร้างบนโฉนดเลขที่ (condo projects).</summary>
+    public string? BuiltOnTitleDeedNumber { get; init; }
+    public string? Remark { get; init; }
+
     public string? LandAreaText { get; init; }
     /// <summary>The project land in square wa (ไร่ × 400 + งาน × 100 + ตร.ว.); null when no area is keyed. The cover prints it through <c>ThaiLandAreaFormatter.Describe</c>.</summary>
     public decimal? LandAreaSquareWa { get; init; }
@@ -85,9 +104,14 @@ public sealed class BlockProjectDetail
 /// <summary>One house / unit model — appraisal.ProjectModels with its cost and price figures.</summary>
 public sealed class BlockModelDetail
 {
+    public Guid Id { get; init; }
     public int Sequence { get; init; }
     public string? ModelName { get; init; }
     public string? ModelDescription { get; init; }
+
+    /// <summary>The model as the book names it: "name (description)", "แบบที่ N" when it has no name.</summary>
+    public string Title => (string.IsNullOrWhiteSpace(ModelName) ? $"แบบที่ {Sequence}" : ModelName.Trim())
+        + (string.IsNullOrWhiteSpace(ModelDescription) ? "" : $" ({ModelDescription.Trim()})");
     public string? BuildingType { get; init; }
     public decimal? NumberOfFloors { get; init; }
     public string? Decoration { get; init; }
@@ -95,7 +119,27 @@ public sealed class BlockModelDetail
     public decimal? StandardUsableArea { get; init; }
     public decimal? StandardLandArea { get; init; }
     public decimal? StartingPriceMin { get; init; }
+    public decimal? StartingPriceMax { get; init; }
+    public decimal? UsableAreaMin { get; init; }
+    public decimal? UsableAreaMax { get; init; }
+    public bool? HasMezzanine { get; init; }
+    /// <summary>The tower a condo model belongs to (ProjectModels.ProjectTowerId → its name).</summary>
+    public string? TowerName { get; init; }
+    /// <summary>รูปแบบอาคาร of a house model (ProjectModels.BuildingStyleType, decoded).</summary>
+    public string? BuildingStyle { get; init; }
+    // The model's own tower (a condo model; ProjectModels.ProjectTowerId): tower-level facts, decoded.
+    public string? TowerCondition { get; init; }
+    public int? TowerBuildingAge { get; init; }
+    public string? TowerBuildingForm { get; init; }
+    public string? TowerRoadSurface { get; init; }
+    public string? Remark { get; init; }
+    /// <summary>The floor materials one by one (a condo model labels the parts); <see cref="FloorMaterial"/> is the house model's joined text.</summary>
+    public string? GroundFloorMaterial { get; init; }
+    public string? UpperFloorMaterial { get; init; }
     public int UnitCount { get; init; }
+
+    /// <summary>A house model's per-floor surface rows (ProjectModelSurfaces), the same shape and decoding as a building's floors.</summary>
+    public IReadOnlyList<BuildingFloorRow> Floors { get; init; } = [];
 
     public bool? IsUnderConstruction { get; init; }
     public int? BuildingAge { get; init; }
@@ -117,7 +161,7 @@ public sealed class BlockModelDetail
     public IReadOnlyList<BlockCostRow> Costs { get; init; } = [];
 
     /// <summary>The model's own WQS / Sale Grid (PricingAnalysis SubjectType 1, AnchorId = the model).</summary>
-    public IReadOnlyList<PricingSubAnalysis> Analyses { get; init; } = [];
+    public IReadOnlyList<PricingSubAnalysis> Analyses { get; set; } = [];
 }
 
 /// <summary>One row of the model cost table — appraisal.ProjectModelDepreciationDetails.</summary>

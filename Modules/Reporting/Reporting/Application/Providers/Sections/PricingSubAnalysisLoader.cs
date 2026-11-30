@@ -109,9 +109,35 @@ internal static class PricingSubAnalysisLoader
     /// <paramref name="models"/>: per model id, its name (the heading) and standard usable area (a per-sqm final value).
     /// </summary>
     public static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<PricingSubAnalysis>>> LoadForModelsAsync(
-        IDbConnection connection, IReadOnlyDictionary<Guid, (string? Name, decimal? UsableArea)> models, Func<DateTime, DateTime> toApplicationTime, CancellationToken ct = default)
+        IDbConnection connection, IReadOnlyDictionary<Guid, (string? Name, decimal? UsableArea, IReadOnlyDictionary<string, string?>? Subject)> models, Func<DateTime, DateTime> toApplicationTime, CancellationToken ct = default)
     {
         if (models.Count == 0) return new Dictionary<Guid, IReadOnlyList<PricingSubAnalysis>>();
+
+        var byModel = new Dictionary<Guid, IReadOnlyList<PricingSubAnalysis>>();
+        foreach (var m in await LoadModelMethodsAsync(connection, models.Keys.ToList(), GridTypes, ct))
+        {
+            var model = models.GetValueOrDefault(m.PropertyGroupId);
+            var heading = string.IsNullOrWhiteSpace(model.Name) ? Heading(1) : $"{Heading(1)} {model.Name.Trim()}";
+            var sub = await LoadOneAsync(connection, m with { PropertyGroupId = Guid.Empty }, heading, null,
+                m.Context.Remark, model.UsableArea, toApplicationTime, ct, model.Subject);
+            if (sub is null) continue;
+            var list = byModel.TryGetValue(m.PropertyGroupId, out var l) ? (List<PricingSubAnalysis>)l : [];
+            list.Add(sub);
+            byModel[m.PropertyGroupId] = list;
+        }
+        return byModel;
+    }
+
+    /// <summary>
+    /// The methods of the given <paramref name="methodTypes"/> that fed each model's value, in the order the book prints their grids (WQS before
+    /// Sale Grid / Direct Comparison, creation order inside each kind). <c>PropertyGroupId</c> carries the model id (the anchor); Pick groups by
+    /// approach, so models never mix. The comparable-data section (<see cref="ComparisonSectionLoader.LoadForModelsAsync"/>) reads the same list,
+    /// so its "ข้อมูล N" numbering cannot drift from the grids.
+    /// </summary>
+    internal static async Task<IReadOnlyList<PickedMethod>> LoadModelMethodsAsync(
+        IDbConnection connection, IReadOnlyCollection<Guid> modelIds, string[] methodTypes, CancellationToken ct = default)
+    {
+        if (modelIds.Count == 0) return [];
 
         var rows = (await connection.QueryAsync<PricingMethodPicker.Row>(new CommandDefinition(
             """
@@ -125,36 +151,24 @@ internal static class PricingSubAnalysisLoader
             WHERE pa.SubjectType = 1 AND pa.AnchorId IN @ModelIds
             ORDER BY pa.AnchorId, paa.IsSelected DESC, CASE WHEN paa.CreatedAt IS NULL THEN 1 ELSE 0 END, paa.CreatedAt, paa.ApproachType, paa.Id, CASE WHEN pam.CreatedAt IS NULL THEN 1 ELSE 0 END, pam.CreatedAt, pam.MethodType, pam.Id
             """,
-            new { ModelIds = models.Keys.ToList() }, cancellationToken: ct))).ToList();
+            new { ModelIds = modelIds }, cancellationToken: ct))).ToList();
 
-        var byModel = new Dictionary<Guid, IReadOnlyList<PricingSubAnalysis>>();
-        // PropertyGroupId carries the model id here (the anchor); Pick groups by approach, so models never mix.
         // WQS before Sale Grid / Direct Comparison, as the main grids print them (the sort is stable, so creation order is kept inside each kind).
-        foreach (var m in PricingMethodPicker.Pick(rows, GridTypes).Where(m => !m.Context.IsReference)
-                     .OrderBy(m => string.Equals(m.MethodType, "WQS", StringComparison.OrdinalIgnoreCase) ? 0 : 1))
-        {
-            var model = models.GetValueOrDefault(m.PropertyGroupId);
-            var heading = string.IsNullOrWhiteSpace(model.Name) ? Heading(1) : $"{Heading(1)} {model.Name.Trim()}";
-            var sub = await LoadOneAsync(connection, m with { PropertyGroupId = Guid.Empty }, heading, null,
-                m.Context.Remark, model.UsableArea, toApplicationTime, ct);
-            if (sub is null) continue;
-            var list = byModel.TryGetValue(m.PropertyGroupId, out var l) ? (List<PricingSubAnalysis>)l : [];
-            list.Add(sub);
-            byModel[m.PropertyGroupId] = list;
-        }
-        return byModel;
+        return PricingMethodPicker.Pick(rows, methodTypes).Where(m => !m.Context.IsReference)
+            .OrderBy(m => string.Equals(m.MethodType, "WQS", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ToList();
     }
 
     private static async Task<PricingSubAnalysis?> LoadOneAsync(
         IDbConnection connection, PickedMethod method, string heading, string? caption, string? remark,
-        decimal? usableArea, Func<DateTime, DateTime> toApplicationTime, CancellationToken ct)
+        decimal? usableArea, Func<DateTime, DateTime> toApplicationTime, CancellationToken ct, IReadOnlyDictionary<string, string?>? subject = null)
     {
         // The sub-analysis has no approach / role of its own: the context only carries the remark (the partial
         // prints it); book-sub-analyses hides the banner.
         var bare = method with { Context = new PricingMethodContext { Remark = string.IsNullOrWhiteSpace(remark) ? null : remark.Trim() } };
         var isWqs = string.Equals(method.MethodType, "WQS", StringComparison.OrdinalIgnoreCase);
         var wqs = isWqs ? await WqsSectionLoader.LoadOneAsync(connection, bare, ct, usableArea) : null;
-        var grid = isWqs ? null : await SaleGridSectionLoader.LoadOneAsync(connection, bare, null, toApplicationTime, usableArea);
+        var grid = isWqs ? null : await SaleGridSectionLoader.LoadOneAsync(connection, bare, subject, toApplicationTime, usableArea);
         if (wqs is null && grid is null) return null;
         return new PricingSubAnalysis
         {

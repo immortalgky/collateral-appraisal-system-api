@@ -28,7 +28,7 @@ public class ComparisonSubjectTests
         v["02"].Should().Be("918.13 ตารางวา");
         v["09"].Should().Be("แบบ A");
         v["13"].Should().Be("5");
-        v["14"].Should().Be("200.5");            // 120 + 80.5, development-only excluded
+        v["14"].Should().Be("200.50");            // 120 + 80.5, development-only excluded
         v["26"].Should().Be("คอนกรีต");
         v["05"].Should().Be("12.5");
         v["03"].Should().Be("ถมแล้ว");
@@ -39,11 +39,11 @@ public class ComparisonSubjectTests
     [Fact]
     public void Land_area_falls_back_to_the_lands_net_area_and_condo_reads_the_condo_section()
     {
-        ComparisonSubject.Values(Group(), null, null, null)["02"].Should().Be("100 ตารางวา");
+        ComparisonSubject.Values(Group(), null, null, null)["02"].Should().Be("100.00 ตารางวา");
 
         var v = ComparisonSubject.Values(null, "ห้องชุด", null,
             new CondoGroupFigures { UsableArea = 35m, CondoName = "ลุมพินี", BuildingCondition = "ดี", Facilities = "สระว่ายน้ำ" });
-        v["14"].Should().Be("35");
+        v["14"].Should().Be("35.00");
         v["18"].Should().Be("ลุมพินี");
         v["11"].Should().Be("ดี");
         v["32"].Should().Be("สระว่ายน้ำ");

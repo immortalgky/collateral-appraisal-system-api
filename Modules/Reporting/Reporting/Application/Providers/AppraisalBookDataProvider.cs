@@ -156,14 +156,25 @@ public sealed class AppraisalBookDataProvider(
             model.PropertyBlocks = ExternalSummaryRows.PropertyBlocks(model);
             model.EvictionText = LetterOwnerRows.LandEvictions(model);
             model.ApproachMethodsText = PricingNarrative.SelectedApproaches(model.ApproachValues);
+            // A block appraisal has no property groups: its coordinates and approaches come from the project and its models.
+            if (route.ProjectExists)
+            {
+                var approaches = await BlockLetterFacts.LoadApproachTypesAsync(connection, appraisalId, cancellationToken);
+                BlockLetterFacts.Apply(model, model.BlockSection?.Project.Latitude, model.BlockSection?.Project.Longitude, approaches);
+            }
             if (model.AllLands.Count > 0 || model.CondoObligationItems.Count > 0)
                 (model.ObligationMortgage, model.ObligationOthers) = LetterOwnerRows.Obligations(model);
         }
         // Which property types each group holds: ComparisonSubject decides which groups are condo-only from them, and such a group reads its
         // own units' figures (CondoSection.GroupFigures), not the appraisal-wide condo totals.
         model.GroupPropertyTypes = await ComparisonSubject.LoadGroupPropertyTypesAsync(connection, appraisalId, cancellationToken);
-        model.ComparisonSections  = await ComparisonSectionLoader.LoadAllAsync(
-            connection, appraisalId, dateTimeProvider.ToApplicationTime, g => ComparisonSubject.Values(model, g), cancellationToken);
+        // A block appraisal is priced per ProjectModel, not per property group: one section per model, in the book's model order.
+        model.ComparisonSections  = model.BlockSection is { } block
+            ? await ComparisonSectionLoader.LoadForModelsAsync(
+                connection, block.Models.Select(m => (m.Id, (string?)m.Title)).ToList(), dateTimeProvider.ToApplicationTime,
+                i => ComparisonSubject.ModelValues(block.Land, block.Project, block.IsCondo, block.Models[i - 1]), cancellationToken)
+            : await ComparisonSectionLoader.LoadAllAsync(
+                connection, appraisalId, dateTimeProvider.ToApplicationTime, g => ComparisonSubject.Values(model, g), cancellationToken);
         model.WqsSections         = await WqsSectionLoader.LoadAllAsync(
             connection, appraisalId, cancellationToken, g => ComparisonSubject.Values(model, g));
         model.SaleGridSections    = await SaleGridSectionLoader.LoadAllAsync(

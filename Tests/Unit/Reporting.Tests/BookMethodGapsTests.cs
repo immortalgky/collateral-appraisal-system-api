@@ -509,8 +509,9 @@ public class BookMethodGapsTests
     public async Task Valuation_chapter_skips_the_no_data_dash_when_the_caller_prints_more()
     {
         const string tpl = "{{ val_no = '4'; val_id = 's4'; val_title = 'การประเมินมูลค่า'; val_has_more = HAS; include 'partials/book-valuation' }}";
-        (await RenderAsync(tpl.Replace("HAS", "true"), new AppraisalSummaryModel())).Should().NotContain("<span class=\"na\">-</span>");
-        (await RenderAsync(tpl.Replace("HAS", "false"), new AppraisalSummaryModel())).Should().Contain("<span class=\"na\">-</span>");
+        // Stored but empty = a plain dash (not the red "system does not store it" one).
+        (await RenderAsync(tpl.Replace("HAS", "true"), new AppraisalSummaryModel())).Should().NotContain("<p class=\"bk-p\">-</p>");
+        (await RenderAsync(tpl.Replace("HAS", "false"), new AppraisalSummaryModel())).Should().Contain("<p class=\"bk-p\">-</p>").And.NotContain("class=\"na\"");
     }
 
     [Fact]

@@ -202,7 +202,7 @@ public sealed class AppraisalSummaryModel
     /// Field 29 — GPS coordinates as "Lat, Lon" string.
     /// Built from LandAppraisalDetails.Latitude / Longitude value-object columns.
     /// </summary>
-    public string? Gps { get; init; }
+    public string? Gps { get; set; }
 
     /// <summary>
     /// Field 30 — Government assessed value.
