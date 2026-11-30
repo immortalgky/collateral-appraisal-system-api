@@ -140,6 +140,8 @@ public class ComparisonRowsTests
     {
         BodyType = bodyType,
         BlockSection = bodyType == "block" ? new BlockBookSection() : null,
+        LawRecords = bodyType == "standard" ? [new LawRecord { Topic = "ผังเมือง" }] : [],   // section 4 exists only with law records
+
         ComparisonSections = has ? [new ComparisonSection { Tables = [] }] : []
     };
 
@@ -151,19 +153,19 @@ public class ComparisonRowsTests
         var body = await RenderAsync("{{ include 'partials/book-funcs' }}{{ include 'partials/book-flow-tail' }}", WithComparison("standard", has));
         var toc = await RenderAsync("{{ include 'partials/book-front-matter' }}", WithComparison("standard", has));
 
-        body.Contains("<span>8.</span><span>ข้อมูลตลาดเปรียบเทียบ</span>").Should().Be(has);
-        toc.Contains("8. ข้อมูลตลาดเปรียบเทียบ").Should().Be(has);
-        toc.Should().Contain("7. สรุปการประเมินมูลค่าทรัพย์สิน"); // section 7 is last when 8 is gone
+        body.Contains("<span>9.</span><span>ข้อมูลตลาดเปรียบเทียบ</span>").Should().Be(has);
+        toc.Contains("9. ข้อมูลตลาดเปรียบเทียบ").Should().Be(has);
+        toc.Should().Contain("8. สรุปการประเมินมูลค่าทรัพย์สิน"); // section 7 is last when 8 is gone
     }
 
     [Theory]
-    [InlineData(false, "6. สรุปการประเมินมูลค่าทรัพย์สิน")]
-    [InlineData(true, "7. สรุปการประเมินมูลค่าทรัพย์สิน")]
+    [InlineData(false, "7. สรุปการประเมินมูลค่าทรัพย์สิน")]
+    [InlineData(true, "8. สรุปการประเมินมูลค่าทรัพย์สิน")]
     public async Task The_block_book_closes_on_the_next_number_when_its_comparison_section_is_dropped(bool has, string expected)
     {
         var toc = await RenderAsync("{{ include 'partials/book-front-matter' }}", WithComparison("block", has));
 
         toc.Should().Contain(expected);
-        toc.Contains("6. ข้อมูลตลาดเปรียบเทียบ").Should().Be(has);
+        toc.Contains("7. ข้อมูลตลาดเปรียบเทียบ").Should().Be(has);
     }
 }

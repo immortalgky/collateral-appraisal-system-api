@@ -168,6 +168,8 @@ public sealed class AppraisalBookDataProvider(
             connection, appraisalId, cancellationToken, g => ComparisonSubject.Values(model, g));
         model.SaleGridSections    = await SaleGridSectionLoader.LoadAllAsync(
             connection, appraisalId, dateTimeProvider.ToApplicationTime, g => ComparisonSubject.Values(model, g), cancellationToken);
+        model.ReportIntro         = await ReportIntroLoader.LoadAsync(connection, appraisalId, cancellationToken);
+        model.ReportIntro.SurveyAppraiser = ReportIntroLoader.SurveyAppraiser(isExternal, model.Appraiser);
         model.CostMachineSections = await CostMachineSectionLoader.LoadAllAsync(
             connection, appraisalId, dateTimeProvider.ApplicationNow.Year + 543, dateTimeProvider.ToApplicationTime, cancellationToken);
 

@@ -11,7 +11,7 @@ public class BookBuildingOwnerColumnTests
 {
     private static async Task<string> RenderAsync(params BuildingSection[] buildings)
         => await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance).RenderRawAsync(
-            "{{ include 'partials/book-flow-standard' }}",
+            "{{ include 'partials/book-flow-main' }}",
             new AppraisalSummaryModel { PropertyGroups = [new PropertyGroupDetail { Lands = [new LandSection()], Buildings = buildings }] }, CancellationToken.None);
 
     private static string Table(string html)

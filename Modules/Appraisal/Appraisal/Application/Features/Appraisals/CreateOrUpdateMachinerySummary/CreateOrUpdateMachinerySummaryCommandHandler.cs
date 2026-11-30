@@ -46,16 +46,15 @@ public class CreateOrUpdateMachinerySummaryCommandHandler(
             performance: command.Performance,
             marketDemandAvailable: command.MarketDemandAvailable,
             marketDemand: command.MarketDemand,
+            marketDemandLevel: command.MarketDemandLevel,
+            marketDemandLevelOther: command.MarketDemandLevelOther,
             proprietor: command.Proprietor,
             owner: command.Owner,
             machineAddress: command.MachineAddress,
             latitude: command.Latitude,
             longitude: command.Longitude,
             obligation: command.Obligation,
-            other: command.Other,
-            assignment: command.Assignment,
-            valuationPurpose: command.ValuationPurpose,
-            propertyCharacteristics: command.PropertyCharacteristics);
+            other: command.Other);
 
         // 4. Save
         await dbContext.SaveChangesAsync(cancellationToken);

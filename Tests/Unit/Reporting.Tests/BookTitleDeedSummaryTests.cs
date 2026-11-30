@@ -89,8 +89,8 @@ public class BookTitleDeedSummaryTests
     }
 
     [Theory]
-    [InlineData("standard", "2.1")]
-    [InlineData("construction", "2")]
+    [InlineData("standard", "3.1")]
+    [InlineData("construction", "3")]
     public async Task The_letter_row_above_ten_has_the_summary_and_the_pointer_and_no_second_count(string body, string section)
     {
         var rows = Deeds("DEED", 1, 48).Concat(Deeds("NS3K", 100, 2));
@@ -115,7 +115,7 @@ public class BookTitleDeedSummaryTests
 
         var html = await LetterAsync(Model(ExternalBookBuilder.SummariseTitleDeeds(rows)));
 
-        html.Should().Contain("โฉนดที่ดิน จำนวน 11 ฉบับ (ไม่ระบุเลขที่ 1 ฉบับ) (รายละเอียดตามข้อ 2.1)");
+        html.Should().Contain("โฉนดที่ดิน จำนวน 11 ฉบับ (ไม่ระบุเลขที่ 1 ฉบับ) (รายละเอียดตามข้อ 3.1)");
     }
 
     // ── the summary page's ที่ดิน line (SummariseTitleDeeds.GroupedText + ExternalSummaryRows.DeedLine) ──────────────────
@@ -154,7 +154,7 @@ public class BookTitleDeedSummaryTests
         var rows = Deeds("DEED", 1, 40).Concat(Deeds("NS3K", 500, 5)).ToList();
 
         DeedLine(ExternalBookBuilder.SummariseTitleDeeds(rows))
-            .Should().Be("ประกอบด้วยเอกสารสิทธิ์ จำนวน 45 ฉบับ ได้แก่ โฉนดที่ดิน จำนวน 40 ฉบับ และ น.ส.3 ก. จำนวน 5 ฉบับ (รายละเอียดตามข้อ 2.1)");
+            .Should().Be("ประกอบด้วยเอกสารสิทธิ์ จำนวน 45 ฉบับ ได้แก่ โฉนดที่ดิน จำนวน 40 ฉบับ และ น.ส.3 ก. จำนวน 5 ฉบับ (รายละเอียดตามข้อ 3.1)");
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class BookTitleDeedSummaryTests
         var rows = Deeds("DEED", 1, 11).Concat([("DEED", (string?)null)]);
 
         DeedLine(ExternalBookBuilder.SummariseTitleDeeds(rows))
-            .Should().Be("ประกอบด้วยเอกสารสิทธิ์ จำนวน 12 ฉบับ ได้แก่ โฉนดที่ดิน จำนวน 11 ฉบับ (ไม่ระบุเลขที่ 1 ฉบับ) (รายละเอียดตามข้อ 2.1)");
+            .Should().Be("ประกอบด้วยเอกสารสิทธิ์ จำนวน 12 ฉบับ ได้แก่ โฉนดที่ดิน จำนวน 11 ฉบับ (ไม่ระบุเลขที่ 1 ฉบับ) (รายละเอียดตามข้อ 3.1)");
     }
 
     [Theory]

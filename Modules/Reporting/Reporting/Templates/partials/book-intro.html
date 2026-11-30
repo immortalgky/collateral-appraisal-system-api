@@ -1,0 +1,14 @@
+{{~ # Partial: the report intro, SECTION 1 "วัตถุประสงค์" of EVERY numbered book (internal and external; standard / condo / machine / block / construction), right after the summary form(s) (the company letter's summary for an external book) and before section 2. An ordinary numbered BODY part (id "s1", the contents lists it), so it keeps the running header and the arabic page number like every other section; the sections after it start at 2. Sub-sections: 1.1 the assignment, 1.2 the valuation purpose, 1.3 the survey and valuation date, 1.4 the property characteristics. The texts are the appraiser's (model.report_intro); 1.3 is generated as one sentence from the appraiser line (model.report_intro.survey_appraiser: the company for an external book, the bank department + bank for an internal one, left out when unknown) and the appraisal date, and prints "-" without a date. A text never saved prints "-". ~}}
+{{ include 'partials/book-funcs' }}
+{{ part_kind = 'body'; part_id = 's1'; include 'partials/book-part' }}
+<div class="bk">
+<div class="bk-h1"><span>1.</span><span>วัตถุประสงค์</span></div>
+<div class="bk-h2"><span>1.1</span><span>การมอบหมาย</span></div>
+<p class="bk-p">{{ nz model.report_intro.assignment }}</p>
+<div class="bk-h2"><span>1.2</span><span>วัตถุประสงค์ในการประเมินมูลค่าทรัพย์สิน</span></div>
+<p class="bk-p">{{ nz model.report_intro.valuation_purpose }}</p>
+<div class="bk-h2"><span>1.3</span><span>วันที่สำรวจและประเมินมูลค่าทรัพย์สิน</span></div>
+<p class="bk-p">{{ if model.appraisal_date }}{{ if model.report_intro.survey_appraiser }}{{ model.report_intro.survey_appraiser }} {{ end }}ได้ทำการสำรวจและประเมินมูลค่าทรัพย์สิน เมื่อวันที่ {{ thai.date model.appraisal_date }}{{ else }}-{{ end }}</p>
+<div class="bk-h2"><span>1.4</span><span>ลักษณะทรัพย์สินที่ประเมินมูลค่า</span></div>
+<p class="bk-p">{{ nz model.report_intro.property_characteristics }}</p>
+</div>

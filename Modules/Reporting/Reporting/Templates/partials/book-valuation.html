@@ -3,8 +3,8 @@
 <div class="bk">
 <div class="bk-h1"><span>{{ val_no }}.</span><span>{{ val_title }}</span></div>
 {{ multi6 = model.pricing_groups.size > 1 }}
-{{~ # The insured building sum is printed once, at the end of the LAST cost-building table that fed the value (a figure for the whole book, not per group); ins_printed tells section 7 to drop its own box. With no such table nothing is printed here and section 7 keeps the box. ~}}
-{{ ins_printed = false; ins_group = null; ins_amount = cover_total }}
+{{~ # The insured building sum is printed once, at the end of the LAST cost-building table that fed the value (a figure for the whole book, not per group); section 7 prints its own insurance row as well. ~}}
+{{ ins_group = null; ins_amount = cover_total }}
 {{ if ins_amount != null }}{{ for g in model.pricing_groups }}{{ for b in g.buildings }}{{ if b.cost_rows.size > 0 && b.cost_is_reference != true }}{{ ins_group = g.group_number }}{{ end }}{{ end }}{{ end }}{{ end }}
 {{ n6 = 0; any6 = false; g6 = 0; h6 = val_no + '.' }}
 {{ if model.condo_section && model.condo_section.valuation }}
@@ -20,9 +20,7 @@
       <div class="bk-h2"><span>{{ val_no }}.{{ g6 }}</span><span>{{ glabel grp }}{{ if sel != '' }} · {{ sel }}{{ end }}</span></div>
     {{ end }}
   {{ end }}
-  {{ for ref_pass in [false, true] }}
-    {{ include 'partials/book-flow-methods' }}
-  {{ end }}
+  {{ ref_pass = false }}{{ include 'partials/book-flow-methods' }}
 {{ end }}
 {{~ # val_has_more: the caller prints its own sub-sections after this chapter (block book), so an empty chapter is not "no data". ~}}
 {{ if !any6 && !val_has_more }}<p class="bk-p"><span class="na">-</span></p>{{ end }}

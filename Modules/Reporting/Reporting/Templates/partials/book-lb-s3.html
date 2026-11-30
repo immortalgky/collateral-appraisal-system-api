@@ -1,45 +1,8 @@
-{{~ # Partial: the land + building book (model.body_type == "standard"): sections 1-4 here, 5-8 in book-flow-tail. ~}}
-{{ include 'partials/book-funcs' }}
-{{- multi_land = model.all_lands.size > 1; multi_grp = model.property_groups.size > 1 -}}
-{{~ # ═══════════════ 1. ทำเลที่ตั้งทรัพย์สิน ═══════════════ ~}}
-{{ if model.all_lands.size > 0 }}
-{{ part_kind = 'body'; part_id = 's1'; include 'partials/book-part' }}
-<div class="bk">
-<div class="bk-h1"><span>1.</span><span>ทำเลที่ตั้งทรัพย์สิน</span></div>
-
-<div class="bk-keep">
-<div class="bk-h2"><span>1.1</span><span>ที่ตั้งทรัพย์สินที่ประเมิน</span></div>
-{{ pic = appx_img 'BRIEF_MAP' 'DETAILED_MAP' 'EARTH_MAP' }}{{ if pic && pic.img_src }}<div class="bk-img"><img alt="" src="{{ pic.img_src }}"/>{{ if pic.caption }}<div class="cap">{{ pic.caption }}</div>{{ end }}</div>{{ end }}
-<div class="vk">
-  {{ addr = '' }}
-  {{ if model.collateral_address }}{{ addr = model.collateral_address }}{{ else if model.collateral_location }}{{ addr = model.collateral_location }}{{ end }}
-  {{ if addr == '' }}{{ for ls in model.all_lands }}{{ addr = addr == '' ? (place ls) : addr + "\n" + (place ls) }}{{ end }}{{ end }}
-  {{ vk 'ที่ตั้ง' addr }}
-  {{ for ls in model.all_lands }}{{ vk ('พิกัด' + (lsuf ls (for.index + 1))) (gps ls.latitude ls.longitude) }}{{ end }}
-  {{ for ls in model.all_lands }}{{ vk ('ระยะห่างจากถนนสายหลัก' + (lsuf ls (for.index + 1))) (fx ls.distance_from_main_road) 'เมตร' }}{{ end }}
-</div>
-</div>
-
-{{ include 'partials/book-land-location' }}
-</div>
-
-{{~ # ═══════════════ 2. เอกสารสิทธิ์ — one table for every title ═══════════════ ~}}
-{{ part_kind = 'body'; part_id = 's2'; include 'partials/book-part' }}
-<div class="bk">
-<div class="bk-h1"><span>2.</span><span>เอกสารสิทธิ์</span></div>
-{{ legal_in_31 = true }}{{ include 'partials/book-title-docs' }}{{ legal_in_31 = false }}
-</div>
-{{ end }}
-
-{{~ # ═══════════════ 3. ทรัพย์สินที่ประเมินมูลค่า — one numbered heading per group's land and per group's buildings ═══════════════ ~}}
-{{ part_kind = 'body'; part_id = 's3'; include 'partials/book-part' }}
-<div class="bk">
-<div class="bk-h1"><span>3.</span><span>ทรัพย์สินที่ประเมินมูลค่า</span></div>
 {{ n3 = 0; land_k = 0; bld_k = 0; land_pic = false; bld_pic = false }}
 {{ for grp in model.property_groups }}
 {{ if grp.lands.size > 0 }}
 {{ n3 = n3 + 1 }}
-<div class="bk-h2"><span>3.{{ n3 }}</span><span>{{ if multi_grp && grp.group_number > 0 }}{{ glabel grp }} · {{ end }}รายละเอียดที่ดิน{{ if multi_grp }} ({{ tnums grp.lands }}){{ end }}</span></div>
+<div class="bk-h2"><span>{{ s3_no ?? 4 }}.{{ n3 }}</span><span>{{ if multi_grp && grp.group_number > 0 }}{{ glabel grp }} · {{ end }}รายละเอียดที่ดิน{{ if multi_grp }} ({{ tnums grp.lands }}){{ end }}</span></div>
 {{ if !land_pic }}{{ land_pic = true }}{{ pic = appx_img 'LAND_PLAN' }}{{ if pic && pic.img_src }}<div class="bk-img"><img alt="" src="{{ pic.img_src }}"/>{{ if pic.caption }}<div class="cap">{{ pic.caption }}</div>{{ end }}</div>{{ end }}{{ end }}
 {{ for ls in grp.lands }}
 {{ land_k = land_k + 1 }}
@@ -57,7 +20,7 @@
 {{~ # ลักษณะทางกายภาพ is free text (up to 4000 chars): a sub-heading and a full-width paragraph, not a label : value row; nothing prints when it is blank. ~}}
 {{ if ls.land_description_text && (ls.land_description_text | string.strip) != '' }}
 <div class="vk-sub">ลักษณะทางกายภาพ</div>
-<div style="white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:14px;">{{ ls.land_description_text }}</div>
+<div style="white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:var(--ind);">{{ ls.land_description_text }}</div>
 {{ end }}
 {{ if ls.boundaries && ls.boundaries.size > 0 }}
 <div class="vk-sub">อาณาเขต</div>
@@ -73,7 +36,7 @@
 {{~ # ข้อจำกัดอื่นๆ ที่พบ (the form's free-text legal-limits box) sits last in 3.1, shaped like ลักษณะทางกายภาพ; nothing prints when it is blank. ~}}
 {{ if ls.other_legal_limitations && (ls.other_legal_limitations | string.strip) != '' }}
 <div class="vk-sub">ข้อจำกัดอื่นๆ ที่พบ</div>
-<div style="white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:14px;">{{ ls.other_legal_limitations }}</div>
+<div style="white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;font-size:10.5pt;padding-left:var(--ind);">{{ ls.other_legal_limitations }}</div>
 {{ end }}
 {{ end }}
 {{ end }}
@@ -83,7 +46,7 @@
 {{ appr = []; excl = []; notes = []; dev_appr = [] }}{{ for b in grp.real_buildings }}{{ if b.is_appraisable == false }}{{ excl = excl | array.add b }}{{ notes = notes | array.add (excl_line b) }}{{ else }}{{ appr = appr | array.add b }}{{ end }}{{ end }}
 {{~ # A development item follows its owning building: the owner's IsAppraisable == false takes the item out of the table and into the note. ~}}
 {{ for it in grp.development_items }}{{ if it.is_appraisable == false }}{{ notes = notes | array.add (excl_dev_line it) }}{{ else }}{{ dev_appr = dev_appr | array.add it }}{{ end }}{{ end }}
-<div class="bk-h2"{{ if n3 > 1 }} style="page-break-before:always;"{{ end }}><span>3.{{ n3 }}</span><span>{{ if multi_grp && grp.group_number > 0 }}{{ glabel grp }} · {{ end }}อาคารสิ่งปลูกสร้าง</span></div>
+<div class="bk-h2"{{ if n3 > 1 }} style="page-break-before:always;"{{ end }}><span>{{ s3_no ?? 4 }}.{{ n3 }}</span><span>{{ if multi_grp && grp.group_number > 0 }}{{ glabel grp }} · {{ end }}อาคารสิ่งปลูกสร้าง</span></div>
 {{ if !bld_pic }}{{ bld_pic = true }}{{ pic = appx_img 'BUILDING_LAYOUT' }}{{ if pic && pic.img_src }}<div class="bk-img"><img alt="" src="{{ pic.img_src }}"/>{{ if pic.caption }}<div class="cap">{{ pic.caption }}</div>{{ end }}</div>{{ end }}{{ end }}
 {{ if appr.size > 0 || dev_appr.size > 0 }}
 <p class="bk-p">{{ if appr.size > 0 }}อาคารสิ่งปลูกสร้าง จำนวน {{ appr.size }} รายการ{{ if dev_appr.size > 0 }} และส่วนพัฒนาอื่นๆ บนที่ดิน{{ end }}{{ else }}ส่วนพัฒนาอื่นๆ บนที่ดิน{{ end }} ดังนี้</p>
@@ -126,33 +89,3 @@
 {{ end }}
 {{ dev_items = grp.development_items; dev_photos = grp.development_photos; include 'partials/book-development' }}
 {{ end }}
-{{ include 'partials/book-mixed-extras' }}
-</div>
-
-{{~ # ═══════════════ 4. กฎหมายและข้อกำหนดที่เกี่ยวข้อง — one 4.1-4.2 (or one 4.N per law record), a head per land where there are several ═══════════════ ~}}
-{{ part_kind = 'body'; part_id = 's4'; include 'partials/book-part' }}
-<div class="bk">
-<div class="bk-h1"><span>4.</span><span>กฎหมายและข้อกำหนดที่เกี่ยวข้อง</span></div>
-{{ if model.law_records.size > 0 }}
-{{ include 'partials/book-laws' }}
-{{ else }}
-<div class="bk-keep">
-<div class="bk-h2"><span>4.1</span><span>ข้อกำหนดผังเมือง</span></div>
-{{ pic = appx_img 'CITY_PLAN' 'STATUTORY_PLAN' }}{{ if pic && pic.img_src }}<div class="bk-img"><img alt="" src="{{ pic.img_src }}"/>{{ if pic.caption }}<div class="cap">{{ pic.caption }}</div>{{ end }}</div>{{ end }}
-{{ for ls in model.all_lands }}
-{{ if multi_land }}{{ lhead ls (for.index + 1) }}{{ end }}
-<div class="vk">
-  {{ vkm 'ผังเมืองรวม' }}
-  {{ vk 'เป็นพื้นที่สี' ls.urban_planning_color }}
-  {{ vk 'ที่ดินประเภท' ls.urban_planning_type }}
-</div>
-{{ end }}
-</div>
-<div class="bk-keep">
-<div class="bk-h2"><span>4.2</span><span>กฎหมายควบคุมอาคาร</span></div>
-<div class="vk">{{ vkm 'ข้อกำหนด' }}</div>
-</div>
-{{ end }}
-</div>
-
-{{ include 'partials/book-flow-tail' }}

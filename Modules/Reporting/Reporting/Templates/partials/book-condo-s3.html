@@ -1,0 +1,45 @@
+<div class="bk-h2"><span>{{ s3_no ?? 4 }}.{{ n3 = n3 + 1; n3 }}</span><span>อาคารชุด</span></div>
+{{ if bld_pic != true }}{{ pic = appx_img 'BUILDING_LAYOUT' }}{{ if pic && pic.img_src }}<div class="bk-img"><img alt="" src="{{ pic.img_src }}"/>{{ if pic.caption }}<div class="cap">{{ pic.caption }}</div>{{ end }}</div>{{ end }}{{ end }}
+<div class="vk bk-keep">
+  {{ vk 'ชื่ออาคารชุด' cd.condo_name }}
+  {{ vk 'อาคารเลขที่' cd.building_number }}
+  {{ vk 'ทะเบียนอาคารชุดเลขที่' cd.registration_number }}
+  {{ vk 'โฉนดที่ดินเลขที่' cd.built_on_title_number }}
+  {{ vk 'ที่ตั้ง' (cd.located_on_road ? (cd.located_on_road + (cd.soi ? ' ซอย' + cd.soi : '') + ' ' + (cd.sub_district ?? '') + ' ' + (cd.district ?? '') + ' ' + (cd.province ?? '')) : null) }}
+  {{ vk 'อายุอาคาร / ความสูง' ((cd.building_age != null ? cd.building_age + ' ปี' : '-') + ' / ' + (cd.building_height_floors != null ? (fx cd.building_height_floors) + ' ชั้น' : '-')) }}
+  {{ vk 'รูปแบบอาคารชุด' cd.building_form }}
+  {{ vk 'วัสดุก่อสร้าง' cd.construction_material }}
+  {{ vk 'หลังคาอาคารชุด' cd.roof_type }}
+  {{ vk 'สิ่งอำนวยความสะดวก' cd.facilities }}
+</div>
+<div class="vk-sub">ทางเข้าอาคารชุด</div>
+<div class="vk bk-keep">
+  {{ vk 'ลักษณะผิวจราจร' cd.road_surface_type }}
+  {{ vk 'จำนวนช่องจราจร' cd.number_of_lanes 'ช่องจราจร' }}
+  {{ vk 'ผิวจราจรกว้าง' (f2 cd.carriageway_width) 'เมตร' }}
+  {{ vk 'เขตทางกว้าง' (f2 cd.right_of_way_width) 'เมตร' }}
+  {{ vk 'สิทธิทางเข้าออก' cd.entry_exit_rights }}
+  {{ vk 'สาธารณูปโภค' cd.public_utility }}
+</div>
+{{ g }}<div class="bk-h2"><span>{{ s3_no ?? 4 }}.{{ n3 = n3 + 1; n3 }}</span><span>ห้องชุดที่ประเมิน</span></div>
+{{ pic = appx_img 'BLUEPRINT' }}{{ if pic && pic.img_src }}<div class="bk-img"><img alt="" src="{{ pic.img_src }}"/>{{ if pic.caption }}<div class="cap">{{ pic.caption }}</div>{{ end }}</div>{{ end }}
+<table class="vt">
+  <thead><tr><th style="width:40px;">ลำดับ</th><th>ห้องชุดเลขที่</th><th>ชั้นที่</th><th>พื้นที่ภายใน<br/>ห้องชุด (ตร.ม.)</th><th>พื้นที่ระเบียง<br/>(ตร.ม.)</th><th>พื้นที่วางแอร์<br/>(ตร.ม.)</th><th>พื้นที่อื่นๆ<br/>(ตร.ม.)</th><th>พื้นที่รวม<br/>(ตร.ม.)</th></tr></thead>
+  <tbody>
+    {{ for u in cd.units }}
+    <tr><td class="c">{{ u.sequence }}</td><td class="c">{{ u.room_number }}</td><td class="c">{{ u.floor_number }}</td><td class="r">{{ nz (f2 u.interior_area) }}</td><td class="r">{{ nz (f2 u.balcony_area) }}</td><td class="r">{{ nz (f2 u.air_con_area) }}</td><td class="r">{{ nz (f2 u.other_area) }}</td><td class="r">{{ nz (f2 u.total_area) }}</td></tr>
+    {{ end }}
+  </tbody>
+</table>
+<div class="vk bk-keep">
+  {{ vk 'การแบ่งพื้นที่ใช้สอย' cd.room_layout }}
+  {{ vk 'สภาพห้อง' cd.building_condition }}
+  {{ vk 'การใช้ประโยชน์' cd.utilization }}
+</div>
+<div class="vk-sub">สภาพและการตกแต่งภายในห้องชุด</div>
+<div class="vk bk-keep">
+  {{ vk 'การตกแต่ง' cd.decoration }}
+  {{ vk 'วัสดุปูพื้นชั้นล่าง' cd.ground_floor_material }}
+  {{ vk 'วัสดุปูพื้นชั้นบน' cd.upper_floor_material }}
+  {{ vk 'วัสดุปูพื้นห้องน้ำ' cd.bathroom_floor_material }}
+</div>

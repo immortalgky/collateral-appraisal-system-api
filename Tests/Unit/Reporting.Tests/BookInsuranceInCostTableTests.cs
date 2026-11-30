@@ -6,7 +6,7 @@ using Reporting.Infrastructure.Rendering;
 
 namespace Reporting.Tests;
 
-/// <summary>ทุนประกันภัยสิ่งปลูกสร้าง closes the last cost-building table; section 7 keeps its own box only when no such table printed.</summary>
+/// <summary>ทุนประกันภัยสิ่งปลูกสร้าง closes the last cost-building table; section 7 prints its own insurance row as well, always.</summary>
 public class BookInsuranceInCostTableTests
 {
     private const string Label = "ทุนประกันภัยสิ่งปลูกสร้าง";
@@ -40,7 +40,7 @@ public class BookInsuranceInCostTableTests
     }
 
     [Fact]
-    public async Task With_a_cost_table_the_insured_sum_is_its_last_row_and_section_7_drops_the_box_and_Forced_Sale_takes_the_full_row()
+    public async Task With_a_cost_table_the_insured_sum_is_its_last_row_and_section_7_still_prints_its_insurance_row()
     {
         var html = await RenderAsync(Valuation, Model(12_000_000m, (1, Cost())));
 
@@ -49,7 +49,7 @@ public class BookInsuranceInCostTableTests
         table.IndexOf(Label, StringComparison.Ordinal).Should().BeGreaterThan(table.IndexOf("ตามสภาพปัจจุบัน", StringComparison.Ordinal));
         table.LastIndexOf("<tr", StringComparison.Ordinal).Should().Be(table.IndexOf($"<tr style=\"font-weight:700;\"><td colspan=\"8\">{Label}", StringComparison.Ordinal)); // the last row of the table
         var s7 = Section7(html);
-        s7.Should().NotContain(Label).And.Contain("(Forced Sale Value)");
+        s7.Should().Contain("<div class=\"b\">" + Label + "</div><div>(Insurance Value)</div>").And.Contain("12,000,000.- บาท").And.Contain("(Forced Sale Value)");
     }
 
     [Fact]
@@ -70,15 +70,15 @@ public class BookInsuranceInCostTableTests
         var last = html.LastIndexOf("<table class=\"grid\">", StringComparison.Ordinal);
         last.Should().BeGreaterThan(first);
         html.IndexOf($"<td colspan=\"8\">{Label}</td>", StringComparison.Ordinal).Should().BeGreaterThan(last);
-        Section7(html).Should().NotContain(Label);
+        Section7(html).Should().Contain(Label);   // and section 7 states it too
     }
 
     [Fact]
-    public async Task A_reference_only_cost_table_does_not_carry_the_figure_and_section_7_keeps_it()
+    public async Task A_reference_only_cost_table_is_not_printed_at_all_and_section_7_keeps_the_figure()
     {
         var html = await RenderAsync(Valuation, Model(12_000_000m, (1, Cost(reference: true))));
 
-        html.Should().Contain("<table class=\"grid\">");
+        html.Should().NotContain("<table class=\"grid\">").And.NotContain("(อ้างอิง)");
         html.Split($"<td colspan=\"8\">{Label}</td>").Length.Should().Be(1);
         Section7(html).Should().Contain(Label);
     }

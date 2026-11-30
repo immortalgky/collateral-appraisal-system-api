@@ -1446,6 +1446,55 @@ namespace Appraisal.infrastructure.Migrations
                     b.ToTable("AppraisalPropertyCorrectionLogs", "appraisal");
                 });
 
+            modelBuilder.Entity("Appraisal.Domain.Appraisals.AppraisalReportIntro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<Guid>("AppraisalId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Assignment")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("CreatedWorkstation")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PropertyCharacteristics")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("UpdatedWorkstation")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ValuationPurpose")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppraisalId")
+                        .IsUnique();
+
+                    b.ToTable("AppraisalReportIntros", "appraisal");
+                });
+
             modelBuilder.Entity("Appraisal.Domain.Appraisals.AppraisalReview", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3113,6 +3162,10 @@ namespace Appraisal.infrastructure.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<decimal?>("InsuranceValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal?>("LifeSpanYears")
                         .HasPrecision(5, 1)
                         .HasColumnType("decimal(5,1)");
@@ -3169,10 +3222,6 @@ namespace Appraisal.infrastructure.Migrations
                     b.Property<int?>("AppraisedByDocumentCount")
                         .HasColumnType("int");
 
-                    b.Property<string>("Assignment")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
-
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -3216,6 +3265,14 @@ namespace Appraisal.infrastructure.Migrations
                     b.Property<bool?>("MarketDemandAvailable")
                         .HasColumnType("bit");
 
+                    b.Property<string>("MarketDemandLevel")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("MarketDemandLevelOther")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int?>("NotInstalledCount")
                         .HasColumnType("int");
 
@@ -3235,10 +3292,6 @@ namespace Appraisal.infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<string>("PropertyCharacteristics")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
-
                     b.Property<string>("Proprietor")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -3255,10 +3308,6 @@ namespace Appraisal.infrastructure.Migrations
 
                     b.Property<string>("UpdatedWorkstation")
                         .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("ValuationPurpose")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
 
                     b.HasKey("Id");
 
@@ -4281,6 +4330,10 @@ namespace Appraisal.infrastructure.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("InsuranceValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("MachineryInsuranceValue")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 

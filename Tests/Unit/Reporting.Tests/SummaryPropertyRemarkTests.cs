@@ -486,4 +486,24 @@ public class SummaryPropertyRemarkTests
         html.Should().Contain("<div class=\"m-item\">2. เครน</div>" + Markup("หมายเหตุ:", "เสียบางส่วน"));
         Count(html, "เสียบางส่วน").Should().Be(1);
     }
+
+    [Fact]
+    public async Task Each_machine_set_prints_its_quantity_total_beside_the_subtotal_and_the_registration_label_is_หมายเลขทะเบียน()
+    {
+        var sections = AppraisalSummaryMachineDataProvider.BuildMachineSections(
+        [
+            new() { PropertyGroupId = Group, MachineName = "ปั๊ม", RegistrationStatus = true, IsPriceCertified = true, Quantity = 10, RegistrationNumber = "41-310-306-0001-0010", AppraisedValue = 100m },
+            new() { PropertyGroupId = Group, MachineName = "เครน", RegistrationStatus = true, IsPriceCertified = true, Quantity = null, AppraisedValue = 50m },
+            new() { PropertyGroupId = Group, MachineName = "สายพาน", RegistrationStatus = false, IsPriceCertified = true, Quantity = 3, AppraisedValue = 20m },
+        ]);
+
+        sections.Select(x => x.QuantityTotal).Should().Equal(11, 3);   // a blank quantity counts 1
+        sections.Select(x => x.Heading).Should().Equal("เครื่องจักรและอุปกรณ์ที่ได้จดทะเบียนกรรมสิทธิ์ จำนวน 11 เครื่อง", "เครื่องจักรและอุปกรณ์ที่ยังไม่ได้รับการจดทะเบียน จำนวน 3 เครื่อง");   // the heading counts machines, not rows
+
+        var html = await RenderAsync("appraisal-summary-machine.html",
+            Model(new SummaryGroupRow { GroupNumber = 1, PropertyType = "เครื่องจักร", MachineSections = sections }));
+
+        html.Should().Contain("<td class=\"num foot\">11 เครื่อง</td>").And.Contain("<td class=\"num foot\">3 เครื่อง</td>")
+            .And.Contain("หมายเลขทะเบียน 41-310-306-0001 ถึง 0010").And.NotContain("ทะเบียนเลขที่");
+    }
 }

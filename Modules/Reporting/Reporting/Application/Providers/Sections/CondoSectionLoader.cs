@@ -22,20 +22,61 @@ internal static class CondoSectionLoader
 {
     // ── Area-description keyword matching ─────────────────────────────────────────
 
-    private static bool IsInterior(string? d) =>
-        d is not null &&
-        (d.Contains("ภายใน", StringComparison.OrdinalIgnoreCase) ||
-         d.Contains("Interior", StringComparison.OrdinalIgnoreCase));
+    internal enum AreaKind { Interior, Balcony, AirCon, Other }
 
-    private static bool IsBalcony(string? d) =>
-        d is not null &&
-        (d.Contains("ระเบียง", StringComparison.OrdinalIgnoreCase) ||
-         d.Contains("Balcony", StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// The one bucket a row's free-text description belongs to, checked in this order: balcony, aircon, interior
+    /// (ภายใน, Interior, ห้องชุด), otherwise other. A row is counted once, so "ระเบียงห้องชุด" is a balcony only.
+    /// </summary>
+    internal static AreaKind Classify(string? d)
+    {
+        if (d is null) return AreaKind.Other;
+        if (Has(d, "ระเบียง", "Balcony")) return AreaKind.Balcony;
+        if (Has(d, "แอร์", "AirCond")) return AreaKind.AirCon;
+        if (Has(d, "ภายใน", "Interior", "ห้องชุด")) return AreaKind.Interior;
+        return AreaKind.Other;
+    }
 
-    private static bool IsAirCon(string? d) =>
-        d is not null &&
-        (d.Contains("แอร์", StringComparison.OrdinalIgnoreCase) ||
-         d.Contains("AirCond", StringComparison.OrdinalIgnoreCase));
+    private static bool Has(string d, params string[] keywords) =>
+        keywords.Any(k => d.Contains(k, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Σ area per bucket; every row lands in exactly one, so the four sums add up to the sum of the rows.</summary>
+    internal static (decimal Interior, decimal Balcony, decimal AirCon, decimal Other) SumByKind(IEnumerable<(string? Description, decimal? Size)> rows)
+    {
+        decimal interior = 0m, balcony = 0m, airCon = 0m, other = 0m;
+        foreach (var (description, size) in rows)
+        {
+            var a = size ?? 0m;
+            switch (Classify(description))
+            {
+                case AreaKind.Interior: interior += a; break;
+                case AreaKind.Balcony: balcony += a; break;
+                case AreaKind.AirCon: airCon += a; break;
+                default: other += a; break;
+            }
+        }
+        return (interior, balcony, airCon, other);
+    }
+
+    /// <summary>
+    /// The market row of the valuation table: (rate, amount). The rate (ตร.ม. ละ) prints when exactly one group is priced, its selected
+    /// method is PerSqm and a rate is stored; the amount is then round(rate x area, 2), the real per-sqm line (the total row below keeps
+    /// the rounded group value). Otherwise (lump sum / PerUnit, PerSqWa, an unknown unit type, several groups, no stored rate or area)
+    /// there is no rate and the amount is the groups' stored value (Σ GroupValue). Nothing is ever derived as value ÷ area.
+    /// </summary>
+    internal static (decimal? Rate, decimal? Amount) MarketRow(
+        IReadOnlyList<(decimal? GroupValue, string? UnitType, decimal? ValuePerUnit)> pricedGroups, decimal marketArea)
+    {
+        var stored = pricedGroups.Sum(g => g.GroupValue ?? 0m);
+        decimal? storedAmount = stored > 0 ? stored : null;
+        if (pricedGroups.Count != 1 || marketArea <= 0)
+            return (null, storedAmount);
+
+        var (_, unitType, rate) = pricedGroups[0];
+        return rate.HasValue && string.Equals(unitType, "PerSqm", StringComparison.OrdinalIgnoreCase)
+            ? (rate, Math.Round(rate.Value * marketArea, 2, MidpointRounding.AwayFromZero))
+            : (null, storedAmount);
+    }
 
     // ── Public entry point ────────────────────────────────────────────────────────
 
@@ -156,7 +197,6 @@ internal static class CondoSectionLoader
                 cad.IsRentedOut,
                 cad.RightOfWayWidth,
                 cad.NumberOfLanes,
-                cad.ConstructionYear,
                 cad.Latitude,
                 cad.Longitude,
                 cad.Remark,
@@ -309,12 +349,7 @@ internal static class CondoSectionLoader
             areaByDetailId.TryGetValue(d.Id, out var areas);
             areas ??= [];
 
-            decimal interior = areas.Where(a => IsInterior(a.AreaDescription)).Sum(a => a.AreaSize ?? 0m);
-            decimal balcony  = areas.Where(a => IsBalcony(a.AreaDescription)).Sum(a => a.AreaSize ?? 0m);
-            decimal airCon   = areas.Where(a => IsAirCon(a.AreaDescription)).Sum(a => a.AreaSize ?? 0m);
-            decimal other    = areas
-                .Where(a => !IsInterior(a.AreaDescription) && !IsBalcony(a.AreaDescription) && !IsAirCon(a.AreaDescription))
-                .Sum(a => a.AreaSize ?? 0m);
+            var (interior, balcony, airCon, other) = SumByKind(areas.Select(a => (a.AreaDescription, a.AreaSize)));
 
             decimal total = interior + balcony + airCon + other;
 
@@ -361,12 +396,10 @@ internal static class CondoSectionLoader
             first.RoofType, first.RoofTypeOther, paramMap, "Roof");
 
         // Code → display translations for scalar code columns
-        // วัสดุพื้น: the unit's own floor (ground, and upper when it has a different one).
-        var floorMaterial = string.Join(" / ", new[]
-            {
-                TranslateWithOther(first.GroundFloorMaterialType, first.GroundFloorMaterialTypeOther, paramMap, "GroundFlooringMaterials"),
-                TranslateWithOther(first.UpperFloorMaterialType, first.UpperFloorMaterialTypeOther, paramMap, "UpperFlooringMaterials")
-            }
+        // วัสดุพื้น: the unit's own floor (ground, and upper when it has a different one) — kept for the legacy page; the book prints the three rows below.
+        string? groundFloorMaterial = TranslateWithOther(first.GroundFloorMaterialType, first.GroundFloorMaterialTypeOther, paramMap, "GroundFlooringMaterials");
+        string? upperFloorMaterial = TranslateWithOther(first.UpperFloorMaterialType, first.UpperFloorMaterialTypeOther, paramMap, "UpperFlooringMaterials");
+        var floorMaterial = string.Join(" / ", new[] { groundFloorMaterial, upperFloorMaterial }
             .Where(m => !string.IsNullOrWhiteSpace(m))
             .Distinct());
         if (floorMaterial.Length == 0) floorMaterial = null;
@@ -409,35 +442,11 @@ internal static class CondoSectionLoader
         if (marketArea <= 0)
             marketArea = units.Sum(u => u.TotalArea ?? 0m);
 
-        // Aggregate the selected pricing across the appraisal's property groups.
+        // Aggregate the selected pricing across the appraisal's property groups. The amount is always the stored value
+        // (Σ GroupValue); the per-sqm rate is printed only for one PerSqm group with a stored rate, and the row is then rate x area (MarketRow).
         var pricedRows = pricingRows.Where(p => p.GroupValue.HasValue).ToList();
         decimal marketValue = pricedRows.Sum(p => p.GroupValue!.Value);
-        // Priced "by whole unit" (lumpsum) only when every priced group is PerUnit → per-sqm shows "-".
-        bool pricedByUnit = pricedRows.Count > 0 &&
-            pricedRows.All(p => string.Equals(p.UnitType, "PerUnit", StringComparison.OrdinalIgnoreCase));
-
-        decimal? marketPricePerSqm;
-        decimal? marketAmount;
-        if (marketValue <= 0)
-        {
-            marketPricePerSqm = null;
-            marketAmount = null;
-        }
-        else if (pricedByUnit)
-        {
-            marketPricePerSqm = null;       // renders as "-"
-            marketAmount = marketValue;     // lump sum
-        }
-        else
-        {
-            // Use the stored per-sqm rate for the single-group case; otherwise derive value ÷ area.
-            decimal? storedRate = pricedRows.Count == 1 ? pricedRows[0].ValuePerUnit : null;
-            marketPricePerSqm = storedRate
-                ?? (marketArea > 0 ? marketValue / marketArea : (decimal?)null);
-            marketAmount = marketPricePerSqm.HasValue && marketArea > 0
-                ? marketPricePerSqm.Value * marketArea
-                : marketValue;
-        }
+        var (marketPricePerSqm, marketAmount) = MarketRow(pricedRows.Select(p => (p.GroupValue, p.UnitType, p.ValuePerUnit)).ToList(), marketArea);
 
         // ราคาประเมินทุนทรัพย์ per area = the rate x that area; the stored GovernmentPrice (rate x
         // usable area, locked on the property form) is the total, summed over the listed units.
@@ -499,7 +508,6 @@ internal static class CondoSectionLoader
             BuildingCondition     = TranslateWithOther(first.BuildingConditionType, first.BuildingConditionTypeOther, paramMap, "BuildingCondition"),
             NumberOfLanes             = first.NumberOfLanes,
             RightOfWayWidth            = first.RightOfWayWidth,
-            ConstructionYear      = first.ConstructionYear,
             Latitude              = first.Latitude,
             Longitude             = first.Longitude,
             ExpropriationRemark   = AppraisalSummaryCommonLoader.FirstNonBlank(first.ExpropriationLineRemark),
@@ -524,6 +532,8 @@ internal static class CondoSectionLoader
             },
             PositionRemark        = AppraisalSummaryCommonLoader.FirstNonBlank(first.LocationRemark),
             FloorMaterial         = floorMaterial,
+            GroundFloorMaterial   = groundFloorMaterial,
+            UpperFloorMaterial    = upperFloorMaterial,
             BathroomFloorMaterial = bathroomFloorMaterial,
             Decoration            = decoration,
             RoomLayout            = roomLayout,
@@ -767,7 +777,6 @@ internal static class CondoSectionLoader
         public bool?   IsRentedOut                    { get; init; }
         public decimal? RightOfWayWidth                    { get; init; }
         public short?  NumberOfLanes                      { get; init; }
-        public int?    ConstructionYear               { get; init; }
         public decimal? Latitude                      { get; init; }
         public decimal? Longitude                     { get; init; }
         public decimal? GovernmentPricePerSqm         { get; init; }

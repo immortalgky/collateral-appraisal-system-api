@@ -44,6 +44,7 @@ public class AppraisalDbContext : DbContext
     public DbSet<VesselAppraisalDetail> VesselAppraisalDetails => Set<VesselAppraisalDetail>();
     public DbSet<MachineryAppraisalDetail> MachineryAppraisalDetails => Set<MachineryAppraisalDetail>();
     public DbSet<MachineryAppraisalSummary> MachineryAppraisalSummaries => Set<MachineryAppraisalSummary>();
+    public DbSet<AppraisalReportIntro> AppraisalReportIntros => Set<AppraisalReportIntro>();
 
     // =====================================================
     // Valuation Entities

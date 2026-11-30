@@ -17,6 +17,12 @@ public class ValuationAnalysis : Entity<Guid>
     public decimal? InsuranceValue { get; private set; }
 
     /// <summary>
+    /// ทุนประกันภัยเครื่องจักร, kept apart from <see cref="InsuranceValue"/> (buildings + condos only). Null when
+    /// the appraisal has no priced machinery, and on rows not saved since this column existed.
+    /// </summary>
+    public decimal? MachineryInsuranceValue { get; private set; }
+
+    /// <summary>
     /// Per-appraisal override of the force-sale percentage, expressed as a percent
     /// (e.g. 70.00 = 70%), NOT a fraction. Null means "use the system default"
     /// (SystemConfiguration key "ForceSaleRateDefaultPct").
@@ -60,6 +66,15 @@ public class ValuationAnalysis : Entity<Guid>
         AppraisedValue = appraisedValue;
         ForcedSaleValue = forcedSaleValue;
         InsuranceValue = insuranceValue;
+    }
+
+    /// <summary>
+    /// Separate from <see cref="UpdateSummary"/> so the callers that only carry the building insurance through
+    /// (UpdateForceSaleRate) cannot clobber it.
+    /// </summary>
+    public void SetMachineryInsuranceValue(decimal? machineryInsuranceValue)
+    {
+        MachineryInsuranceValue = machineryInsuranceValue;
     }
 
     /// <summary>

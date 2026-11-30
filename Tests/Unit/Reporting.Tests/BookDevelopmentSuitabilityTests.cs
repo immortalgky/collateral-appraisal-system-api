@@ -63,16 +63,14 @@ public class BookDevelopmentSuitabilityTests
     }
 
     [Fact]
-    public async Task Standard_and_condo_books_fill_the_color_zone_row_instead_of_a_red_dash()
+    public async Task Standard_and_condo_books_print_no_color_zone_row_because_section_4_comes_only_from_law_records()
     {
-        var land = await RenderAsync("{{ include 'partials/book-flow-standard' }}", new LandSection { UrbanPlanningColor = "สีเขียว" });
+        var land = await RenderAsync("{{ include 'partials/book-flow-main' }}", new LandSection { UrbanPlanningColor = "สีเขียว" });
         var condo = await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance).RenderRawAsync(
-            "{{ include 'partials/book-flow-condo' }}",
-            new AppraisalSummaryModel { CondoSection = new CondoSection { UrbanPlanningColor = "สีส้ม" } }, CancellationToken.None);
+            "{{ include 'partials/book-flow-main' }}",
+            new AppraisalSummaryModel { BodyType = "condo", CondoSection = new CondoSection { UrbanPlanningColor = "สีส้ม" } }, CancellationToken.None);
 
-        land.Should().Contain("เป็นพื้นที่สี</span><span class=\"c\">:</span><span class=\"v\">สีเขียว</span>")
-            .And.NotContain("สีผังเมือง</span>");
-        condo.Should().Contain("เป็นพื้นที่สี</span><span class=\"c\">:</span><span class=\"v\">สีส้ม</span>")
-            .And.NotContain("l miss\">เป็นพื้นที่สี");
+        land.Should().NotContain("เป็นพื้นที่สี").And.NotContain("สีผังเมือง</span>");
+        condo.Should().NotContain("เป็นพื้นที่สี");
     }
 }

@@ -157,7 +157,7 @@ public class BookMethodGapsTests
         var html = await RenderAsync("{{ cms = model.cost_machine_sections[0] }}{{ include 'partials/section-costmachine' }}", model);
 
         html.Should().Contain(".cm-cost-table td.nw { white-space:nowrap; }")
-            .And.Contain("<td class=\"ctr nw\">-4.0</td>").And.Contain("<td class=\"ctr nw\">1.00</td>")
+            .And.Contain("<td class=\"ctr nw cm-n\">-4.0</td>").And.Contain("<td class=\"ctr nw cm-n\">1.00</td>")   // the 7 narrow numeric columns also carry cm-n (1px side padding)
             .And.Contain("<td class=\"ctr nw\">ใช้งานไม่ได้</td>")
             .And.Contain("white-space:nowrap;\">ลำดับที่</th>").And.Contain("<td class=\"ctr nw\">รวม</td>").And.Contain("<td class=\"cm-note\">หมายเหตุยาว</td>");
     }
@@ -381,10 +381,10 @@ public class BookMethodGapsTests
             AdditionalAssumptions = "ข้อที่ 1\nข้อที่ 2", AppraiserComment = "ความเห็น"
         });
 
-        var s5 = html[html.IndexOf("<span>5.</span>", StringComparison.Ordinal)..html.IndexOf("<span>6.</span>", StringComparison.Ordinal)];
-        new[] { "<span>5.1</span><span>วิธีการประเมินมูลค่า</span>", "<span>5.2</span><span>สมมติฐานเพิ่มเติม / พิเศษ</span>", "<span>5.3</span><span>ความเห็นผู้ประเมิน</span>" }
+        var s5 = html[html.IndexOf("<span>6.</span>", StringComparison.Ordinal)..html.IndexOf("<span>7.</span>", StringComparison.Ordinal)];
+        new[] { "<span>6.1</span><span>วิธีการประเมินมูลค่า</span>", "<span>6.2</span><span>สมมติฐานเพิ่มเติม / พิเศษ</span>", "<span>6.3</span><span>ความเห็นผู้ประเมิน</span>" }
             .Select(h => s5.IndexOf(h, StringComparison.Ordinal)).Should().BeInAscendingOrder().And.NotContain(-1);
-        s5.Should().NotContain("การใช้ประโยชน์สูงสุด").And.NotContain("<span>5.4</span>").And.NotContain("วิธีที่ใช้สรุปมูลค่า")
+        s5.Should().NotContain("การใช้ประโยชน์สูงสุด").And.NotContain("<span>6.4</span>").And.NotContain("วิธีที่ใช้สรุปมูลค่า")
             .And.Contain("<p class=\"bk-p\">ย่อหน้าแรก</p>").And.Contain("<p class=\"bk-p\">ย่อหน้าที่สอง</p>");
     }
 
@@ -420,7 +420,7 @@ public class BookMethodGapsTests
     [Fact]
     public async Task The_standard_book_sets_and_resets_the_flag_around_each_building_page()
     {
-        var html = await RenderAsync("{{ include 'partials/book-flow-standard' }}",
+        var html = await RenderAsync("{{ include 'partials/book-flow-main' }}",
             new AppraisalSummaryModel { PropertyGroups = [new PropertyGroupDetail { Lands = [new LandSection()], Buildings = [FullBuilding()] }] });
 
         // the 3.2 table prints the house number; the building block below it does not repeat the five rows

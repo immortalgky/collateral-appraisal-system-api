@@ -68,6 +68,8 @@ table.running > tbody > tr > td { border:0; padding:0; vertical-align:top; }
    flex row — min-width:0 stops its min-content size from pushing the head past the page. */
 .machine-head .machine-title { min-width:0; overflow-wrap:anywhere; }
 .machine-attrs { padding-left:18px; }
+/* The summary's attribute block lines up with the totals table; only the per-machine blocks are indented. */
+.attrs-block.machine-attrs { padding-left:0; }
 /* Narrative attributes (components / remarks / opinion) flow full width below the label. */
 .machine-attrs .kv-block { display:block; }
 .machine-attrs .kv-block .k { width:auto; display:block; }

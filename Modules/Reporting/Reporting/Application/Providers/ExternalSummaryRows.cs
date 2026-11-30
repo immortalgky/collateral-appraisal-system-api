@@ -1,3 +1,4 @@
+using Reporting.Application.Formatting;
 using Reporting.Application.Models;
 
 namespace Reporting.Application.Providers;
@@ -40,7 +41,7 @@ internal static class ExternalSummaryRows
         if (machines > 0)
         {
             // The real machine rows, not the registration entries (a run "0001 ถึง 0029" is one entry for 29 machines).
-            var lines = new List<string> { $"จำนวน {machines} รายการ" };
+            var lines = new List<string> { $"จำนวน {MachineCountText.Describe(model.MachineSection!.Machines)}" };
             if (model.MachineRegistrations.Count == 1)
                 lines.Add("เลขทะเบียน " + model.MachineRegistrations[0]);
             else if (model.MachineRegistrations.Count > 1)
@@ -64,7 +65,7 @@ internal static class ExternalSummaryRows
         if (model.TitleDeedGroups is not { } numbers) return null;
         var line = $"ประกอบด้วยเอกสารสิทธิ์ จำนวน {model.TotalTitleDeeds} ฉบับ ได้แก่ {numbers}";
         if (model.UnnumberedTitleDeeds > 0) line += $" (ไม่ระบุเลขที่ {model.UnnumberedTitleDeeds} ฉบับ)";
-        if (model.TitleDeedsSummarised) line += $" (รายละเอียดตามข้อ {(model.BodyType == "construction" ? "2" : "2.1")})";
+        if (model.TitleDeedsSummarised) line += $" (รายละเอียดตามข้อ {(model.BodyType == "construction" ? "3" : "3.1")})";
         return line;
     }
 }
