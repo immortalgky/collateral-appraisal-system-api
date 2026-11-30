@@ -17,7 +17,7 @@ public class BlockBookDetailTests
 
     private static object V(object? o) => o ?? DBNull.Value;
 
-    private static async Task<Reporting.Application.Models.Sections.BlockBookSection> LoadAsync(string projectType)
+    private static async Task<Reporting.Application.Models.Sections.BlockBookSection> LoadAsync(string projectType, bool twoModels = false, string?[]? remarkTexts = null)
     {
         var p = T(("Group", typeof(string)), ("Code", typeof(string)), ("Description", typeof(string)));
         void P(string g, string c, string d) => p.Rows.Add(g, c, d);
@@ -52,12 +52,25 @@ public class BlockBookDetailTests
         surfaces.Rows.Add(modelId, 1, 1, "01", "01", DBNull.Value, "03", DBNull.Value);
         surfaces.Rows.Add(modelId, 2, 3, "01", "[\"99\"]", "ไม้เทียม", "08", DBNull.Value);
 
+        var remarks = T(("ModelId", typeof(Guid)), ("Remark", typeof(string)));
+        if (twoModels)
+        {
+            // a second, blank-named model with a description; both models carry an analysis remark
+            models.Columns.Add("ModelDescription", typeof(string));
+            models.Rows.Add(Guid.NewGuid(), " ", 1m, 1m, 1m, 1m, 1m, false, "r", "A", "02", "01", "02", 1, "02", "02", 5, "03", "05", "บ้านเดี่ยว");
+            remarkTexts ??= ["เหตุผลแรก", "เหตุผลสอง"];
+        }
+        // the remark rows come back in the DB's order, not the book's: added here in REVERSE model order
+        for (var i = (remarkTexts?.Length ?? 0) - 1; i >= 0; i--)
+            if (remarkTexts![i] is { } text)
+                remarks.Rows.Add(models.Rows[i]["Id"], text);
+
         var land = T(("Id", typeof(Guid)), ("RoadSurfaceType", typeof(string)), ("LandFillType", typeof(string)), ("RoadFrontage", typeof(decimal)), ("LandEntranceExitType", typeof(string)),
             ("PlotLocationType", typeof(string)), ("LandUseType", typeof(string)));
         land.Rows.Add(Guid.NewGuid(), "05", "02", 45m, "[\"02\"]", "[\"18\"]", "[\"01\"]");
 
         var ds = new DataSet();
-        foreach (var t in new[] { p, project, land, T(("X", typeof(int))), models, T(("X", typeof(int))), T(("X", typeof(int))), T(("X", typeof(int))), T(("X", typeof(int))), surfaces })
+        foreach (var t in new[] { p, project, land, T(("X", typeof(int))), models, T(("X", typeof(int))), T(("X", typeof(int))), T(("X", typeof(int))), remarks, surfaces })
             ds.Tables.Add(t);
         var f = new FakeSqlConnectionFactory();
         f.SetMultiResult(ds);
@@ -137,4 +150,48 @@ public class BlockBookDetailTests
         (m.BuildingStyle, m.TowerCondition, m.TowerBuildingAge, m.TowerBuildingForm)
             .Should().Be(("ดี", "ปานกลาง", 5, "Very Good"));
     }
+
+    [Fact]
+    public async Task A_model_is_named_by_its_trimmed_title_in_every_block_table_and_heading()
+    {
+        var model = new Reporting.Application.Models.AppraisalSummaryModel
+        {
+            BlockSection = new Reporting.Application.Models.Sections.BlockBookSection
+            {
+                Models =
+                [
+                    new Reporting.Application.Models.Sections.BlockModelDetail { Sequence = 1, ModelName = "Aria", ModelDescription = "   " },
+                    new Reporting.Application.Models.Sections.BlockModelDetail { Sequence = 2, ModelName = " ", ModelDescription = "บ้านเดี่ยว" }
+                ]
+            }
+        };
+        var renderer = new Reporting.Infrastructure.Rendering.ScribanTemplateRenderer(Microsoft.Extensions.Logging.Abstractions.NullLogger<Reporting.Infrastructure.Rendering.ScribanTemplateRenderer>.Instance);
+
+        var html = await renderer.RenderRawAsync("{{ include 'partials/book-funcs' }}{{ include 'partials/book-flow-block' }}", model, CancellationToken.None);
+
+        html.Should().Contain("<td>Aria</td>").And.Contain("<td>แบบที่ 2 (บ้านเดี่ยว)</td>")   // section 4 table and the section 5 table
+            .And.Contain("<span>Aria</span>").And.Contain("<span>แบบที่ 2 (บ้านเดี่ยว)</span>")   // the model headings
+            .And.NotContain("(   )").And.NotContain("( )");
+    }
+
+    [Fact]
+    public async Task The_multi_model_analysis_remark_names_each_model_by_its_title()
+    {
+        var block = await LoadAsync("U", twoModels: true);
+
+        block.Models.Select(m => m.Title).Should().Equal("1 Br.", "แบบที่ 2 (บ้านเดี่ยว)");
+        block.AnalysisRemark.Should().Be("1 Br.: เหตุผลแรก\nแบบที่ 2 (บ้านเดี่ยว): เหตุผลสอง");   // book order, although the rows came back reversed
+    }
+
+    [Fact]
+    public async Task A_single_remark_on_a_multi_model_book_is_prefixed_and_a_blank_one_is_skipped()
+    {
+        (await LoadAsync("U", twoModels: true, remarkTexts: [null, "เหตุผลเดียว"])).AnalysisRemark.Should().Be("แบบที่ 2 (บ้านเดี่ยว): เหตุผลเดียว");
+        (await LoadAsync("U", twoModels: true, remarkTexts: ["   ", "เหตุผลสอง"])).AnalysisRemark.Should().Be("แบบที่ 2 (บ้านเดี่ยว): เหตุผลสอง");
+        (await LoadAsync("U", twoModels: true, remarkTexts: ["  ", null])).AnalysisRemark.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_single_model_book_keeps_the_bare_remark()
+        => (await LoadAsync("U", remarkTexts: ["  เหตุผล  "])).AnalysisRemark.Should().Be("เหตุผล");
 }

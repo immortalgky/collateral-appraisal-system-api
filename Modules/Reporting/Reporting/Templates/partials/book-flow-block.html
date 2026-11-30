@@ -98,13 +98,13 @@ end -}}
   <thead><tr><th style="width:40px;">ลำดับ</th><th>{{ model_word }}</th>{{ if !blk.is_condo }}<th>ประเภท</th>{{ end }}<th>พื้นที่ใช้สอย<br/>(ตร.ม.)</th>{{ if !blk.is_condo }}<th>ที่ดินมาตรฐาน<br/>(ตร.ว.)</th>{{ end }}<th>จำนวน</th></tr></thead>
   <tbody>
     {{ for m in blk.models }}
-    <tr><td class="c">{{ m.sequence }}</td><td>{{ m.model_name }}{{ if m.model_description }} ({{ m.model_description }}){{ end }}</td>{{ if !blk.is_condo }}<td>{{ m.building_type }}{{ if m.number_of_floors }} {{ fx m.number_of_floors }} ชั้น{{ end }}</td>{{ end }}<td class="r">{{ nz (f2 m.standard_usable_area) }}</td>{{ if !blk.is_condo }}<td class="r">{{ nz (f2 m.standard_land_area) }}</td>{{ end }}<td class="r">{{ m.unit_count }}</td></tr>
+    <tr><td class="c">{{ m.sequence }}</td><td>{{ m.title }}</td>{{ if !blk.is_condo }}<td>{{ m.building_type }}{{ if m.number_of_floors }} {{ fx m.number_of_floors }} ชั้น{{ end }}</td>{{ end }}<td class="r">{{ nz (f2 m.standard_usable_area) }}</td>{{ if !blk.is_condo }}<td class="r">{{ nz (f2 m.standard_land_area) }}</td>{{ end }}<td class="r">{{ m.unit_count }}</td></tr>
     {{ end }}
   </tbody>
 </table>
 {{ if blk.is_condo }}
 {{ for m in blk.models }}
-<div class="vk-head"><span>{{ model_word }}รายการที่ {{ m.sequence }}</span><span>{{ m.model_name }}{{ if m.model_description }} ({{ m.model_description }}){{ end }}</span></div>
+<div class="vk-head"><span>{{ model_word }}รายการที่ {{ m.sequence }}</span><span>{{ m.title }}</span></div>
 <div class="vk bk-keep">
   {{ vk 'อาคาร' m.tower_name }}
   {{ vk 'ราคาขายโครงการ' (baht_range m.starting_price_min m.starting_price_max) }}
@@ -118,7 +118,7 @@ end -}}
 {{ end }}
 {{ if !blk.is_condo }}
 {{ for m in blk.models }}
-<div class="vk-head"><span>{{ model_word }}รายการที่ {{ m.sequence }}</span><span>{{ m.model_name }}{{ if m.model_description }} ({{ m.model_description }}){{ end }}</span></div>
+<div class="vk-head"><span>{{ model_word }}รายการที่ {{ m.sequence }}</span><span>{{ m.title }}</span></div>
 <div class="vk bk-keep">
   {{ vk 'ประเภทอาคาร / จำนวนชั้น' (m.building_type ? m.building_type + (m.number_of_floors ? ' ' + (fx m.number_of_floors) + ' ชั้น' : '') : null) }}
   {{ vk 'อายุอาคาร' m.building_age 'ปี' }}

@@ -109,9 +109,11 @@ public sealed class BlockModelDetail
     public string? ModelName { get; init; }
     public string? ModelDescription { get; init; }
 
-    /// <summary>The model as the book names it: "name (description)", "แบบที่ N" when it has no name.</summary>
-    public string Title => (string.IsNullOrWhiteSpace(ModelName) ? $"แบบที่ {Sequence}" : ModelName.Trim())
-        + (string.IsNullOrWhiteSpace(ModelDescription) ? "" : $" ({ModelDescription.Trim()})");
+    /// <summary>The model's name, trimmed; "แบบที่ N" when it has none.</summary>
+    public string Name => string.IsNullOrWhiteSpace(ModelName) ? $"แบบที่ {Sequence}" : ModelName.Trim();
+
+    /// <summary>The model as the book names it: "name (description)".</summary>
+    public string Title => Name + (string.IsNullOrWhiteSpace(ModelDescription) ? "" : $" ({ModelDescription.Trim()})");
     public string? BuildingType { get; init; }
     public decimal? NumberOfFloors { get; init; }
     public string? Decoration { get; init; }

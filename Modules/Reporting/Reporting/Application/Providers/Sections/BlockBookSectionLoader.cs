@@ -127,13 +127,12 @@ internal static class BlockBookSectionLoader
             WHERE p.AppraisalId = @AppraisalId;
 
             -- RS09: model analysis remarks
-            SELECT pm.ModelName, pa.Remark
+            SELECT pm.Id AS ModelId, pa.Remark   -- line order is set in C# (the book's model order)
             FROM appraisal.PricingAnalysis pa
             JOIN appraisal.ProjectModels pm ON pm.Id = pa.AnchorId
             JOIN appraisal.Projects p ON p.Id = pm.ProjectId
             WHERE p.AppraisalId = @AppraisalId AND pa.SubjectType = 1
-              AND NULLIF(LTRIM(RTRIM(pa.Remark)), '') IS NOT NULL
-            ORDER BY pm.ModelName, pa.Id;
+              AND NULLIF(LTRIM(RTRIM(pa.Remark)), '') IS NOT NULL;
 
             -- RS10: house model surfaces (per floor range), the rows the house model form fills
             SELECT s.ProjectModelId, s.FromFloorNumber, s.ToFloorNumber, s.FloorType,
@@ -348,18 +347,18 @@ internal static class BlockBookSectionLoader
         // the same subject values as the model's comparison table (ComparisonSubject.ModelValues), so the two can never disagree.
         var analysesByModel = await PricingSubAnalysisLoader.LoadForModelsAsync(
             connection,
-            models.ToDictionary(m => m.Id, m => (m.ModelName, m.StandardUsableArea, (IReadOnlyDictionary<string, string?>?)ComparisonSubject.ModelValues(landDetail, projectDetail, isCondo, m))),
+            models.ToDictionary(m => m.Id, m => (m.Title, m.StandardUsableArea, (IReadOnlyDictionary<string, string?>?)ComparisonSubject.ModelValues(landDetail, projectDetail, isCondo, m))),
             toApplicationTime, ct);
         foreach (var m in models)
             m.Analyses = analysesByModel.GetValueOrDefault(m.Id) ?? [];
 
         // ── Analysis ──────────────────────────────────────────────────────────────
-        var remark = remarkRows.Count switch
-        {
-            0 => null,
-            1 => remarkRows[0].Remark!.Trim(),
-            _ => string.Join("\n", remarkRows.Select(r => $"{r.ModelName}: {r.Remark!.Trim()}"))
-        };
+        // One line per model that has a remark, in the book's model order; a book with several models names the model on every line (even when only
+        // one of them has a remark), a single-model book keeps the bare remark.
+        var remarkByModel = remarkRows.Where(r => !string.IsNullOrWhiteSpace(r.Remark)).GroupBy(r => r.ModelId).ToDictionary(g => g.Key, g => g.First().Remark!.Trim());
+        var remarkLines = models.Where(m => remarkByModel.ContainsKey(m.Id))
+            .Select(m => models.Count > 1 ? $"{m.Title}: {remarkByModel[m.Id]}" : remarkByModel[m.Id]).ToList();
+        var remark = remarkLines.Count == 0 ? null : string.Join("\n", remarkLines);
 
         var lines = new List<BlockAssumptionLine>();
         if (assumption is not null)
@@ -646,7 +645,7 @@ internal static class BlockBookSectionLoader
 
     private sealed class RemarkRow
     {
-        public string? ModelName { get; init; }
+        public Guid ModelId { get; init; }
         public string? Remark { get; init; }
     }
 }

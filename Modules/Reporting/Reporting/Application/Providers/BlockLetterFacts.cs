@@ -21,8 +21,11 @@ internal static class BlockLetterFacts
             SELECT paa.ApproachType
             FROM appraisal.Projects p
             JOIN appraisal.ProjectModels pm ON pm.ProjectId = p.Id
-            JOIN appraisal.PricingAnalysis pa ON pa.AnchorId = pm.Id AND pa.SubjectType = 1
-            JOIN appraisal.PricingAnalysisApproaches paa ON paa.PricingAnalysisId = pa.Id
+            -- the analysis the book prices the model from (BlockBookSectionLoader: the newest, TOP 1 ORDER BY CreatedAt DESC, Id)
+            CROSS APPLY (SELECT TOP 1 pa.Id FROM appraisal.PricingAnalysis pa
+                         WHERE pa.AnchorId = pm.Id AND pa.SubjectType = 1
+                         ORDER BY pa.CreatedAt DESC, pa.Id) latest
+            JOIN appraisal.PricingAnalysisApproaches paa ON paa.PricingAnalysisId = latest.Id
             WHERE p.AppraisalId = @appraisalId AND paa.IsSelected = 1
             ORDER BY pm.ModelName, pm.Id, CASE WHEN paa.CreatedAt IS NULL THEN 1 ELSE 0 END, paa.CreatedAt, paa.ApproachType, paa.Id
             """, new { appraisalId }, cancellationToken: ct))).ToList();

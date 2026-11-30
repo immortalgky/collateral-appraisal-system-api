@@ -143,7 +143,7 @@ internal static class ComparisonSubject
         var v = new Dictionary<string, string?>
         {
             ["01"] = isCondo ? "ห้องชุด" : "ที่ดินพร้อมสิ่งปลูกสร้าง",
-            ["09"] = Text(model.ModelName),
+            ["09"] = model.Name,   // the design name only (a normal book's 09 is the building's model name, never a description)
             ["11"] = Text(model.TowerCondition),
             ["13"] = (model.TowerBuildingAge ?? model.BuildingAge)?.ToString(CultureInfo.InvariantCulture),
             ["14"] = model.StandardUsableArea is { } ua ? Area(ua) : null,

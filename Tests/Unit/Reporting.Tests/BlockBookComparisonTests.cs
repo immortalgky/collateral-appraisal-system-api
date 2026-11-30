@@ -62,7 +62,9 @@ public class BlockBookComparisonTests
 
         v["01"].Should().Be("ที่ดินพร้อมสิ่งปลูกสร้าง");
         v["02"].Should().Be("55.00 ตารางวา");
-        v["09"].Should().Be("Aria");
+        v["09"].Should().Be("Aria");                     // the design name only: never "Aria (description)"
+        ComparisonSubject.ModelValues(Land, Project, isCondo: false, new BlockModelDetail { Sequence = 3, ModelName = " ", ModelDescription = "บ้านเดี่ยว" })["09"]
+            .Should().Be("แบบที่ 3");
         v["13"].Should().Be("1");
         v["14"].Should().Be("165.00");
         v["54"].Should().Be("ดี");                       // BuildingStyleType
@@ -179,6 +181,7 @@ public class BlockBookComparisonTests
         f.EnqueueResult(types);
 
         (await BlockLetterFacts.LoadApproachTypesAsync(f.GetOpenConnection(), Guid.NewGuid(), CancellationToken.None)).Should().Equal("Market", "Cost");
-        f.Commands.Should().ContainSingle();
+        // only the analysis the book prices from: the newest one per model
+        f.Commands.Should().ContainSingle().Which.Should().Contain("SELECT TOP 1 pa.Id").And.Contain("ORDER BY pa.CreatedAt DESC, pa.Id");
     }
 }
