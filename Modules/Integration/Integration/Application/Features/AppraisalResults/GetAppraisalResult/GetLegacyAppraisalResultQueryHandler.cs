@@ -38,6 +38,9 @@ public class GetLegacyAppraisalResultQueryHandler(
 
             if (header.IsSuspended)
             {
+                logger.LogInformation(
+                    "Legacy appraisal result withheld: appraisal {AppraisalNumber} is suspended",
+                    query.ApplicationNo);
                 return Empty();
             }
 
