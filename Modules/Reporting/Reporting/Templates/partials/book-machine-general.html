@@ -1,25 +1,23 @@
-{{~ # Partial: the machinery general-details (2.1) and rights (2.2) rows. Caller sets ms = model.machine_section. ~}}
-{{ if ms.property_characteristics }}<p class="bk-p">{{ ms.property_characteristics }}</p>{{ end }}
-<div class="vk bk-keep">
-  {{ vk 'ใช้ในอุตสาหกรรม' ms.in_industrial }}
-  {{ vk 'จำนวนที่สำรวจได้' ms.surveyed_count 'เครื่อง' }}
-  {{ vk 'จำนวนที่ทำการประเมิน' ms.evaluated_count 'เครื่อง' }}
-  {{ vk 'ติดตั้งเสร็จและใช้งานแล้ว' ms.installed_in_use_count 'เครื่อง' }}
-  {{ vk 'ประเมินมูลค่าซาก' ms.wreckage_count 'เครื่อง' }}
-  {{ vk 'ประเมินมูลค่าตามเอกสาร' ms.appraised_by_document_count 'รายการ' }}
-  {{ vk 'ยังไม่ได้ติดตั้ง' ms.not_installed_count 'รายการ' }}
-  {{ vk 'สภาพการบำรุงรักษา' ms.maintenance_condition }}
-  {{ vk 'สภาพภายนอก' ms.exterior_condition }}
+{{~ # Partial: the machinery description of the numbered book (FSD 2.1): the system-built summary paragraph, the count rows with their tick boxes, the fixed note, then the market-demand paragraph (the rights rows are their own numbered sub-section, book-machine-rights, printed by book-machine-s3). Caller sets ms = model.machine_section; needs the helper functions of book-funcs. ~}}
+<style>
+.vk.mw { grid-template-columns:300px 14px 1fr; }
+.vk .note { grid-column:1 / -1; padding-left:8px; margin-bottom:10px; }
+.ck { display:inline-block; width:10px; height:10px; border:1px solid #000; margin-right:6px; vertical-align:-1px; position:relative; }
+.ck.on::after { content:''; position:absolute; left:2px; top:-1px; width:4px; height:8px; border:solid #000; border-width:0 1.6px 1.6px 0; transform:rotate(45deg); }
+</style>
+{{ if ms.summary_text }}<p class="bk-p">{{ ms.summary_text }}</p>{{ end }}
+<div class="vk mw bk-keep">{{ if !ms.summary_text }}
+  {{ vk 'ใช้ในอุตสาหกรรม' ms.in_industrial }}{{ end }}
+  {{ vk 'จำนวนเครื่องจักรและอุปกรณ์ ที่สำรวจได้' ('จำนวน ' + (nz ms.surveyed_count) + ' เครื่อง') }}
+  {{ vk 'จำนวนเครื่องจักรและอุปกรณ์ ที่ทำการประเมิน' ('จำนวน ' + (nz ms.evaluated_count) + ' เครื่อง') }}
+  {{ vk 'ณ วันที่ทำการสำรวจเครื่องจักรและอุปกรณ์' ('<span class="ck' + (ms.installed_in_use_count > 0 ? ' on' : '') + '"></span>ได้ทำการติดตั้งเสร็จและใช้งานแล้ว จำนวน ' + (nz ms.installed_in_use_count) + ' เครื่อง') }}
+  <span></span><span></span><span class="v"><span class="ck{{ if ms.wreckage_count > 0 }} on{{ end }}"></span>ประเมินมูลค่าซาก จำนวน {{ nz ms.wreckage_count }} เครื่อง</span>
+  {{ vk 'จำนวนเครื่องจักรที่ประเมินมูลค่าตามเอกสาร' ('จำนวน ' + (nz ms.appraised_by_document_count) + ' เครื่อง') }}
+  {{ vk 'เครื่องจักรยังไม่ได้ติดตั้ง' ('จำนวน ' + (nz ms.not_installed_count) + ' เครื่อง') }}
+  <span class="note">({{ model.is_external ? 'บริษัทฯ' : 'ธนาคารฯ' }}ประเมินมูลค่าตามเอกสาร ซึ่งได้รับเอกสารจากผู้ว่าจ้างเป็นสำคัญ)</span>
+  {{ vk 'สภาพการบำรุงรักษาเครื่องจักรพร้อมอุปกรณ์' ms.maintenance_condition }}
+  {{ vk 'สภาพภายนอกของเครื่องจักรพร้อมอุปกรณ์' ms.exterior_condition }}
   {{ vk 'ประสิทธิภาพการใช้งาน' ms.efficiency }}
-  {{ vk 'ความต้องการของตลาด' ms.market_demand }}
-</div>
-<div class="bk-keep">
-<div class="bk-h2"><span>2.2</span><span>สิทธิและเงื่อนไขข้อจำกัดทางกฎหมาย</span></div>
-<div class="vk">
-  {{ vk 'ผู้ถือกรรมสิทธิ์' ms.proprietor }}
-  {{ vk 'ผู้ครอบครองเครื่องจักร' ms.owner_name }}
-  {{ vk 'สถานที่ตั้งเครื่องจักร' ms.machine_location }}
-  {{ vk 'ภาระผูกพัน' ms.obligation }}
-  {{ vk 'อื่นๆ' ms.other }}
-</div>
+  {{ vk 'ความต้องการของตลาด' ('<span class="ck' + (ms.market_demand_available == true ? ' on' : '') + '"></span>ใช้งานได้ / ใช้งานอยู่') }}
+  {{ if ms.market_demand }}<span class="note">{{ ms.market_demand }}</span>{{ end }}
 </div>

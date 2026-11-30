@@ -1,84 +1,81 @@
-{{~ # Partial: the pricing methods of ONE property group, one pass. The caller (book-flow-standard section 6) sets grp, ref_pass (false = the methods that fed the final value, true = reference ones), n6 and any6. ~}}
+{{~ # Partial: the pricing methods of ONE property group, one pass. The caller (book-flow-main, the valuation section) sets grp, n6 and any6. Only the methods that fed the final value print: a method of an approach the appraiser did not select is not printed at all. ~}}
 {{~ # Each method keeps its existing table partial, wrapped in a numbered heading; the partial's own title bar and banner are hidden by .vm. ~}}
-{{- func is_ref(ctx); ret ctx != null && ctx.is_reference == true; end -}}
 {{- func vm_title(ctx, method)
   if ctx != null && ctx.role_label; ret 'มูลค่า' + ctx.role_label + 'โดย' + method; end
   ret 'การประเมินมูลค่าทรัพย์สินโดย' + method
 end -}}
 {{- cost_used = false -}}
-{{ if !ref_pass }}
-  {{ for av in model.approach_values }}{{ if av.group_number == grp.group_number && !av.is_reference }}
-    {{~ # One title line + one prose paragraph per used approach, built in C# (PricingNarrative.IntroTitle / IntroText) from the methods behind its value. ~}}
+{{ for av in model.approach_values }}{{ if av.group_number == grp.group_number && !av.is_reference }}
+    {{~ # Whether a cost approach is used for this group (the building-cost block below depends on it). The approach intro lines are no longer printed. ~}}
     {{ if av.approach_type == 'Cost' }}{{ cost_used = true }}{{ end }}
-    <p class="bk-p"><b>{{ av.intro_title }}</b></p>
-    <p class="bk-p">{{ av.intro_text }}</p>
   {{ end }}{{ end }}
-{{ end }}
 
-{{ for sec in model.wqs_sections }}{{ if sec.group_number == grp.group_number && (is_ref sec.context) == ref_pass }}
+{{ for sec in model.wqs_sections }}{{ if sec.group_number == grp.group_number }}
   {{ n6 = n6 + 1; any6 = true }}
-  {{ if ref_pass }}<div class="bk-ref">(อ้างอิง) วิธีนี้ไม่ได้ใช้สรุปมูลค่า แสดงเพื่อประกอบการพิจารณา</div>{{ end }}
   <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context 'วิธีเปรียบเทียบราคาตลาด (Weighted Quality Score)' }}</span></div>
   <div class="vm">{{ w = sec }}{{ include 'partials/section-wqs' }}</div>
 {{ end }}{{ end }}
 
-{{ for sec in model.sale_grid_sections }}{{ if sec.group_number == grp.group_number && (is_ref sec.context) == ref_pass }}
+{{ for sec in model.sale_grid_sections }}{{ if sec.group_number == grp.group_number }}
   {{ n6 = n6 + 1; any6 = true }}
-  {{ if ref_pass }}<div class="bk-ref">(อ้างอิง) วิธีนี้ไม่ได้ใช้สรุปมูลค่า แสดงเพื่อประกอบการพิจารณา</div>{{ end }}
   <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context (sec.is_direct_comparison ? 'การเปรียบเทียบตรง (Direct Comparison)' : 'วิธีเปรียบเทียบตลาด (Sale Adjustment Grid)') }}</span></div>
   <div class="vm">{{ sgr = sec }}{{ include 'partials/section-salegrid' }}</div>
 {{ end }}{{ end }}
 
-{{ for sec in model.income_sections }}{{ if sec.group_number == grp.group_number && (is_ref sec.context) == ref_pass }}
+{{ for sec in model.income_sections }}{{ if sec.group_number == grp.group_number }}
   {{ n6 = n6 + 1; any6 = true }}
-  {{ if ref_pass }}<div class="bk-ref">(อ้างอิง) วิธีนี้ไม่ได้ใช้สรุปมูลค่า แสดงเพื่อประกอบการพิจารณา</div>{{ end }}
   <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context (sec.is_direct_capitalization ? 'วิธีรายได้ (Income Approach – Direct Capitalization)' : 'วิธีรายได้ (Income Approach – Discounted Cash Flow)') }}</span></div>
   <div class="vm">{{ inc = sec }}{{ include 'partials/section-income' }}</div>
 {{ end }}{{ end }}
 
-{{ for sec in model.profit_rent_sections }}{{ if sec.group_number == grp.group_number && (is_ref sec.context) == ref_pass }}
+{{ for sec in model.profit_rent_sections }}{{ if sec.group_number == grp.group_number }}
   {{ n6 = n6 + 1; any6 = true }}
-  {{ if ref_pass }}<div class="bk-ref">(อ้างอิง) วิธีนี้ไม่ได้ใช้สรุปมูลค่า แสดงเพื่อประกอบการพิจารณา</div>{{ end }}
   <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context 'วิธีค่าเช่า (Profit Rent Approach)' }}</span></div>
   <div class="vm">{{ pr = sec }}{{ include 'partials/section-profitrent' }}</div>
 {{ end }}{{ end }}
 
-{{ for sec in model.leasehold_sections }}{{ if sec.group_number == grp.group_number && (is_ref sec.context) == ref_pass }}
+{{ for sec in model.leasehold_sections }}{{ if sec.group_number == grp.group_number }}
   {{ n6 = n6 + 1; any6 = true }}
-  {{ if ref_pass }}<div class="bk-ref">(อ้างอิง) วิธีนี้ไม่ได้ใช้สรุปมูลค่า แสดงเพื่อประกอบการพิจารณา</div>{{ end }}
   <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context 'วิธีสิทธิการเช่า (Leasehold Approach)' }}</span></div>
   <div class="vm">{{ lh = sec }}{{ include 'partials/section-leasehold' }}</div>
 {{ end }}{{ end }}
 
-{{ for sec in model.hypothesis_sections }}{{ if sec.group_number == grp.group_number && (is_ref sec.context) == ref_pass }}
+{{ for sec in model.hypothesis_sections }}{{ if sec.group_number == grp.group_number }}
   {{ n6 = n6 + 1; any6 = true }}
-  {{ if ref_pass }}<div class="bk-ref">(อ้างอิง) วิธีนี้ไม่ได้ใช้สรุปมูลค่า แสดงเพื่อประกอบการพิจารณา</div>{{ end }}
   <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context 'วิธีสมมติฐาน (Hypothesis Approach)' }}</span></div>
   <div class="vm">{{ hyp = sec }}{{ include 'partials/section-hypothesis' }}</div>
 {{ end }}{{ end }}
 
-{{ for sec in model.cost_machine_sections }}{{ if sec.group_number == grp.group_number && (is_ref sec.context) == ref_pass }}
+{{ for sec in model.cost_machine_sections }}{{ if sec.group_number == grp.group_number }}
   {{ n6 = n6 + 1; any6 = true }}
-  {{ if ref_pass }}<div class="bk-ref">(อ้างอิง) วิธีนี้ไม่ได้ใช้สรุปมูลค่า แสดงเพื่อประกอบการพิจารณา</div>{{ end }}
-  <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context 'วิธีต้นทุน (เครื่องจักร)' }}</span></div>
-  <div class="vm">{{ cms = sec }}{{ include 'partials/section-costmachine' }}</div>
+  <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>สรุปมูลค่าเครื่องจักร</span></div>
+  {{ cs = sec.summary }}
+  <table class="grid bk-keep" style="width:100%; margin:6px 0 12px 0; table-layout:fixed;">
+    <colgroup><col><col style="width:90px"><col style="width:130px"></colgroup>
+    <thead><tr><th>ประเภท</th><th>จำนวน<br>(เครื่อง)</th><th>เป็นเงิน<br>( บาท )</th></tr></thead>
+    <tbody>
+      <tr><td>(1) เครื่องจักรที่จดทะเบียนกรรมสิทธิ์แล้ว</td><td class="ctr">{{ cs.registered_count }}</td><td class="num">{{ if cs.registered_value != null }}{{ cs.registered_value | math.format "N0" }}{{ else }}-{{ end }}</td></tr>
+      <tr><td>(2) เครื่องจักรที่ยังไม่จดทะเบียนกรรมสิทธิ์</td><td class="ctr">{{ cs.unregistered_count }}</td><td class="num">{{ if cs.unregistered_value != null }}{{ cs.unregistered_value | math.format "N0" }}{{ else }}-{{ end }}</td></tr>
+      <tr class="grp-total"><td class="ctr">รวม</td><td class="ctr">{{ cs.total_count }}</td><td class="num">{{ if cs.total_value != null }}{{ cs.total_value | math.format "N0" }}{{ else }}-{{ end }}</td></tr>
+    </tbody>
+  </table>
+  <div class="vm">{{ cms = sec; cm_book = true }}{{ include 'partials/section-costmachine' }}{{ cm_book = false }}</div>
 {{ end }}{{ end }}
 
 {{ has_cost_rows = false; cost_blds = []; cost_dev = []; cost_total = null; cost_computed = null; cost_override = null; cost_manual_remark = null }}
-{{ cost_x = []; cost_dev_x = [] }}{{ for b in grp.buildings }}{{ if b.cost_rows.size > 0 && (b.cost_is_reference == true) == ref_pass }}{{ if b.is_development_only }}{{ if b.is_appraisable == false }}{{ cost_dev_x = cost_dev_x | array.add b }}{{ else }}{{ cost_dev = cost_dev | array.add b }}{{ end }}{{ else if b.is_appraisable == false }}{{ cost_x = cost_x | array.add b }}{{ else }}{{ cost_blds = cost_blds | array.add b }}{{ end }}{{ end }}{{ end }}{{ cost_blds = cost_blds | array.add_range cost_x; cost_dev = cost_dev | array.add_range cost_dev_x }}
+{{ cost_x = []; cost_dev_x = [] }}{{ for b in grp.buildings }}{{ if b.cost_rows.size > 0 && b.cost_is_reference != true }}{{ if b.is_development_only }}{{ if b.is_appraisable == false }}{{ cost_dev_x = cost_dev_x | array.add b }}{{ else }}{{ cost_dev = cost_dev | array.add b }}{{ end }}{{ else if b.is_appraisable == false }}{{ cost_x = cost_x | array.add b }}{{ else }}{{ cost_blds = cost_blds | array.add b }}{{ end }}{{ end }}{{ end }}{{ cost_blds = cost_blds | array.add_range cost_x; cost_dev = cost_dev | array.add_range cost_dev_x }}
 {{ if cost_blds.size > 0 || cost_dev.size > 0 }}
   {{ has_cost_rows = true; n6 = n6 + 1; any6 = true }}
-  {{ if !ref_pass }}{{ for gr in model.groups }}{{ if gr.group_number == grp.group_number }}{{ cost_total = gr.building_subtotal; cost_computed = gr.building_subtotal_computed; cost_override = gr.building_override_value; cost_manual_remark = gr.building_manual_remark }}{{ end }}{{ end }}{{ end }}
-  {{ if ref_pass }}<div class="bk-ref">(อ้างอิง) วิธีนี้ไม่ได้ใช้สรุปมูลค่า แสดงเพื่อประกอบการพิจารณา</div>{{ end }}
+  {{ for gr in model.groups }}{{ if gr.group_number == grp.group_number }}{{ cost_total = gr.building_subtotal; cost_computed = gr.building_subtotal_computed; cost_override = gr.building_override_value; cost_manual_remark = gr.building_manual_remark }}{{ end }}{{ end }}
   <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>มูลค่าสิ่งปลูกสร้าง โดยวิธีต้นทุนทดแทนหักค่าเสื่อมราคา (Depreciated Replacement Cost)</span></div>
-  {{ cost_insurance = null }}{{ if !ref_pass && ins_group != null && grp.group_number == ins_group }}{{ cost_insurance = ins_amount; ins_printed = true }}{{ end }}
+  {{ cost_insurance = null }}{{ if ins_group != null && grp.group_number == ins_group }}{{ cost_insurance = ins_amount }}{{ end }}
   <div class="vm">{{ cost_show_remark = true }}{{ include 'partials/book-building-cost' }}{{ cost_show_remark = false }}</div>
   {{ cost_insurance = null }}
   {{ cost_computed = null; cost_override = null; cost_manual_remark = null }}
 {{ end }}
 
 {{~ # Cost approach used for this group: land + building -> the approach value, from the same figures the bank's summary prints. ~}}
-{{ if !ref_pass && cost_used && has_cost_rows }}
+{{ if cost_used && has_cost_rows }}
   {{ for gr in model.groups }}{{ if gr.group_number == grp.group_number && (gr.land_subtotal != null || gr.building_subtotal != null) }}
   {{ n6 = n6 + 1 }}
   <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>สรุปมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach)</span></div>

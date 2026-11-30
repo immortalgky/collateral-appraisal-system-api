@@ -70,7 +70,7 @@ end -}}
     {{ if model.title_deed_numbers }}
     <tr>
       <th class="kv-label" scope="row">เอกสารสิทธิ์ที่ดิน</th>
-      <td class="kv-value">{{ model.title_deed_numbers }}{{ if !model.title_deeds_summarised }} จำนวน {{ model.total_title_deeds }} ฉบับ{{ end }}{{ if model.unnumbered_title_deeds > 0 }} (ไม่ระบุเลขที่ {{ model.unnumbered_title_deeds }} ฉบับ){{ end }}{{ if model.title_deeds_summarised }} (รายละเอียดตามข้อ {{ model.body_type == "construction" ? "2" : "2.1" }}){{ end }}</td>
+      <td class="kv-value">{{ model.title_deed_numbers }}{{ if !model.title_deeds_summarised }} จำนวน {{ model.total_title_deeds }} ฉบับ{{ end }}{{ if model.unnumbered_title_deeds > 0 }} (ไม่ระบุเลขที่ {{ model.unnumbered_title_deeds }} ฉบับ){{ end }}{{ if model.title_deeds_summarised }} (รายละเอียดตามข้อ {{ model.body_type == "construction" ? "3" : "3.1" }}){{ end }}</td>
     </tr>
     {{ end }}
 
@@ -129,7 +129,7 @@ end -}}
 
     <tr>
       <th class="kv-label" scope="row">พรบ.ผังเมือง</th>
-      <td class="kv-value">{{ if model.city_plan }}{{ model.city_plan }}{{ else }}<span class="na">-</span>{{ end }}</td>
+      <td class="kv-value">{{ if model.city_plan }}{{ model.city_plan }}{{ else }}-{{ end }}</td>
     </tr>
 
     {{ if model.appraisal_purpose }}
@@ -172,7 +172,7 @@ end -}}
 
     {{ if model.forced_sale_value }}
     <tr>
-      <th class="kv-label" scope="row">มูลค่าบังคับขาย 70%</th>
+      <th class="kv-label" scope="row">มูลค่าบังคับขาย{{ if model.force_sale_rate != null }} {{ model.force_sale_rate | math.format "#,##0.##" }}%{{ end }}</th>
       <td class="kv-value">
         {{ model.forced_sale_value | math.format "N2" }} บาท
         ({{ thai.baht_text model.forced_sale_value }})

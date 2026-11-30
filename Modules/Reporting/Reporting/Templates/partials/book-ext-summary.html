@@ -40,7 +40,7 @@ end -}}
     {{ if model.condo_owner }}{{ vk 'ผู้ถือกรรมสิทธิ์ห้องชุด' (kvl model.condo_owner) }}{{ end }}
     {{ if model.obligation_mortgage }}{{ vk 'ภาระผูกพันการจำนอง' (kvl model.obligation_mortgage) }}{{ vk 'ภาระผูกพันอื่นๆ' (kvl model.obligation_others) }}{{ end }}
     {{ if model.eviction_text }}{{ vk 'การรอนสิทธิ' (kvl model.eviction_text) }}{{ end }}
-    {{ vk 'ข้อจำกัดทางผังเมือง' (model.city_plan ? model.city_plan : '<span class="na">-</span>') }}
+    {{ vk 'ข้อจำกัดทางผังเมือง' model.city_plan }}
     {{ if model.approach_methods_text }}{{ vk 'วิธีการประเมินมูลค่า' ('บริษัทฯ เลือกใช้' + model.approach_methods_text + ' เป็นเกณฑ์ในการกำหนดมูลค่าตลาดของทรัพย์สิน') }}{{ end }}
   </div>
 

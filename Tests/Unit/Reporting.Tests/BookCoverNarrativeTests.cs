@@ -131,14 +131,17 @@ public class BookCoverNarrativeTests
 
     // ── machinery ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-    private static MachineSection Machines(int rows) => new() { Machines = Enumerable.Range(1, rows).Select(i => new MachineRow { Sequence = i, Quantity = 10 }).ToList() };
+    private static MachineSection Machines(int rows, int quantity = 1) => new() { Machines = Enumerable.Range(1, rows).Select(i => new MachineRow { Sequence = i, Quantity = quantity }).ToList() };
 
     [Fact]
-    public void Machinery_only_counts_the_rows_not_the_quantities_and_uses_the_machine_address()
+    public void Machinery_only_counts_the_rows_and_adds_the_machines_when_the_quantities_differ_and_uses_the_machine_address()
     {
         var m = Model("machine", land: false, address: "เลขที่ 99 นิคมอุตสาหกรรมตัวอย่าง");
-        m.MachineSection = Machines(3);
+        m.MachineSection = Machines(3, quantity: 10);
 
+        CoverNarrative.Build(m).Should().Equal("เครื่องจักรและอุปกรณ์ จำนวน 3 รายการ (30 เครื่อง)", "ตั้งอยู่เลขที่ 99 นิคมอุตสาหกรรมตัวอย่าง");
+
+        m.MachineSection = Machines(3);   // quantity 1 each: the rows are the machines, nothing added
         CoverNarrative.Build(m).Should().Equal("เครื่องจักรและอุปกรณ์ จำนวน 3 รายการ", "ตั้งอยู่เลขที่ 99 นิคมอุตสาหกรรมตัวอย่าง");
     }
 

@@ -101,6 +101,16 @@ public class InsuranceConsistencyTests(IntegrationTestFixture fixture)
         Assert.Equal(expected, efInsurance);
         Assert.Equal(expected, dapperInsurance);
         Assert.Equal(efInsurance, dapperInsurance);
+
+        // No machinery on this appraisal: no machinery figure on either path.
+        using (var scope = CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppraisalDbContext>();
+            Assert.Null((await db.ValuationAnalyses.AsNoTracking()
+                .FirstAsync(v => v.AppraisalId == appraisalId, ct)).MachineryInsuranceValue);
+            Assert.Null(await MachineryInsuranceCalculator.ComputeAsync(
+                scope.ServiceProvider.GetRequiredService<ISqlConnectionFactory>(), appraisalId));
+        }
     }
 
     [Fact]
@@ -162,5 +172,112 @@ public class InsuranceConsistencyTests(IntegrationTestFixture fixture)
 
         Assert.Equal(expected, efInsurance);
         Assert.Equal(expected, dapperInsurance);
+    }
+
+    [Fact]
+    public async Task Machinery_insurance_is_its_own_figure_and_agrees_on_both_paths_while_InsuranceValue_stays_building_and_condo()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        Guid appraisalId;
+        using (var scope = CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppraisalDbContext>();
+
+            var appraisal = AppraisalAggregate.Create(Guid.NewGuid(), "New", "Normal", DateTime.Now);
+            appraisal.SetAppraisalNumber($"INS-{Guid.NewGuid():N}"[..18]);
+
+            var building = appraisal.AddBuildingProperty();
+            building.BuildingDetail!.Update(ownerName: "Test Owner", buildingInsurancePrice: 400_000m);
+
+            var condo = appraisal.AddCondoProperty();
+            condo.CondoDetail!.Update(
+                ownerName: "Test Owner", address: Address.Create("Sub", "Dist", "Prov"), landOffice: "LO");
+            typeof(CondoAppraisalDetail).GetProperty(nameof(CondoAppraisalDetail.BuildingInsurancePrice))!
+                .SetValue(condo.CondoDetail, 300_000m);
+
+            var a1 = appraisal.AddMachineryProperty();
+            var a2 = appraisal.AddMachineryProperty();
+            var b = appraisal.AddMachineryProperty();
+            var c = appraisal.AddMachineryProperty();
+            var v = appraisal.AddVehicleProperty();
+            var groupA = appraisal.CreateGroup("A");
+            var groupB = appraisal.CreateGroup("B");
+            var groupC = appraisal.CreateGroup("C");
+            var groupV = appraisal.CreateGroup("V");
+            db.Appraisals.Add(appraisal);
+            await db.SaveChangesAsync(ct);
+            appraisal.AddPropertyToGroup(groupA.Id, a1.Id);
+            appraisal.AddPropertyToGroup(groupA.Id, a2.Id);
+            appraisal.AddPropertyToGroup(groupB.Id, b.Id);
+            appraisal.AddPropertyToGroup(groupC.Id, c.Id);
+            appraisal.AddPropertyToGroup(groupV.Id, v.Id);
+
+            // A: selected machinery cost method. One machine typed 900 (FMV 1,000), one not typed (FMV 2,000).
+            var paA = PricingAnalysis.CreateForPropertyGroup(groupA.Id);
+            var approachA = paA.AddApproach("Cost");
+            var methodA = approachA.AddMethod("MachineryCost");
+            methodA.AddMachineCostItem(a1.Id, 1).SetFairMarketValue(1_000m);
+            methodA.MachineCostItems[0].SetInsuranceValue(900m);
+            methodA.AddMachineCostItem(a2.Id, 2).SetFairMarketValue(2_000m);
+            paA.SelectMethod(methodA.Id);
+            paA.SelectApproach(approachA.Id);
+            paA.SetFinalValues(3_000m);
+
+            // B: no machinery cost method: insured at the group's appraisal value (7,000).
+            var paB = PricingAnalysis.CreateForPropertyGroup(groupB.Id);
+            paB.AddApproach("Market").AddMethod("WQS");
+            paB.SetFinalValues(7_000m);
+
+            // C: a machinery cost method that is NOT selected must not count; the group value (4,000) does.
+            var paC = PricingAnalysis.CreateForPropertyGroup(groupC.Id);
+            var methodC = paC.AddApproach("Cost").AddMethod("MachineryCost");
+            methodC.AddMachineCostItem(c.Id, 1).SetFairMarketValue(1_111m);
+            methodC.MachineCostItems[0].SetInsuranceValue(2_222m);
+            paC.SetFinalValues(4_000m);
+
+            // V: a vehicle group sits next to the machinery ones (the machine form prints it): its group value, 5,000.
+            var paV = PricingAnalysis.CreateForPropertyGroup(groupV.Id);
+            paV.AddApproach("Market").AddMethod("WQS");
+            paV.SetFinalValues(5_000m);
+
+            db.PricingAnalyses.AddRange(paA, paB, paC, paV);
+            await db.SaveChangesAsync(ct);
+            appraisalId = appraisal.Id;
+        }
+
+        const decimal buildingAndCondo = 400_000m + 300_000m;
+        // A: typed 900 + FMV 2,000; B: group value 7,000; C: unselected cost method -> group value 4,000.
+        const decimal machinery = (900m + 2_000m) + 7_000m + 4_000m + 5_000m; // + V
+
+        decimal efInsurance;
+        decimal? efMachinery;
+        using (var scope = CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppraisalDbContext>();
+            await scope.ServiceProvider.GetRequiredService<IAppraisalRepository>()
+                .GetByIdWithPropertiesAsync(appraisalId, ct);
+            await scope.ServiceProvider.GetRequiredService<AppraisalValuationSummaryService>()
+                .RecomputeAsync(appraisalId, ct);
+            await db.SaveChangesAsync(ct);
+            var row = await db.ValuationAnalyses.AsNoTracking().FirstAsync(v => v.AppraisalId == appraisalId, ct);
+            efInsurance = row.InsuranceValue ?? 0m;
+            efMachinery = row.MachineryInsuranceValue;
+        }
+
+        decimal dapperInsurance;
+        decimal? dapperMachinery;
+        using (var scope = CreateScope())
+        {
+            var sql = scope.ServiceProvider.GetRequiredService<ISqlConnectionFactory>();
+            dapperInsurance = await BuildingInsuranceCalculator.ComputeAsync(sql, appraisalId);
+            dapperMachinery = await MachineryInsuranceCalculator.ComputeAsync(sql, appraisalId);
+        }
+
+        // InsuranceValue is exactly what it was before machinery existed.
+        Assert.Equal(buildingAndCondo, efInsurance);
+        Assert.Equal(buildingAndCondo, dapperInsurance);
+        Assert.Equal(machinery, efMachinery);
+        Assert.Equal(machinery, dapperMachinery);
     }
 }

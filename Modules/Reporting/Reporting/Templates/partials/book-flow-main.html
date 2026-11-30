@@ -1,0 +1,50 @@
+{{~ # Partial: the ONE numbered-book skeleton for body types standard (land + building), condo and machine. Sections 1-4 are written once here; the primary type (land + building, else condo, else machinery) supplies its full section from its own partials (book-lb-s*, book-condo-s*, book-machine-s*) and every other type present adds its sub-sections after it, continuing the section's counter (n2, n3). The shared tail (analysis, valuation, conclusion, comparables) follows. Layout rules for every book live here: (a) a machinery-only book has no section 2 (machinery has no title document; its rights rows print in the machinery part of section 3) and its numbers close up (s3_no); (b) the machine table follows ลักษณะทั่วไปของเครื่องจักร without a page break. `g` is a newline kept only so the land book's output stays byte-for-byte what it always was. ~}}
+{{ include 'partials/book-funcs' }}
+{{- include 'partials/book-main-layout'; ms = model.machine_section; cd = model.condo_section -}}
+{{- multi_land = prim == 'standard' && model.all_lands.size > 1; multi_grp = prim == 'standard' && model.property_groups.size > 1 -}}
+{{- g = prim == 'standard' ? "\n" : ''; gs1 = prim == 'condo' ? "\n\n\n" : (prim == 'machine' ? "\n\n" : '') -}}
+
+{{~ # ═══════════════ 1. ทำเลที่ตั้งทรัพย์สิน ═══════════════ ~}}
+{{ if has_s12 }}{{ gs1 }}
+{{ part_kind = 'body'; part_id = 's' + s1_no; include 'partials/book-part' }}
+<div class="bk">
+<div class="bk-h1"><span>{{ s1_no }}.</span><span>ทำเลที่ตั้งทรัพย์สิน</span></div>
+{{ if prim == 'standard' }}{{ include 'partials/book-lb-s1' }}{{ else if prim == 'condo' }}{{ include 'partials/book-condo-s1' }}{{ else }}{{ include 'partials/book-machine-s1' }}{{ end }}{{ if mx_condo }}
+{{ g }}{{ g }}{{ cn = model.all_lands.size > 0 ? 6 : 1; include 'partials/book-condo-s1-added' }}{{ g }}{{ g }}{{ end }}
+</div>
+
+{{~ # ═══════════════ 2. เอกสารสิทธิ์ ═══════════════ ~}}
+{{ if has_s2 }}{{ part_kind = 'body'; part_id = 's' + s2_no; include 'partials/book-part' }}
+<div class="bk">
+<div class="bk-h1"><span>{{ s2_no }}.</span><span>{{ s2_title }}</span></div>
+{{ if prim == 'standard' }}{{ include 'partials/book-lb-s2' }}{{ else if prim == 'condo' }}{{ n2 = 0; condo_t1 = 'รายละเอียดหนังสือกรรมสิทธิ์ห้องชุด'; condo_t2 = ''; include 'partials/book-condo-s2' }}{{ end }}{{ if mx_condo }}
+{{ g }}{{ g }}{{ g }}{{ condo_t1 = 'หนังสือกรรมสิทธิ์ห้องชุด'; condo_t2 = 'ห้องชุด'; include 'partials/book-condo-s2' }}{{ g }}{{ g }}{{ end }}
+</div>{{ g }}{{ end }}{{ end }}
+
+{{~ # ═══════════════ 3. ทรัพย์สินที่ประเมินมูลค่า ═══════════════ ~}}
+{{ part_kind = 'body'; part_id = 's' + s3_no; include 'partials/book-part' }}
+<div class="bk">
+<div class="bk-h1"><span>{{ s3_no }}.</span><span>ทรัพย์สินที่ประเมินมูลค่า</span></div>
+{{ n3 = 0 }}{{ if prim == 'standard' }}{{ include 'partials/book-lb-s3' }}
+{{ if mx_condo }}
+{{ g }}{{ g }}{{ g }}{{ include 'partials/book-condo-s3' }}{{ g }}{{ g }}
+{{ end }}
+
+{{ if mx_mac }}
+{{ g }}{{ g }}{{ include 'partials/book-machine-s3' }}
+{{ end }}
+
+{{ include 'partials/book-lb-leases' }}{{ else }}{{ if prim == 'condo' }}{{ include 'partials/book-condo-s3' }}{{ else }}{{ include 'partials/book-machine-s3' }}{{ end }}{{ if mx_mac }}
+{{ include 'partials/book-machine-s3' }}{{ end }}{{ end }}
+</div>
+
+{{~ # ═══════════════ 4. กฎหมายและข้อกำหนดที่เกี่ยวข้อง (only from the appraiser's Law & Regulation records: none = no section, the tail closes up; machinery has none) ═══════════════ ~}}
+{{ if has_law }}{{ part_kind = 'body'; part_id = 's' + law_no; include 'partials/book-part' }}
+<div class="bk">
+<div class="bk-h1"><span>{{ law_no }}.</span><span>กฎหมายและข้อกำหนดที่เกี่ยวข้อง</span></div>
+
+{{ include 'partials/book-laws' }}
+
+</div>
+
+{{ end }}{{ include 'partials/book-flow-tail' }}

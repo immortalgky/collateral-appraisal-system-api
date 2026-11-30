@@ -20,5 +20,7 @@ public record MachineCostItemDto(
     decimal EconomicObsolescence,
     decimal? FairMarketValue,
     bool MarketDemandAvailable,
-    string? Notes
+    string? Notes,
+    // The stored typed value; null stays null so the client can tell typed from the FMV default.
+    decimal? InsuranceValue
 );

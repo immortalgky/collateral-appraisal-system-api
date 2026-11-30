@@ -11,7 +11,7 @@ public class BookLandRestrictionsTests
 {
     private static Task<string> RenderAsync(AppraisalSummaryModel model) =>
         new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance)
-            .RenderRawAsync("{{ include 'partials/book-flow-standard' }}", model, CancellationToken.None);
+            .RenderRawAsync("{{ include 'partials/book-flow-main' }}", model, CancellationToken.None);
 
     private static AppraisalSummaryModel Model(IReadOnlyList<LandSection> lands, IReadOnlyList<LawRecord>? laws = null) => new()
     {
@@ -25,11 +25,11 @@ public class BookLandRestrictionsTests
         return html[start..html.IndexOf(to, start, StringComparison.Ordinal)];
     }
 
-    private static string Section22(string html) => Between(html, "<span>2.2</span>", "<span>2.3</span>");
+    private static string Section22(string html) => Between(html, "<span>3.2</span>", "<span>3.3</span>");
 
-    private static string Section4(string html) => html[html.IndexOf("<span>4.</span>", StringComparison.Ordinal)..];
+    private static string Section4(string html) => html[html.IndexOf("<span>5.</span>", StringComparison.Ordinal)..];
 
-    private static string Section31(string html) => Between(html, "<span>3.1</span>", "<span>4.</span>");
+    private static string Section31(string html) => Between(html, "<span>4.1</span>", "<span>5.</span>");
 
     private static string LegalBlock(string html)
     {
@@ -64,7 +64,7 @@ public class BookLandRestrictionsTests
         html.Should().Contain("<span class=\"l\">การรอนสิทธิ์</span><span class=\"c\">:</span><span class=\"v\">อยู่ในแนวสายไฟฟ้าแรงสูง, ริมแม่น้ำเจ้าพระยา</span>");
     }
 
-    private static string Section21(string html) => Between(html, "<span>2.1</span>", "<span>2.2</span>");
+    private static string Section21(string html) => Between(html, "<span>3.1</span>", "<span>3.2</span>");
 
     [Fact]
     public async Task The_deduction_table_sits_under_the_2_1_title_table_with_its_total_equal_to_the_deducted_row()
@@ -158,11 +158,39 @@ public class BookLandRestrictionsTests
     }
 
     [Fact]
-    public async Task The_fallback_section_4_is_4_1_and_4_2_only()
+    public async Task Without_law_records_there_is_no_section_4_and_the_analysis_is_section_4()
     {
-        var s4 = Section4(await RenderAsync(Model([LandWithEverything()])));
+        var html = await RenderAsync(Model([LandWithEverything()]));
 
-        s4.Should().Contain("<span>4.1</span>").And.Contain("<span>4.2</span>").And.NotContain("<span>4.3</span>").And.NotContain("ข้อจำกัดทางกฎหมาย");
+        html.Should().NotContain("กฎหมายและข้อกำหนดที่เกี่ยวข้อง").And.NotContain("ข้อกำหนดผังเมือง").And.NotContain("กฎหมายควบคุมอาคาร").And.NotContain("<!-- PART: body s5 --><!-- pdf-margin-y:24mm -->\n<div class=\"bk\">\n<div class=\"bk-h1\"><span>5.</span><span>กฎหมาย")
+            .And.Contain("<span>5.</span><span>การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า</span>").And.Contain("<span>5.1</span><span>วิธีการประเมินมูลค่า</span>");
+    }
+
+    [Theory]
+    [InlineData("standard", false, "4. ทรัพย์สินที่ประเมินมูลค่า", "5. การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า", "6. การประเมินมูลค่าทรัพย์สิน", "7. สรุปการประเมินมูลค่าทรัพย์สิน")]
+    [InlineData("condo", false, "4. ทรัพย์สินที่ประเมินมูลค่า", "5. การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า", "6. การประเมินมูลค่าทรัพย์สิน", "7. สรุปการประเมินมูลค่าทรัพย์สิน")]
+    [InlineData("standard", true, "5. กฎหมายและข้อกำหนดที่เกี่ยวข้อง", "6. การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า", "7. การประเมินมูลค่าทรัพย์สิน", "8. สรุปการประเมินมูลค่าทรัพย์สิน")]
+    [InlineData("condo", true, "5. กฎหมายและข้อกำหนดที่เกี่ยวข้อง", "6. การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า", "7. การประเมินมูลค่าทรัพย์สิน", "8. สรุปการประเมินมูลค่าทรัพย์สิน")]
+    public async Task The_contents_list_numbers_the_sections_after_3_by_whether_law_records_exist(string bodyType, bool laws, params string[] entries)
+    {
+        var model = new AppraisalSummaryModel
+        {
+            BodyType = bodyType, LawRecords = laws ? [new LawRecord { Topic = "ผังเมือง" }] : [],
+            CondoSection = bodyType == "condo" ? new CondoSection { CondoName = "คอนโด" } : null,
+            PropertyGroups = [new PropertyGroupDetail { Lands = [LandWithEverything()] }]
+        };
+        var toc = await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance).RenderRawAsync("{{ include 'partials/book-front-matter' }}", model, CancellationToken.None);
+        var body = await RenderAsync(model);
+
+        entries.Select(e => toc.IndexOf(e, StringComparison.Ordinal)).Should().BeInAscendingOrder().And.NotContain(-1);
+        toc.Contains("กฎหมายและข้อกำหนดที่เกี่ยวข้อง").Should().Be(laws);
+        body.Contains("<span>5.</span><span>กฎหมายและข้อกำหนดที่เกี่ยวข้อง</span>").Should().Be(laws);
+        body.Contains($"<span>{(laws ? 6 : 5)}.</span><span>การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า</span>").Should().BeTrue();
+        // every body entry of the contents points at a part the body really has, and the other way round
+        // (s1, the intro page, is printed outside book-flow-main)
+        var tocIds = System.Text.RegularExpressions.Regex.Matches(toc, @"\[\[PAGE:(s\d)\]\]").Select(m => m.Groups[1].Value).Where(id => id != "s1").ToList();
+        var bodyIds = System.Text.RegularExpressions.Regex.Matches(body, @"<!-- PART: body (s\d) -->").Select(m => m.Groups[1].Value).ToList();
+        tocIds.Should().BeEquivalentTo(bodyIds);
     }
 
     [Fact]
@@ -172,7 +200,7 @@ public class BookLandRestrictionsTests
 
         var s4 = Section4(await RenderAsync(Model([LandWithEverything()], laws)));
 
-        s4.Should().NotContain("ข้อจำกัดของหลักประกัน").And.NotContain("ข้อจำกัดทางกฎหมาย").And.NotContain("<span>4.3</span>");
+        s4.Should().NotContain("ข้อจำกัดของหลักประกัน").And.NotContain("ข้อจำกัดทางกฎหมาย").And.NotContain("<span>5.3</span>");
     }
 
     [Fact]

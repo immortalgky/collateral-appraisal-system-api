@@ -18,12 +18,6 @@ public sealed class ApproachValueRow
     /// <summary>The methods behind the value (type and role), in the picker's order: what the section 5 narrative names. Empty when none is known.</summary>
     public IReadOnlyList<ApproachMethodRef> Methods { get; init; } = [];
 
-    /// <summary>Section 6: the bold title line above this approach's intro paragraph (see PricingNarrative).</summary>
-    public string IntroTitle => Reporting.Application.Providers.PricingNarrative.IntroTitle(this);
-
-    /// <summary>Section 6: this approach's intro paragraph, in prose, from the methods behind its value (see PricingNarrative).</summary>
-    public string IntroText => Reporting.Application.Providers.PricingNarrative.IntroText(this);
-
     public decimal? Value { get; init; }
     public bool IsReference { get; init; }
 }

@@ -32,7 +32,7 @@ public class BookBuildingTableDevItemsTests
             ]
         };
         var html = await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance)
-            .RenderRawAsync("{{ include 'partials/book-flow-standard' }}", model, CancellationToken.None);
+            .RenderRawAsync("{{ include 'partials/book-flow-main' }}", model, CancellationToken.None);
         var start = html.LastIndexOf("<table class=\"vt\">", html.IndexOf("บ้านเลขที่</th>", StringComparison.Ordinal), StringComparison.Ordinal);
         return html[start..html.IndexOf("</table>", start, StringComparison.Ordinal)];
     }
@@ -75,8 +75,8 @@ public class BookBuildingTableDevItemsTests
             PropertyGroups = [new PropertyGroupDetail { Lands = [new LandSection()], Buildings = [new BuildingSection { DevelopmentItems = dev.Select(d => new DevelopmentItem { AreaDescription = d }).ToList() }] }]
         };
         var renderer = new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance);
-        var with = await renderer.RenderRawAsync("{{ include 'partials/book-flow-standard' }}", model(["รั้ว"]), CancellationToken.None);
-        var without = await renderer.RenderRawAsync("{{ include 'partials/book-flow-standard' }}", model([]), CancellationToken.None);
+        var with = await renderer.RenderRawAsync("{{ include 'partials/book-flow-main' }}", model(["รั้ว"]), CancellationToken.None);
+        var without = await renderer.RenderRawAsync("{{ include 'partials/book-flow-main' }}", model([]), CancellationToken.None);
 
         with.Should().Contain(Intro);
         without.Should().Contain("จำนวน 1 รายการ ดังนี้").And.NotContain("และส่วนพัฒนาอื่นๆ บนที่ดิน");
@@ -90,7 +90,7 @@ public class BookBuildingTableDevItemsTests
             PropertyGroups = [new PropertyGroupDetail { Lands = [new LandSection()], Buildings = [new BuildingSection { HouseNumber = "10/1", DevelopmentItems = [new DevelopmentItem { AreaDescription = "รั้ว" }] }, new BuildingSection { HouseNumber = "10/2" }] }]
         };
         var html = await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance)
-            .RenderRawAsync("{{ include 'partials/book-flow-standard' }}", model, CancellationToken.None);
+            .RenderRawAsync("{{ include 'partials/book-flow-main' }}", model, CancellationToken.None);
 
         // the blocks after the table are numbered by building (1, 2), not by building + dev rows
         html.Should().Contain("สิ่งปลูกสร้างรายการที่ 1").And.Contain("สิ่งปลูกสร้างรายการที่ 2").And.NotContain("สิ่งปลูกสร้างรายการที่ 3");

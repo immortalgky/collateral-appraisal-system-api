@@ -1,9 +1,9 @@
-{{~ # Partial: the condo valuation table (registration value + market comparison value), the same figures as the old condo detail page. Caller: cval = model.condo_section.valuation. ~}}
+{{~ # Partial: the condo valuation table (registration value + market comparison value), each registration row = the government rate x its area; the market rate prints only for one PerSqm group with a stored rate (CondoSectionLoader.MarketRow); nothing prints under the table. Caller: cval = model.condo_section.valuation. ~}}
 {{- func nz; if $0 != null && $0 != ""; ret $0; end; ret "-"; end -}}
 <table class="grid">
     <thead>
       <tr>
-        <th style="border-top:0;"></th>
+        <th>รายการ</th>
         <th style="width:115px;">ตร.ม. ละ (บาท)</th>
         <th style="width:110px;">เนื้อที่ (ตารางเมตร)</th>
         <th style="width:125px;">จำนวนเงิน (บาท)</th>
@@ -51,9 +51,3 @@
       </tr>
     </tbody>
   </table>
-
-  <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:6px;">
-    <span>ประเมินเมื่อวันที่ {{ if model.appraisal_date }}{{ thai.date model.appraisal_date }}{{ end }}</span>
-    <span>{{ if cval.total_rounded_value }}( {{ thai.baht_text cval.total_rounded_value }} ){{ end }}</span>
-  </div>
-  <div class="bk-p" style="padding-left:0;"><b>หมายเหตุ :</b> {{ nz cval.remark }}</div>

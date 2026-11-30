@@ -97,6 +97,32 @@ public class PricingSectionFixTests
             .ScreenMarketDemand(condition, certified, year, (decimal)life, (decimal)rcn, (decimal)c, (decimal)f, (decimal)e, 2569)
             .Should().Be(demand);
 
+    // n / R / P as the pricing screen computes them (2569 = this year in พ.ศ.)
+    [Theory]
+    //     life  year  cond  C     n   R   P
+    [InlineData(20, 2562, "01", 0.9, 7, 13, 0.59)]    // ordinary: n = 2569 - 2562, R = 20 - 7, P = round((1 - 7/20) x 0.9, 2)
+    [InlineData(20, 2555, "01", 0.9, 14, 6, 0.27)]    // R = 6, above the floor
+    [InlineData(20, 2550, "01", 0.9, 19, 5, 0.23)]    // R would be 1: floored to 5, P = round((1 - (20 - 5)/20) x 0.9, 2)
+    [InlineData(20, 2550, "03", 1.0, 19, 1, 0.05)]    // not found: R stays 1 (not floored), P = (1 - 19/20) x 1
+    [InlineData(20, 2552, "01", 0.9, 17, 5, 0.23)]    // N = 20, n = 17: R = 3 floors to 5
+    [InlineData(3, 2559, "01", 0.9, 10, 3, 0.9)]      // N = 3, n = 10: the floor is capped at N, so R = 3 and P = C
+    [InlineData(1, 1991, "01", 1.0, 578, 1, 1.0)]     // N = 1 with a nonsense year (the 69000170 case): R = 1, P = C, never above 1
+    [InlineData(1, 2569, "03", 1.0, 0, 1, 1.0)]       // N < 5 and not found: no floor, R = N - n = 1
+    [InlineData(0, 2562, "01", 0.9, 7, 0, 0)]         // N = 0: R = 0, P = 0
+    [InlineData(20, 0, "01", 0.9, 0, 20, 0.9)]        // no year: n = 0, R = N, P = C
+    public void The_age_factors_follow_the_pricing_screen(double life, int year, string condition, double c, double n, double r, double p)
+    {
+        var f = CostMachineSectionLoader.ScreenAgeFactors((decimal)life, year == 0 ? null : year, condition, (decimal)c, 2569);
+
+        f.AgeN.Should().Be((decimal)n);
+        f.RemainingR.Should().Be((decimal)r);
+        f.PhysicalP.Should().Be((decimal)p);
+    }
+
+    [Fact]
+    public void A_missing_life_span_counts_as_zero_like_the_screen()
+        => CostMachineSectionLoader.ScreenAgeFactors(null, 2562, "01", 0.9m, 2569).Should().Be((7m, 0m, 0m));
+
     // ── 3. Income, HBU = No ───────────────────────────────────────────────────────
 
     [Fact]
@@ -185,14 +211,29 @@ public class PricingSectionFixTests
     };
 
     [Fact]
-    public void A_reference_method_of_zero_is_not_printed_but_one_with_a_value_is()
+    public void An_unselected_approach_yields_nothing_whether_its_methods_carry_a_value_or_are_ticked()
     {
         var a = Guid.NewGuid();
-        var rows = new[] { Method("Leasehold", 0m, false, false, a), Method("ProfitRent", 7_000m, false, false, a), Method("Income", null, false, false, a) };
+        var rows = new[]
+        {
+            Method("Leasehold", 0m, false, false, a), Method("ProfitRent", 7_000m, false, false, a),   // a value
+            Method("Income", null, true, false, a)                                                      // ticked
+        };
 
-        var picked = PricingMethodPicker.Pick(rows, ["Leasehold", "ProfitRent", "Income"]);
+        PricingMethodPicker.Pick(rows, ["Leasehold", "ProfitRent", "Income"]).Should().BeEmpty();
+    }
 
-        picked.Select(p => p.MethodType).Should().Equal("ProfitRent");
+    [Fact]
+    public void An_unselected_approach_is_skipped_while_the_selected_one_of_the_same_group_still_prints()
+    {
+        var unselected = Guid.NewGuid();
+        var selected = Guid.NewGuid();
+        var rows = new[] { Method("ProfitRent", 7_000m, true, false, unselected), Method("Leasehold", 9_000m, true, true, selected) };
+
+        var picked = PricingMethodPicker.Pick(rows, ["Leasehold", "ProfitRent"]);
+
+        picked.Select(p => p.MethodType).Should().Equal("Leasehold");
+        picked[0].Context.IsReference.Should().BeFalse();
     }
 
     [Fact]

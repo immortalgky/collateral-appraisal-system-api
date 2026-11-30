@@ -75,9 +75,9 @@ internal static class CoverNarrative
             if (condo.UsableArea is > 0m) size.Add($"เนื้อที่ห้องชุดรวม {condo.UsableArea:#,##0.##} ตารางเมตร");
         }
 
-        // One entry per machine row (not the sum of the quantities).
+        // "N รายการ" counts the machine rows; when the quantities add up to something else (a registration range row holds several machines) the machine count follows in brackets.
         if (machines > 0)
-            what.Add($"เครื่องจักรและอุปกรณ์ จำนวน {machines} รายการ");
+            what.Add($"เครื่องจักรและอุปกรณ์ จำนวน {MachineCountText.Describe(model.MachineSection!.Machines)}");
 
         if (what.Count == 0)
             return [];
