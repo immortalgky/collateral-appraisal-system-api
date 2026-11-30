@@ -24,5 +24,7 @@ public record MachineCostItemInput(
     decimal EconomicObsolescence,
     decimal? FairMarketValue,
     bool MarketDemandAvailable,
-    string? Notes
+    string? Notes,
+    // Typed machine insurance capital; null = not typed (insurance falls back to FairMarketValue).
+    decimal? InsuranceValue = null
 );

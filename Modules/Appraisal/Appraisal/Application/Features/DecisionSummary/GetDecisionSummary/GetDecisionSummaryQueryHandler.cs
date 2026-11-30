@@ -32,6 +32,7 @@ public class GetDecisionSummaryQueryHandler(
             SELECT AppraisedValue AS TotalAppraisalPriceReview,
                    ForcedSaleValue AS ForceSellingPriceReview,
                    InsuranceValue AS BuildingInsuranceReview,
+                   MachineryInsuranceValue AS MachineryInsuranceReview,
                    ForceSaleRate
             FROM appraisal.ValuationAnalyses
             WHERE AppraisalId = @AppraisalId
@@ -144,6 +145,7 @@ public class GetDecisionSummaryQueryHandler(
         var totalAppraisalPriceReview = valuationReview?.TotalAppraisalPriceReview;
         var forceSellingPriceReview = valuationReview?.ForceSellingPriceReview;
         var buildingInsuranceReview = valuationReview?.BuildingInsuranceReview;
+        var machineryInsuranceReview = valuationReview?.MachineryInsuranceReview;
 
         // Per-appraisal force-sale rate override, if any. Final resolution (override -> system
         // default, and for block also -> project assumption) happens in the Build*ResultAsync methods.
@@ -196,6 +198,7 @@ public class GetDecisionSummaryQueryHandler(
             totalAppraisalPriceReview,
             forceSellingPriceReview,
             buildingInsuranceReview,
+            machineryInsuranceReview,
             forceSaleRateOverride,
             committeeName,
             reviewStatus,
@@ -219,6 +222,7 @@ public class GetDecisionSummaryQueryHandler(
         decimal? totalAppraisalPriceReview,
         decimal? forceSellingPriceReview,
         decimal? buildingInsuranceReview,
+        decimal? machineryInsuranceReview,
         decimal? forceSaleRateOverride,
         string? committeeName,
         string? reviewStatus,
@@ -244,6 +248,7 @@ public class GetDecisionSummaryQueryHandler(
 
         var flatRows = (await connectionFactory.QueryAsync<FlatApproachRow>(approachSql, param)).ToList();
         var buildingInsurance = await BuildingInsuranceCalculator.ComputeAsync(connectionFactory, appraisalId);
+        var machineryInsurance = await MachineryInsuranceCalculator.ComputeAsync(connectionFactory, appraisalId);
         var constructionSummary = await BuildConstructionSummaryAsync(appraisalId, cancellationToken);
         var docPresence = await GetConstructionDocPresenceAsync(appraisalId);
 
@@ -270,6 +275,7 @@ public class GetDecisionSummaryQueryHandler(
             ForceSellingRate: forceSaleRate,
             ForceSellingRateOverride: forceSaleRateOverride,
             BuildingInsurance: buildingInsurance,
+            MachineryInsurance: machineryInsurance,
             GovernmentPrices: governmentPrices,
             GovernmentPriceTotalArea: govTotalArea,
             GovernmentPriceSurveyedArea: surveyedArea,
@@ -280,6 +286,7 @@ public class GetDecisionSummaryQueryHandler(
             TotalAppraisalPriceReview: totalAppraisalPriceReview,
             ForceSellingPriceReview: forceSellingPriceReview,
             BuildingInsuranceReview: buildingInsuranceReview,
+            MachineryInsuranceReview: machineryInsuranceReview,
             CommitteeName: committeeName,
             ReviewStatus: reviewStatus,
             ReviewId: reviewId,
@@ -846,6 +853,7 @@ public class GetDecisionSummaryQueryHandler(
         decimal? TotalAppraisalPriceReview,
         decimal? ForceSellingPriceReview,
         decimal? BuildingInsuranceReview,
+        decimal? MachineryInsuranceReview,
         decimal? ForceSaleRate
     );
 

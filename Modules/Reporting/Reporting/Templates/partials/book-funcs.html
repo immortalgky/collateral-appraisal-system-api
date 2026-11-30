@@ -101,19 +101,13 @@ end -}}
   n = 0
   for l in lines
     n = n + 1
-    out = out + '<div class="bk-p" style="padding-left:32px;">' + n + '. ' + l + '</div>'
+    out = out + '<div class="bk-p" style="padding-left:calc(var(--ind) + 18px);">' + n + '. ' + l + '</div>'
   end
   ret out
 end -}}
-{{~ # The book's insured building sum (ทุนประกันภัยสิ่งปลูกสร้าง): the summary form's figure, plus the other forms of an internal book (the machine form's coverage is its machinery total, so it is left out). One book-wide figure; section 7 and the cost table read it from here. ~}}
+{{~ # The book's insured building sum (ทุนประกันภัยสิ่งปลูกสร้าง): the first summary form's figure. InsuranceValue is appraisal-wide and every land-building / condo form carries it whole, so the other forms of an internal book are never added (that doubled it); the machine form comes last and its coverage is its machinery total. One book-wide figure; section 7 and the cost table read it from here. ~}}
 {{- func cover_total()
-  c = model.building_coverage_amount
-  if !model.is_external
-    for ex in model.extra_summary_forms
-      if ex.body_type != 'machine'; c = (c ?? 0) + (ex.building_coverage_amount ?? 0); end
-    end
-  end
-  ret c
+  ret model.building_coverage_amount
 end -}}
 {{- func gps(lat, lon)
   if lat == null || lon == null; ret null; end

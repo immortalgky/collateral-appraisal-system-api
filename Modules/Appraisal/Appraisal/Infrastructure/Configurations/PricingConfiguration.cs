@@ -355,6 +355,7 @@ public class MachineCostItemConfiguration : IEntityTypeConfiguration<MachineCost
         builder.Property(i => i.FunctionalObsolescence).HasPrecision(5, 2);
         builder.Property(i => i.EconomicObsolescence).HasPrecision(5, 2);
         builder.Property(i => i.FairMarketValue).HasPrecision(18, 2);
+        builder.Property(i => i.InsuranceValue).HasPrecision(18, 2);
 
         builder.Property(i => i.Notes).HasMaxLength(1000);
 

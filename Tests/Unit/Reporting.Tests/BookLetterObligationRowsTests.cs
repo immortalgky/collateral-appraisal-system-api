@@ -46,8 +46,8 @@ public class BookLetterObligationRowsTests
     }
 
     [Theory]
-    [InlineData("standard", "2.1")]
-    [InlineData("construction", "2")]
+    [InlineData("standard", "3.1")]
+    [InlineData("construction", "3")]
     public void More_than_ten_deeds_with_different_texts_are_counted_per_text_with_the_section(string body, string section)
     {
         // 13 deeds: 7 mortgaged to ก, 4 to ข, 2 with nothing recorded. Only the 11 with an entry are counted.
@@ -99,7 +99,7 @@ public class BookLetterObligationRowsTests
         var m = Model(lands);
         m.CondoObligationItems = Enumerable.Range(1, 4).Select(i => new ExternalObligationItem { Label = $"ห้อง {i}", Mortgage = "จำนองกับธนาคาร ข", Others = "ไม่มี" }).ToList();
 
-        LetterOwnerRows.Obligations(m).Mortgage.Should().Be("จำนองกับธนาคาร ก จำนวน 8 รายการ\nจำนองกับธนาคาร ข จำนวน 4 รายการ");   // 2.1 lists only the land deeds here: no pointer
+        LetterOwnerRows.Obligations(m).Mortgage.Should().Be("จำนองกับธนาคาร ก จำนวน 8 รายการ\nจำนองกับธนาคาร ข จำนวน 4 รายการ");   // 3.1 lists only the land deeds here: no pointer
     }
 
     // ── condo-only appraisal, through the builder's own query ───────────────────────────────────────────────────────
@@ -154,7 +154,7 @@ public class BookLetterObligationRowsTests
 
         var m = await CondoOnlyAsync(rooms);
 
-        m.ObligationMortgage.Should().Be("จำนองกับธนาคาร ก จำนวน 7 ห้อง\nจำนองกับธนาคาร ข จำนวน 4 ห้อง (รายละเอียดตามข้อ 2.1)");
+        m.ObligationMortgage.Should().Be("จำนองกับธนาคาร ก จำนวน 7 ห้อง\nจำนองกับธนาคาร ข จำนวน 4 ห้อง (รายละเอียดตามข้อ 3.1)");
     }
 
     [Fact]

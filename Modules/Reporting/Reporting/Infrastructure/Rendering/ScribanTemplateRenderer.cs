@@ -221,6 +221,15 @@ internal sealed class ScribanTemplateRenderer(
 
                 current = ParsePart(remaining[..partEnd].ToString());
                 remaining = remaining[(partEnd + SlotSuffix.Length)..];
+
+                // An optional <!-- CAPTION: text --> right after the PART marker: the title block stamped on every page of the part.
+                if (remaining.StartsWith(CaptionPrefix, StringComparison.Ordinal) && remaining.IndexOf(SlotSuffix, StringComparison.Ordinal) is > 0 and var capEnd)
+                {
+                    var partCaption = remaining[CaptionPrefix.Length..capEnd].ToString().Trim();
+                    if (partCaption.Length > 0)
+                        current = current with { Caption = partCaption };
+                    remaining = remaining[(capEnd + SlotSuffix.Length)..];
+                }
                 continue;
             }
 

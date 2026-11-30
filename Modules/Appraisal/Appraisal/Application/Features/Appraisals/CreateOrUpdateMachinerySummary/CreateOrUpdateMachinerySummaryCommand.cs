@@ -21,6 +21,8 @@ public record CreateOrUpdateMachinerySummaryCommand(
     string? Performance = null,
     bool? MarketDemandAvailable = null,
     string? MarketDemand = null,
+    string? MarketDemandLevel = null,
+    string? MarketDemandLevelOther = null,
     // Section 3.3 — Rights & Legal
     string? Proprietor = null,
     string? Owner = null,
@@ -28,9 +30,5 @@ public record CreateOrUpdateMachinerySummaryCommand(
     decimal? Latitude = null,
     decimal? Longitude = null,
     string? Obligation = null,
-    string? Other = null,
-    // Section 1 — Book Intro (report-only free text)
-    string? Assignment = null,
-    string? ValuationPurpose = null,
-    string? PropertyCharacteristics = null
+    string? Other = null
 ) : ICommand<CreateOrUpdateMachinerySummaryResult>, ITransactionalCommand<IAppraisalUnitOfWork>;

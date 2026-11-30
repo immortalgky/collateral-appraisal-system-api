@@ -47,8 +47,10 @@ public enum BookPartKind
 /// <summary>
 /// A template opts a region into book pagination with a <c>&lt;!-- PART: raw|front|body [id] --&gt;</c> marker.
 /// <see cref="Id"/> names the part so a contents line can ask for its page with a <c>[[PAGE:id]]</c> token.
+/// <see cref="Caption"/> (a <c>&lt;!-- CAPTION: text --&gt;</c> right after the PART marker) pins the one-row title block "เอกสาร | text | รายงานเลขที่ | no"
+/// at the bottom of EVERY page of the part, as it is on the pages of an attached PDF; such pages carry no running header or footer.
 /// </summary>
-public sealed record BookPart(BookPartKind Kind, string? Id);
+public sealed record BookPart(BookPartKind Kind, string? Id, string? Caption = null);
 
 /// <summary>
 /// A rendered HTML fragment that maps to one or more PDF pages. <see cref="Part"/> is set only for templates

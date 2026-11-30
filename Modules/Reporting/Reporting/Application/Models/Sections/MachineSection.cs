@@ -3,13 +3,11 @@ namespace Reporting.Application.Models.Sections;
 /// <summary>
 /// Sub-model for the "รายละเอียดเครื่องจักร" (Machine Details) section — FSD §2.1.2.7.
 ///
-/// Covers three visual blocks on the printed form:
-///   1. Narrative intro — the free-text "1. วัตถุประสงค์และที่ตั้งเครื่องจักร" page,
-///      authored by the appraiser and stored on
+/// Covers two visual blocks on the printed form (the report intro page is the general
+/// <see cref="ReportIntroSection"/>, shared by every book type):
+///   1. Summary header — appraisal-level counts and condition ratings from
 ///      <c>appraisal.MachineryAppraisalSummaries</c>.
-///   2. Summary header — appraisal-level counts and condition ratings from
-///      <c>appraisal.MachineryAppraisalSummaries</c>.
-///   3. Per-machine grid — one row per registered machine from
+///   2. Per-machine grid — one row per registered machine from
 ///      <c>appraisal.MachineryAppraisalDetails</c>.
 ///
 /// All scalar properties are nullable so that partial data renders as a blank
@@ -19,31 +17,6 @@ namespace Reporting.Application.Models.Sections;
 /// </summary>
 public sealed class MachineSection
 {
-    // ── Book intro narrative — FSD §2.1.2.7 section 1 ────────────────────────────
-    // Free text authored by the appraiser; rendered verbatim (no composition).
-
-    /// <summary>
-    /// 1.1 การมอบหมาย — Source: MachineryAppraisalSummaries.Assignment (nvarchar 4000).
-    /// </summary>
-    public string? Assignment { get; init; }
-
-    /// <summary>
-    /// 1.2 วัตถุประสงค์ในการประเมินมูลค่าทรัพย์สิน — Source:
-    /// MachineryAppraisalSummaries.ValuationPurpose (nvarchar 4000).
-    /// </summary>
-    public string? ValuationPurpose { get; init; }
-
-    /// <summary>
-    /// 1.4 ลักษณะทรัพย์สินที่ประเมินมูลค่า — Source:
-    /// MachineryAppraisalSummaries.PropertyCharacteristics (nvarchar 4000).
-    /// Includes the appraiser-typed (1)/(2) registered/unregistered breakdown.
-    /// </summary>
-    public string? PropertyCharacteristics { get; init; }
-
-    // 1.3 วันที่สำรวจและประเมินมูลค่าทรัพย์สิน has no field here — the template reads the
-    // appraisal-level valuation date from AppraisalSummaryModel.AppraisalDate, which is
-    // appraisal.ValuationAnalyses.ValuationDate.
-
     // ── Summary header — appraisal.MachineryAppraisalSummaries ───────────────────
 
     /// <summary>
@@ -146,6 +119,12 @@ public sealed class MachineSection
     /// หมายเหตุ / อื่นๆ — Source: MachineryAppraisalSummaries.Other (nvarchar 4000).
     /// </summary>
     public string? Other { get; init; }
+
+    /// <summary>
+    /// The book's opening paragraph of the machinery description, built by the system from the machine rows
+    /// (see <see cref="Reporting.Application.Providers.Sections.MachineSummaryText"/>). Null when there is no machine row.
+    /// </summary>
+    public string? SummaryText { get; init; }
 
     // ── Per-machine rows — appraisal.MachineryAppraisalDetails ───────────────────
 

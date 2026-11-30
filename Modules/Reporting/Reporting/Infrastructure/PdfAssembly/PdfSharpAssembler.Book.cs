@@ -87,7 +87,7 @@ internal sealed partial class PdfSharpAssembler
         }
 
         using var output = new PdfDocument();
-        var stamps = new List<(int PageIndex, string Label, string? Caption, bool NoHeader)>();
+        var stamps = new List<(int PageIndex, string Label, string? Caption, bool NoHeader, bool Frame)>();
         var keepOpen = new List<IDisposable>(); // the captioned first pages are drawn from these until Save
         foreach (var item in items)
         {
@@ -104,11 +104,15 @@ internal sealed partial class PdfSharpAssembler
 
             if (item.Caption is not null)
                 for (var k = first; k < output.PageCount; k++)
-                    stamps.Add((k, string.Empty, item.Caption, false)); // title block only: attached pages keep their own layout
+                    stamps.Add((k, string.Empty, item.Caption, false, true));   // framed like an image page: the PDF page is scaled inside the frame
+            else if (item.Stamped && item.Part?.Caption is { } partCaption)
+                // an image group of the appendix / attachments: still counted in the numbering, but like an attached PDF it carries only the title block
+                for (var k = 0; k < item.Pages && first + k < output.PageCount; k++)
+                    stamps.Add((first + k, string.Empty, partCaption, false, true));   // framed, title block at the frame's bottom edge
             else if (item.Stamped)
                 for (var k = 0; k < item.Pages && first + k < output.PageCount; k++)
                     if (item.Labels[k] is { } label)
-                        stamps.Add((first + k, label, null, item.Part?.Id == BookChrome.OwnHeaderPartId));
+                        stamps.Add((first + k, label, null, item.Part?.Id == BookChrome.OwnHeaderPartId, false));
         }
 
         if (output.PageCount == 0)
@@ -122,7 +126,7 @@ internal sealed partial class PdfSharpAssembler
             {
                 var reportNo = BookChrome.ReadReportNumber(items.Where(i => i.Html is not null).Select(i => i.Html!));
                 var overlayHtml = BookChrome.OverlayHtml(
-                    stamps.Select(s => new BookChrome.OverlayPage(s.Label, IsLandscape(output.Pages[s.PageIndex]), s.Caption, s.NoHeader)).ToList(),
+                    stamps.Select(s => new BookChrome.OverlayPage(s.Label, IsLandscape(output.Pages[s.PageIndex]), s.Caption, s.NoHeader, s.Frame)).ToList(),
                     reportNo);
                 overlayStream = new MemoryStream(await pdfRenderer.RenderAsync(overlayHtml, cancellationToken));
                 using var form = XPdfForm.FromStream(overlayStream);
@@ -159,10 +163,9 @@ internal sealed partial class PdfSharpAssembler
     private const double PointsPerMm = 72 / 25.4;
 
     /// <summary>
-    /// Every page of a captioned attachment is redrawn in the area above the title block that <see cref="BookChrome"/>
-    /// stamps near the bottom edge (attached pages carry no running header/footer): side margins
-    /// <see cref="BookChrome.SideMarginMm"/>, 5 mm at the top, the block plus a 2 mm gap at the bottom. Scaled to the
-    /// largest size that fits (aspect ratio kept, never enlarged), centred across, aligned to the top. A file the form
+    /// Every page of a captioned attachment is redrawn inside the frame that <see cref="BookChrome"/> stamps on it (attached pages carry no running
+    /// header/footer; the title block closes the frame at the bottom): <see cref="BookChrome.FramePaddingMm"/> of space between the frame line and the page
+    /// on every side. Scaled to the largest size that fits (aspect ratio kept, never enlarged), centred across, aligned to the top. A file the form
     /// importer cannot read falls back to the plain merge (the block then overprints its bottom edge). A page with a /Rotate is merged as it is; a /CropBox is applied by clipping.
     /// </summary>
     private void ImportPagesAboveTitleBlock(PdfDocument output, byte[] pdfBytes, List<IDisposable> keepOpen)
@@ -180,9 +183,8 @@ internal sealed partial class PdfSharpAssembler
             // fallback below) and a crop box is applied here by clipping.
             using var meta = PdfReader.Open(new MemoryStream(pdfBytes), PdfDocumentOpenMode.Import);
 
-            var bottom = (BookChrome.TitleBlockBottomMm + BookChrome.TitleBlockHeightMm + 2) * PointsPerMm;
-            var top = 5 * PointsPerMm;
-            var side = BookChrome.SideMarginMm * PointsPerMm;
+            var bottom = (BookChrome.FrameBottomMm + BookChrome.FramePaddingMm) * PointsPerMm;
+            var top = (BookChrome.FrameTopMm + BookChrome.FramePaddingMm) * PointsPerMm;
             for (var i = 0; i < form.PageCount; i++)
             {
                 form.PageIndex = i;
@@ -205,6 +207,7 @@ internal sealed partial class PdfSharpAssembler
                 var page = output.AddPage();
                 page.Width = XUnit.FromPoint(shownW);
                 page.Height = XUnit.FromPoint(shownH);
+                var side = ((shownW > shownH ? BookChrome.FrameSideLandscapeMm : BookChrome.FrameSideMm) + BookChrome.FramePaddingMm) * PointsPerMm;
                 var availW = shownW - 2 * side;
                 var availH = shownH - top - bottom;
                 var scale = Math.Min(1, Math.Min(availW / shownW, availH / shownH));

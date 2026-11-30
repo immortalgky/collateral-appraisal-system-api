@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Dapper;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Options;
 using Shared.Data.Outbox;
@@ -6,6 +7,7 @@ using Shared.Messaging.Events;
 using Reporting.Data;
 using Reporting.Infrastructure.BrowserPool;
 using Shared.Configurations;
+using Shared.Data;
 using Shared.Time;
 
 namespace Reporting.Application.Services;
@@ -28,6 +30,7 @@ namespace Reporting.Application.Services;
 public class ReportGenerationJob(
     ReportingDbContext dbContext,
     ReportGenerationService reportGenerationService,
+    ISqlConnectionFactory connectionFactory,
     IIntegrationEventOutbox outbox,
     IWebHostEnvironment webHostEnvironment,
     IOptions<FileStorageConfiguration> fileStorageOptions,
@@ -81,7 +84,7 @@ public class ReportGenerationJob(
 
             Directory.CreateDirectory(directory);
 
-            var fileName = $"{job.ReportTypeKey}.pdf";
+            var fileName = BuildFileName(job.ReportTypeKey, await TryGetAppraisalNumberAsync(job, ct));
             var filePath = Path.Combine(directory, $"{jobId}.pdf");
 
             await File.WriteAllBytesAsync(filePath, bytes, ct);
@@ -142,6 +145,43 @@ public class ReportGenerationJob(
 
             // Rethrow so Hangfire records the job as failed and can retry/alert.
             throw;
+        }
+    }
+
+    private const string InvalidFileNameChars = "\\/:*?\"<>|";
+
+    /// <summary>
+    /// Appraisal books are named after the appraisal number so the browser's PDF viewer shows
+    /// a meaningful title; every other report (or a missing number) keeps "{key}.pdf".
+    /// </summary>
+    internal static string BuildFileName(string reportTypeKey, string? appraisalNumber)
+    {
+        if (reportTypeKey != "appraisal-book" || string.IsNullOrWhiteSpace(appraisalNumber))
+            return $"{reportTypeKey}.pdf";
+
+        var safe = new string(appraisalNumber.Trim()
+            .Select(c => char.IsControl(c) || InvalidFileNameChars.Contains(c) ? '-' : c)
+            .ToArray());
+        return $"รายงานประเมิน-{safe}.pdf";
+    }
+
+    // A failed lookup only costs the pretty name — it must never fail the job.
+    private async Task<string?> TryGetAppraisalNumberAsync(ReportJob job, CancellationToken ct)
+    {
+        if (job.ReportTypeKey != "appraisal-book" || !Guid.TryParse(job.EntityId, out var appraisalId))
+            return null;
+
+        try
+        {
+            using var connection = connectionFactory.CreateNewConnection();
+            return await connection.QuerySingleOrDefaultAsync<string?>(new CommandDefinition(
+                "SELECT AppraisalNumber FROM appraisal.Appraisals WHERE Id = @AppraisalId",
+                new { AppraisalId = appraisalId }, cancellationToken: ct));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "[REPORT-JOB] Appraisal number lookup failed for job {JobId}; using default file name", job.Id);
+            return null;
         }
     }
 }

@@ -33,7 +33,7 @@ public class BookBuildingConstructionTextTests
     public async Task The_item_cell_carries_the_suffix_after_the_item_text_and_no_column_is_added()
     {
         var html = await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance).RenderRawAsync(
-            "{{ include 'partials/book-flow-standard' }}",
+            "{{ include 'partials/book-flow-main' }}",
             new AppraisalSummaryModel
             {
                 PropertyGroups = [new PropertyGroupDetail { Lands = [new LandSection()], Buildings =

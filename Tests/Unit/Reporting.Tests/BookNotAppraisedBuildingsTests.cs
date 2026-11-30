@@ -22,7 +22,7 @@ public class BookNotAppraisedBuildingsTests
     private static async Task<string> Section32Async(params BuildingSection[] buildings)
     {
         var html = await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance).RenderRawAsync(
-            "{{ include 'partials/book-flow-standard' }}",
+            "{{ include 'partials/book-flow-main' }}",
             new AppraisalSummaryModel { PropertyGroups = [new PropertyGroupDetail { Buildings = buildings }] }, CancellationToken.None);
         var start = html.IndexOf("อาคารสิ่งปลูกสร้าง</span></div>", StringComparison.Ordinal);
         var end = html.IndexOf("<div class=\"bk-bld\">", start, StringComparison.Ordinal);
@@ -47,8 +47,8 @@ public class BookNotAppraisedBuildingsTests
         var s = await Section32Async(B("10/1", 100m), B("10/2", 40m, false, "ชั่วคราว"), B("10/3", 25.5m, false, "ชำรุดทรุดโทรม", type: "โรงจอดรถ", floors: 1));
 
         s.Split("ผู้ประเมินพิจารณาไม่ประเมินมูลค่าสิ่งปลูกสร้าง ดังนี้").Length.Should().Be(2);
-        s.Should().Contain("<div class=\"bk-p\" style=\"padding-left:32px;\">1. บ้านเดี่ยว 2 ชั้น บ้านเลขที่ 10/2 พื้นที่ใช้สอย 40.00 ตร.ม. เนื่องจากชั่วคราว</div>")
-            .And.Contain("<div class=\"bk-p\" style=\"padding-left:32px;\">2. โรงจอดรถ 1 ชั้น บ้านเลขที่ 10/3 พื้นที่ใช้สอย 25.50 ตร.ม. เนื่องจากชำรุดทรุดโทรม</div>")
+        s.Should().Contain("<div class=\"bk-p\" style=\"padding-left:calc(var(--ind) + 18px);\">1. บ้านเดี่ยว 2 ชั้น บ้านเลขที่ 10/2 พื้นที่ใช้สอย 40.00 ตร.ม. เนื่องจากชั่วคราว</div>")
+            .And.Contain("<div class=\"bk-p\" style=\"padding-left:calc(var(--ind) + 18px);\">2. โรงจอดรถ 1 ชั้น บ้านเลขที่ 10/3 พื้นที่ใช้สอย 25.50 ตร.ม. เนื่องจากชำรุดทรุดโทรม</div>")
             .And.Contain("จำนวน 1 รายการ");
         s.Split("ผู้ประเมินพิจารณาไม่ประเมินมูลค่า").Length.Should().Be(2); // only the lead line carries the words
     }
@@ -99,7 +99,7 @@ public class BookNotAppraisedBuildingsTests
 
     private static async Task<string> FullAsync(params PropertyGroupDetail[] groups) =>
         await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance).RenderRawAsync(
-            "{{ include 'partials/book-flow-standard' }}", new AppraisalSummaryModel { PropertyGroups = groups }, CancellationToken.None);
+            "{{ include 'partials/book-flow-main' }}", new AppraisalSummaryModel { PropertyGroups = groups }, CancellationToken.None);
 
     private static List<string> DetailHeadings(string html) =>
         Regex.Matches(html, "<div class=\"vk-head\"><span>(.*?)</span>").Select(m => m.Groups[1].Value).ToList();
@@ -176,7 +176,7 @@ public class BookNotAppraisedBuildingsTests
             .And.NotContain("<td class=\"r\">77.77</td>");
         s.Should().Contain("หมายเหตุ : ผู้ประเมินพิจารณาไม่ประเมินมูลค่าสิ่งปลูกสร้าง ดังนี้")
             .And.Contain("1. บ้านเดี่ยว 2 ชั้น บ้านเลขที่ 10/2 พื้นที่ใช้สอย 40.00 ตร.ม. เนื่องจากชั่วคราว</div>")
-            .And.Contain("<div class=\"bk-p\" style=\"padding-left:32px;\">2. บ้านเดี่ยว พื้นที่ 77.77 ตร.ม. เนื่องจากชั่วคราว</div>");
+            .And.Contain("<div class=\"bk-p\" style=\"padding-left:calc(var(--ind) + 18px);\">2. บ้านเดี่ยว พื้นที่ 77.77 ตร.ม. เนื่องจากชั่วคราว</div>");
         s.IndexOf("พื้นที่ใช้สอย 40.00", StringComparison.Ordinal).Should().BeLessThan(s.IndexOf("พื้นที่ 77.77", StringComparison.Ordinal));
     }
 
@@ -214,7 +214,7 @@ public class BookNotAppraisedBuildingsTests
 
         var buildings = await BuildingSectionLoader.LoadAllAsync(factory.GetOpenConnection(), Guid.NewGuid());
         var html = await new ScribanTemplateRenderer(NullLogger<ScribanTemplateRenderer>.Instance).RenderRawAsync(
-            "{{ include 'partials/book-flow-standard' }}",
+            "{{ include 'partials/book-flow-main' }}",
             new AppraisalSummaryModel { PropertyGroups = AppraisalBookDataProvider.BuildPropertyGroups([], buildings) }, CancellationToken.None);
 
         buildings.Select(b => b.NotAppraisableReason).Should().AllSatisfy(r => r.Should().BeNull());

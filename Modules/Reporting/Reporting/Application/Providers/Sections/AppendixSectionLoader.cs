@@ -142,7 +142,7 @@ internal static class AppendixSectionLoader
             new Dictionary<string, IReadOnlyList<Guid>>();
 
         // NOTE: do not early-return on empty appendix rows — Photos-tab topics (loaded below)
-        // are appended even when the appraisal has no formal appendix documents.
+        // are listed even when the appraisal has no formal appendix documents.
 
         // Group by appendix type (preserving SortOrder from the query result).
         // Use a list of keys to maintain SortOrder order without re-sorting.
@@ -197,10 +197,15 @@ internal static class AppendixSectionLoader
             // Other mime types — and orphan rows with no resolvable document — are silently skipped
         }
 
-        // Build groups that have at least one image OR one PDF. Each surviving group gets a
-        // stable, slot-safe SLOT name (appendix-{index}) so its PDFs merge under its heading.
+        // The property "Photos" tab comes FIRST in the appendix — one group per PhotoTopic, in the topic's own SortOrder,
+        // honouring its configured 1/2/3-column alignment (PhotoTopics.DisplayColumns) — then the formal appendix groups.
+        // Each group's SLOT name (appendix-{index}) is taken from the list's length when it is added, so the names follow the final order.
         var groups = new List<AppendixGroup>();
         var pdfSlots = new Dictionary<string, IReadOnlyList<Guid>>();
+        await AppendPhotoTopicGroupsAsync(connection, appraisalId, groups);
+
+        // Build groups that have at least one image OR one PDF. Each surviving group gets a
+        // stable, slot-safe SLOT name so its PDFs merge under its heading.
 
         foreach (var key in groupOrder)
         {
@@ -226,11 +231,6 @@ internal static class AppendixSectionLoader
                 pdfSlots[slotName] = pdfs.AsReadOnly();
         }
 
-        // Append the property "Photos" tab — one group per PhotoTopic, honouring its
-        // configured 1/2/3-column alignment (PhotoTopics.DisplayColumns) — AFTER the
-        // formal appendix groups, so photos always sit last in the appendix.
-        await AppendPhotoTopicGroupsAsync(connection, appraisalId, groups, pdfSlots);
-
         if (groups.Count == 0)
             return (null, empty);
 
@@ -248,8 +248,7 @@ internal static class AppendixSectionLoader
     private static async Task AppendPhotoTopicGroupsAsync(
         IDbConnection connection,
         Guid appraisalId,
-        List<AppendixGroup> groups,
-        Dictionary<string, IReadOnlyList<Guid>> pdfSlots)
+        List<AppendixGroup> groups)
     {
         const string sql = """
             SELECT

@@ -16,7 +16,7 @@ public class BookFrontMatterTests
             .RenderRawAsync("{{ include 'partials/book-front-matter' }}", model, CancellationToken.None);
 
         html.Should().NotContain("[[PAGE:cond]]").And.NotContain("เงื่อนไขและข้อจำกัดทั่วไป").And.NotContain("คำนิยาม").And.NotContain("คำอธิบายวิธีการประเมิน");
-        html.Should().Contain("สารบัญ").And.Contain("[[PAGE:s3]]");
-        html.IndexOf("หน้า", StringComparison.Ordinal).Should().BeLessThan(html.IndexOf("3. ทรัพย์สินที่ประเมินมูลค่า", StringComparison.Ordinal));
+        html.Should().Contain("สารบัญ").And.Contain("[[PAGE:s4]]");
+        html.IndexOf("หน้า", StringComparison.Ordinal).Should().BeLessThan(html.IndexOf("4. ทรัพย์สินที่ประเมินมูลค่า", StringComparison.Ordinal));
     }
 }

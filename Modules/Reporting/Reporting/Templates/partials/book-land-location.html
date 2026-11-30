@@ -1,6 +1,6 @@
 {{~ # Partial: 1.2-1.6 of the land book (environment, roads, utilities, problems, position check) for every land in model.all_lands. Needs multi_land / multi_grp and the helper functions. ~}}
 <div class="bk-keep">
-<div class="bk-h2"><span>1.2</span><span>สภาพแวดล้อมและการใช้ประโยชน์</span></div>
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.2</span><span>สภาพแวดล้อมและการใช้ประโยชน์</span></div>
 {{ for ls in model.all_lands }}
 {{ if multi_land }}{{ lhead ls (for.index + 1) }}{{ end }}
 <div class="vk">
@@ -15,7 +15,7 @@
 </div>
 
 <div class="bk-keep">
-<div class="bk-h2"><span>1.3</span><span>การคมนาคมและสิทธิการใช้ทาง</span></div>
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.3</span><span>การคมนาคมและสิทธิการใช้ทาง</span></div>
 {{ for ls in model.all_lands }}
 {{ if multi_land }}{{ lhead ls (for.index + 1) }}{{ end }}
 <div class="vk">
@@ -34,7 +34,7 @@
 </div>
 
 <div class="bk-keep">
-<div class="bk-h2"><span>1.4</span><span>ระบบสาธารณูปโภคผ่านหน้าทรัพย์สิน</span></div>
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.4</span><span>ระบบสาธารณูปโภคผ่านหน้าทรัพย์สิน</span></div>
 {{ for ls in model.all_lands }}
 {{ if multi_land }}{{ lhead ls (for.index + 1) }}{{ end }}
 <div class="vk">
@@ -44,7 +44,7 @@
 </div>
 
 <div class="bk-keep">
-<div class="bk-h2"><span>1.5</span><span>ปัญหาสภาพแวดล้อมบริเวณใกล้เคียงที่มีผลกระทบต่อทรัพย์สิน</span></div>
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.5</span><span>ปัญหาสภาพแวดล้อมบริเวณใกล้เคียงที่มีผลกระทบต่อทรัพย์สิน</span></div>
 {{ for ls in model.all_lands }}
 {{ if multi_land }}{{ lhead ls (for.index + 1) }}{{ end }}
 <div class="vk">
@@ -54,7 +54,7 @@
 </div>
 
 <div class="bk-keep">
-<div class="bk-h2"><span>1.6</span><span>การตรวจสอบตำแหน่งที่ตั้งทรัพย์สิน</span></div>
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.6</span><span>การตรวจสอบตำแหน่งที่ตั้งทรัพย์สิน</span></div>
 {{ for ls in model.all_lands }}
 {{ if multi_land }}{{ lhead ls (for.index + 1) }}{{ end }}
 <div class="vk">

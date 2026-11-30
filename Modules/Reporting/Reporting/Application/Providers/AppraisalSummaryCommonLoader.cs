@@ -177,6 +177,7 @@ internal static class AppraisalSummaryCommonLoader
                 va.AppraisedValue,
                 va.ForcedSaleValue,
                 va.InsuranceValue,
+                va.MachineryInsuranceValue,
                 va.ForceSaleRate,
                 ppa.ForceSalePercentage AS ProjectForceSalePercentage
             FROM appraisal.Appraisals ap
@@ -611,6 +612,7 @@ internal static class AppraisalSummaryCommonLoader
             ForcedSaleValue: forcedSaleValue,
             ForceSaleRate: forceSaleRate,
             BuildingCoverageAmount: valuation?.InsuranceValue,
+            MachineryInsuranceValue: valuation?.MachineryInsuranceValue,
             LoanValue: loanValue,
             IsIncreaseLimit: isIncreaseLimit,
             ExistingLoanValue: existingLoanValue,
@@ -914,6 +916,7 @@ internal static class AppraisalSummaryCommonLoader
         public decimal? AppraisedValue { get; init; }
         public decimal? ForcedSaleValue { get; init; }
         public decimal? InsuranceValue { get; init; }
+        public decimal? MachineryInsuranceValue { get; init; }
         public decimal? ForceSaleRate { get; init; }
         public decimal? ProjectForceSalePercentage { get; init; }
     }
@@ -1049,6 +1052,7 @@ internal sealed record CommonAppraisalData(
     decimal? ForcedSaleValue,
     decimal? ForceSaleRate,
     decimal? BuildingCoverageAmount,
+    decimal? MachineryInsuranceValue,
     decimal? LoanValue,
     bool IsIncreaseLimit,
     decimal? ExistingLoanValue,

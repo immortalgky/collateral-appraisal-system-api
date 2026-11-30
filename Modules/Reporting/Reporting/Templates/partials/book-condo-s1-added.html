@@ -1,0 +1,28 @@
+{{ cn = cn + 1 }}
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.{{ cn }}</span><span>ที่ตั้งอาคารชุด{{ if cd.condo_name }} · {{ cd.condo_name }}{{ end }}</span></div>
+<div class="vk bk-keep">
+  {{ vk 'ที่ตั้ง' (cd.located_on_road ? (cd.located_on_road + (cd.soi ? ' ซอย' + cd.soi : '') + ' ' + (cd.sub_district ?? '') + ' ' + (cd.district ?? '') + ' ' + (cd.province ?? '')) : null) }}
+  {{ vk 'พิกัด' (gps cd.latitude cd.longitude) }}
+  {{ vk 'ระยะห่างจากถนนสายหลัก' cd.distance_text }}
+</div>
+<div class="vk-sub">สภาพแวดล้อมและการใช้ประโยชน์</div>
+<div class="vk bk-keep">
+  {{ vk 'สภาพแวดล้อม' cd.environment }}
+  {{ cp = cplan cd.urban_planning_color cd.land_type }}{{ if cp }}{{ vk 'ผังเมือง' cp }}{{ end }}
+  {{ vk 'การใช้ประโยชน์ที่ดิน' cd.utilization }}
+</div>
+<div class="vk-sub">การคมนาคม</div>
+<div class="vk bk-keep">
+  {{ vk 'ถนนผ่านหน้าโครงการ' (cd.road_pass_in_front_of_land ? cd.road_pass_in_front_of_land : cd.located_on_road) }}
+  {{ vk 'ซอย' cd.soi }}
+  {{ vk 'การเดินทาง' cd.transportation_access_type }}
+  {{ vk 'สาธารณูปโภค' cd.public_utility }}
+</div>
+<div class="vk-sub">ปัญหาสภาพแวดล้อมบริเวณใกล้เคียงที่มีผลกระทบต่อทรัพย์สิน</div>
+<div class="vk bk-keep">
+  {{ env_probs cd }}
+</div>
+<div class="vk-sub">การตรวจสอบตำแหน่งที่ตั้งทรัพย์สิน</div>
+<div class="vk bk-keep">
+  {{ vk 'ตำแหน่งห้องชุด' ((cb (cd.position_correct == true) 'ถูกต้อง') + (cb (cd.position_correct == false) 'ไม่ถูกต้อง') + (cd.position_correct == false && cd.position_remark != null && (cd.position_remark | string.strip) != '' ? '<span class="rm">หมายเหตุ : ' + cd.position_remark + '</span>' : '')) }}
+</div>

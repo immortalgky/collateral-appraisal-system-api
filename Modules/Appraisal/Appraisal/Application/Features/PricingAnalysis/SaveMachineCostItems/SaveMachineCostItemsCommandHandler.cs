@@ -1,4 +1,5 @@
 using Appraisal.Domain.Appraisals;
+using Appraisal.Domain.Appraisals.Events;
 using Appraisal.Domain.Services;
 using Shared.CQRS;
 
@@ -35,6 +36,7 @@ public class SaveMachineCostItemsCommandHandler(
         // Recalculate totals
         var calculationService = calculationServiceResolver.Resolve(method.MethodType);
         calculationService?.Recalculate(method);
+        // input.MarketDemandAvailable is ignored: the client never refreshes it; Recalculate derives it from each item's final FMV.
 
         // Mirror the committed total into the shared PricingFinalValue (single source of truth).
         // Land area and building value are not applicable for MachineryCost.
@@ -48,7 +50,15 @@ public class SaveMachineCostItemsCommandHandler(
         var totalFmv = method.FinalValue.FinalValue;
 
         // Roll the recalculated method value up through approach → analysis (null-safe, idempotent).
+        var valueBefore = pricingAnalysis.FinalAppraisedValue;
         pricingAnalysis.RecalculateRollup();
+
+        // The rollup only raises AppraisalFinalValuesChangedEvent when the group value moves. A typed
+        // machine insurance value changes ValuationAnalyses.MachineryInsuranceValue without moving it, so
+        // raise the event here (once: when the value did move, the rollup already did).
+        if (pricingAnalysis.FinalAppraisedValue == valueBefore && pricingAnalysis.AnchorId.HasValue
+            && pricingAnalysis.SubjectType == PricingAnalysisSubjectType.PropertyGroup)
+            pricingAnalysis.AddDomainEvent(new AppraisalFinalValuesChangedEvent(pricingAnalysis.AnchorId.Value));
 
         return new SaveMachineCostItemsResult(
             command.PricingAnalysisId,
@@ -92,11 +102,11 @@ public class SaveMachineCostItemsCommandHandler(
                         input.ConditionFactor,
                         input.FunctionalObsolescence,
                         input.EconomicObsolescence,
-                        input.MarketDemandAvailable,
                         input.Notes,
                         input.DisplaySequence
                     );
                     existing.SetFairMarketValue(input.FairMarketValue);
+                    existing.SetInsuranceValue(input.InsuranceValue);
                 }
             }
             else
@@ -109,11 +119,11 @@ public class SaveMachineCostItemsCommandHandler(
                     input.ConditionFactor,
                     input.FunctionalObsolescence,
                     input.EconomicObsolescence,
-                    input.MarketDemandAvailable,
                     input.Notes,
                     input.DisplaySequence
                 );
                 item.SetFairMarketValue(input.FairMarketValue);
+                item.SetInsuranceValue(input.InsuranceValue);
             }
         }
     }

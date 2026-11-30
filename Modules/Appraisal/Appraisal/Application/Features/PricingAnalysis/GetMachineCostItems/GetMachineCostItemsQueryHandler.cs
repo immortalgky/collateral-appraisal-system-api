@@ -46,7 +46,8 @@ public class GetMachineCostItemsQueryHandler(
                 i.EconomicObsolescence,
                 i.FairMarketValue,
                 i.MarketDemandAvailable,
-                i.Notes
+                i.Notes,
+                i.InsuranceValue
             ))
             .ToList();
 

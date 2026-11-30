@@ -100,8 +100,8 @@ public class BookTitleDocsNarrativeTests
     [InlineData("02", "ไม่สอดคล้องกัน")]
     public async Task Condo_uses_the_condo_ownership_document_name(string result, string text)
     {
-        var html = await RenderAsync("{{ include 'partials/book-funcs' }}{{ include 'partials/book-flow-condo' }}",
-            new AppraisalSummaryModel { CondoSection = new CondoSection { LandOffice = "กรุงเทพมหานคร สาขาบางเขน", DocumentValidationResult = result } });
+        var html = await RenderAsync("{{ include 'partials/book-funcs' }}{{ include 'partials/book-flow-main' }}",
+            new AppraisalSummaryModel { BodyType = "condo", CondoSection = new CondoSection { LandOffice = "กรุงเทพมหานคร สาขาบางเขน", DocumentValidationResult = result } });
 
         var s = Sentence(html.Substring(html.IndexOf("รายละเอียดหนังสือกรรมสิทธิ์ห้องชุด", StringComparison.Ordinal)));
         s.Should().Be("หนังสือกรรมสิทธิ์ห้องชุดในการประเมินนี้ได้รับสำเนาจากผู้ว่าจ้าง และได้ตรวจสอบเทียบกับหนังสือกรรมสิทธิ์ห้องชุดฉบับสำนักงานที่ดิน"

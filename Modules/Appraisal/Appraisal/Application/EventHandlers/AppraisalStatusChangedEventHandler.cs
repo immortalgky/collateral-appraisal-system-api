@@ -22,6 +22,7 @@ public class AppraisalStatusChangedEventHandler(
             AppraisalNumber = appraisal.AppraisalNumber,
             PreviousStatus = notification.OldStatus?.Code,
             Status = notification.NewStatus.Code,
+            Reason = notification.NewStatus == AppraisalStatus.Cancelled ? appraisal.CancelReason : null,
         }, correlationId: appraisal.Id.ToString());
 
         return Task.CompletedTask;

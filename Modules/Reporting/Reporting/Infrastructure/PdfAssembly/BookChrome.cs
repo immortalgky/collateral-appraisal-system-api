@@ -45,7 +45,8 @@ internal static class BookChrome
     }
 
     /// <summary>One page of overlay: the label to print (null = print nothing, keep the slot) and its orientation.</summary>
-    public readonly record struct OverlayPage(string Label, bool Landscape, string? Caption = null, bool NoHeader = false);
+    /// <summary>Frame: draw the border of a framed appendix page (left, top and right; the title block's own top line is its bottom edge).</summary>
+    public readonly record struct OverlayPage(string Label, bool Landscape, string? Caption = null, bool NoHeader = false, bool Frame = false);
 
     /// <summary>
     /// The id of the internal book's appraisal-summary front part. The bank's form carries its own header bar (logo, title, report number, date),
@@ -53,8 +54,11 @@ internal static class BookChrome
     /// </summary>
     public const string OwnHeaderPartId = "summary";
 
-    /// <summary>Height of the title block stamped on attached-PDF pages, and where it sits (attached pages carry no running footer, so it sits close to the bottom edge).</summary>
-    public const double TitleBlockHeightMm = 9, TitleBlockBottomMm = 9, SideMarginMm = 8;
+    /// <summary>
+    /// The frame of an appendix / attachment page, as the overlay CSS draws it (keep in step with <c>.frm</c> / <c>.tbw.f</c>): its side inset (10 on a landscape page),
+    /// its top inset, and the bottom inset where the 13mm title block begins. <see cref="FramePaddingMm"/> is the space kept free between the frame line and the content.
+    /// </summary>
+    public const double FrameSideMm = 15, FrameSideLandscapeMm = 10, FrameTopMm = 10, FrameBottomMm = 22, FramePaddingMm = 5;
 
     /// <summary>
     /// A standalone HTML document with one fixed-size block per overlay page: logo top-right over a rule, and the
@@ -86,11 +90,15 @@ internal static class BookChrome
             .ov .ft { position:absolute; left:15mm; right:15mm; bottom:12mm; height:7mm; border-top:0.3mm solid #1f2b4d;
                       display:flex; justify-content:space-between; align-items:flex-end; font-size:9pt; line-height:1.2; padding-bottom:1mm; }
             .ov .tbw { position:absolute; left:8mm; right:8mm; bottom:9mm; color:#000; }
-            .tb { border-collapse:collapse; width:100%; table-layout:fixed; height:9mm; }
+            .ov .tbw.f { left:15mm; right:15mm; }
+            .ov .frm { position:absolute; left:15mm; right:15mm; top:10mm; bottom:22mm; border:0.3mm solid #000; border-bottom:0; }
+            .ov.land .frm, .ov.land .tbw.f { left:10mm; right:10mm; }
+            .tb { border-collapse:collapse; width:100%; table-layout:fixed; height:13mm; background:#fff; }
             .tb td { border:0.3mm solid #000; padding:0.8mm 2mm; vertical-align:middle; }
-            .tb td.l { width:15%; text-align:center; font-size:9pt; line-height:1.2; }
-            .tb td.n { width:26%; }
+            .tb td { width:33.33%; text-align:center; overflow-wrap:anywhere; }
             .tb td.v { font-weight:700; font-size:11pt; line-height:1.25; }
+            .tb td.n { font-size:10pt; }
+            .tb td.g img { width:30mm; height:auto; display:block; margin:0 auto; }
             </style></head><body>
             """);
         foreach (var p in pages)
@@ -103,11 +111,15 @@ internal static class BookChrome
                 sb.Append("<div class=\"ft\"><span>รายงานเลขที่ : ").Append(reportNumber).Append("</span><span>- ")
                   .Append(p.Label).Append(" -</span></div>");
             }
+            if (p.Frame)
+                // the frame of an appendix image page: a full frame (the block closes its bottom) that ends where the title block begins (22mm above the bottom edge), sharing the block's left and right edges
+                sb.Append("<div class=\"frm\"></div>");
             if (p.Caption is not null)
-                // the one-row title block (same layout as partials/book-title-block); text is already HTML-encoded
-                sb.Append("<div class=\"tbw\"><table class=\"tb\"><tr>")
-                  .Append("<td class=\"l\">เอกสาร</td><td class=\"v\">").Append(p.Caption).Append("</td>")
-                  .Append("<td class=\"l\">รายงานเลขที่</td><td class=\"v n\">").Append(reportNumber).Append("</td></tr></table></div>");
+                // the one-row title block: group name | report number | logo; the caption is already HTML-encoded
+                sb.Append(p.Frame ? "<div class=\"tbw f\">" : "<div class=\"tbw\">").Append("<table class=\"tb\"><tr>")
+                  .Append("<td class=\"v\">").Append(p.Caption).Append("</td>")
+                  .Append("<td class=\"n\">รายงานเลขที่ : ").Append(reportNumber).Append("</td>")
+                  .Append("<td class=\"g\"><img src=\"logo-lh-bank.svg\" alt=\"\"/></td></tr></table></div>");
             sb.Append("</div>");
         }
         sb.Append("</body></html>");
