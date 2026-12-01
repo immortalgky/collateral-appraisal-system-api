@@ -22,6 +22,7 @@ internal sealed record ChainProgress(decimal CurrentProgressPct, bool IsUnderCon
 /// <summary>
 /// The decision rules of <see cref="GetConstructionChainStatusQuery"/>, free of any data access.
 ///
+/// <paramref name="pickedInspectionNumber"/> is the pick's own stored round, read from the pick itself.
 /// <paramref name="completed"/> must be the tree's completed appraisals, newest completion first.
 /// <paramref name="progress"/> holds the completed appraisals' figures plus the pick's own, if it has any.
 /// </summary>
@@ -32,6 +33,7 @@ internal static class ConstructionChainStatusRules
 
     public static ConstructionChainStatusResult Evaluate(
         Guid pickedId,
+        int? pickedInspectionNumber,
         IReadOnlyList<ChainAppraisal> completed,
         IReadOnlyDictionary<Guid, ChainProgress> progress,
         OpenInspectionRequestRef? openRequest)
@@ -72,9 +74,10 @@ internal static class ConstructionChainStatusRules
             : null;
 
         // The pick's own figure only: the banner must not show a number that belongs to another appraisal.
+        // The round is the pick's own stored value too — never the chain's latest, chains branch.
         var selected = progress.TryGetValue(pickedId, out var own)
-            ? new ConstructionSelectedProgress(StatusOf(own), own.CurrentProgressPct)
-            : new ConstructionSelectedProgress(ConstructionChainStatuses.NoData, null);
+            ? new ConstructionSelectedProgress(StatusOf(own), own.CurrentProgressPct, pickedInspectionNumber)
+            : new ConstructionSelectedProgress(ConstructionChainStatuses.NoData, null, pickedInspectionNumber);
 
         var blockReason =
             construction.Status == ConstructionChainStatuses.Complete ? ConstructionChainBlockReasons.ConstructionComplete

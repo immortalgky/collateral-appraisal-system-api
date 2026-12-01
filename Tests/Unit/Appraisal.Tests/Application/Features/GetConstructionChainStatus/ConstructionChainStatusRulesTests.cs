@@ -33,9 +33,11 @@ public class ConstructionChainStatusRulesTests
         Guid picked,
         IEnumerable<ChainAppraisal> completed,
         Dictionary<Guid, ChainProgress>? progress = null,
-        OpenInspectionRequestRef? open = null) =>
+        OpenInspectionRequestRef? open = null,
+        int? pickedRound = null) =>
         ConstructionChainStatusRules.Evaluate(
             picked,
+            pickedRound,
             completed.OrderByDescending(c => c.CompletedAt).ToList(),
             progress ?? [],
             open);
@@ -153,6 +155,54 @@ public class ConstructionChainStatusRulesTests
         Assert.Equal(ConstructionChainStatuses.InProgress, result.Selected.Status);
         Assert.Equal(30m, result.Selected.ProgressPct);
         Assert.Equal(72.69m, result.Construction.ProgressPct);
+    }
+
+    [Fact]
+    public void The_selected_round_is_the_completed_picks_own_inspection_number()
+    {
+        var ci3 = Ci("A-3", 3, D);
+
+        var result = Evaluate(ci3.Id, [ci3], new() { [ci3.Id] = Under(50m) }, pickedRound: 3);
+
+        Assert.Equal(3, result.Selected.InspectionNumber);
+    }
+
+    [Fact]
+    public void The_selected_round_is_the_picks_not_the_latest_one_in_a_branched_tree()
+    {
+        var ci1 = Ci("A-1", 1, D);
+        var ci2 = Ci("A-2", 2, D.AddDays(10));
+        var ci3 = Ci("A-3", 3, D.AddDays(20)); // sibling branch, completed later
+
+        var result = Evaluate(ci2.Id, [ci1, ci2, ci3],
+            new() { [ci1.Id] = Under(10m), [ci2.Id] = Under(20m), [ci3.Id] = Under(30m) }, pickedRound: 2);
+
+        Assert.Equal(2, result.Selected.InspectionNumber);
+        Assert.Equal(3, result.Construction.SourceInspectionNumber);
+    }
+
+    [Fact]
+    public void The_selected_round_is_returned_even_when_the_pick_holds_no_progress()
+    {
+        var ci2 = Ci("A-2", 2, D);
+
+        var result = Evaluate(ci2.Id, [ci2], pickedRound: 2);
+
+        Assert.Equal(ConstructionChainStatuses.NoData, result.Selected.Status);
+        Assert.Equal(2, result.Selected.InspectionNumber);
+    }
+
+    [Fact]
+    public void A_pick_that_is_not_completed_still_returns_its_own_round_and_progress()
+    {
+        var ci1 = Ci("A-1", 1, D);
+        var pick = Guid.NewGuid(); // in flight: not in the completed list
+
+        var result = Evaluate(pick, [ci1], new() { [ci1.Id] = Under(30m), [pick] = Under(40m) }, pickedRound: 2);
+
+        Assert.Equal(ConstructionChainStatuses.InProgress, result.Selected.Status);
+        Assert.Equal(40m, result.Selected.ProgressPct);
+        Assert.Equal(2, result.Selected.InspectionNumber);
     }
 
     [Fact]
