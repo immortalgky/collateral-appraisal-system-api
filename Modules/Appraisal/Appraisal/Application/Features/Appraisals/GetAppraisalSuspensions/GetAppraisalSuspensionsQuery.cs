@@ -27,5 +27,6 @@ public record AppraisalSuspensionRow(
     decimal? AppraisedValue,
     string AppraisalType,
     DateTime? CompletedAt,
+    DateTime? ActionAt,
     bool IsSuspended
 );
