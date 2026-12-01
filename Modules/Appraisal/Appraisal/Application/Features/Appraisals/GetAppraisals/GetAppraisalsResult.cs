@@ -118,7 +118,7 @@ public record AppraisalDto
 
     /// <summary>
     /// The appraisal (valuation) date: ValuationDate (re-derived from the latest appointment on every
-    /// pricing save), falling back to CompletedAt. Null for an appraisal that is not priced yet.
+    /// pricing save). Null until a valuation date exists; no CompletedAt fallback.
     /// </summary>
     public DateTime? AppraisalDate { get; init; }
 
