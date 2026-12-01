@@ -1,5 +1,30 @@
 {{~ # Partial: the block / project book (model.body_type == "block"): 1 ทำเล, 2 รายละเอียดโครงการ, 3 แบบบ้าน (แบบห้องชุด), 4 การประเมินมูลค่า, 5 สรุปราคาประเมินรายแปลง, 6 ข้อมูลตลาด, 7 สรุป. Mock tab B5. ~}}
 {{ include 'partials/book-funcs' }}
+{{~ # Block-book helpers. rng: a "low – high" range from two already formatted figures (one figure when only one is set or both are equal; null when neither). ~}}
+{{- func rng(lo, hi)
+  if lo == null && hi == null; ret null; end
+  if hi == null || hi == lo; ret lo; end
+  if lo == null; ret hi; end
+  ret lo + ' – ' + hi
+end -}}
+{{- func baht_range(lo, hi)
+  r = rng (f0 lo) (f0 hi)
+  ret r == null ? null : r + ' บาท'
+end -}}
+{{- func area_range(lo, hi, std)
+  r = rng (f2 lo) (f2 hi)
+  txt = r == null ? null : r + ' ตร.ม.'
+  if std != null; txt = txt == null ? 'มาตรฐาน ' + (f2 std) + ' ตร.ม.' : txt + ' (มาตรฐาน ' + (f2 std) + ' ตร.ม.)'; end
+  ret txt
+end -}}
+{{- func floor_parts(m)
+  out = []
+  if m.ground_floor_material; out = out | array.add ('ชั้นล่าง ' + m.ground_floor_material); end
+  if m.upper_floor_material; out = out | array.add ('ชั้นบน ' + m.upper_floor_material); end
+  if m.bathroom_floor_material; out = out | array.add ('ห้องน้ำ ' + m.bathroom_floor_material); end
+  if out.size == 0; ret null; end
+  ret out | array.join ' / '
+end -}}
 {{ blk = model.block_section }}{{ pj = blk.project }}{{ land = blk.land }}
 {{ unit_word = blk.is_condo ? 'ห้อง' : 'หลัง' }}{{ model_word = blk.is_condo ? 'แบบห้องชุด' : 'แบบบ้าน' }}
 
@@ -30,18 +55,20 @@
 <div class="vk bk-keep">
   {{ vk 'ชื่อโครงการ' pj.project_name }}
   {{ vk 'เจ้าของโครงการ' pj.developer }}
-  {{ vkm 'ประสบการณ์ผู้พัฒนาโครงการ' }}
+  {{ vk 'รายละเอียดโครงการ' pj.description }}
   {{ vk 'เนื้อที่โครงการ' pj.land_area_text }}
+  {{ vk 'สถานะการก่อสร้าง' pj.construction_status }}
   {{ vk 'ความคืบหน้าการก่อสร้างโดยรวม' (fx pj.construction_progress_percent) '%' }}
-  {{ vkm 'ความคืบหน้าสาธารณูปโภคในโครงการ' }}
-  {{ vkm 'บ้านตัวอย่าง' }}
   {{ vk 'จำนวนแปลงขาย' pj.unit_for_sale_count (blk.is_condo ? 'ห้อง' : 'แปลง') }}
+  {{ vk 'จำนวนเฟส' pj.number_of_phase 'เฟส' }}
   {{ vk ('จำนวน' + model_word) blk.models.size 'แบบ' }}
   {{ vk 'วันที่เปิดขายโครงการ' pj.sale_launch_date }}
-  {{ vkm 'อัตราการเข้าอยู่อาศัย' }}
   {{ vk 'หน่วยที่ประเมินครั้งนี้' (pj.appraised_unit_count != null ? pj.appraised_unit_count + ' ยูนิต' + (pj.appraised_unit_share_pct != null ? ' = ' + (fx pj.appraised_unit_share_pct) + '%' : '') : null) }}
   {{ vk 'สาธารณูปโภค' (pj.utilities ?? (land ? land.public_utility : null)) }}
   {{ vk 'สิ่งอำนวยความสะดวก' pj.facilities }}
+  {{ vk 'สำนักงานที่ดิน' pj.land_office }}
+  {{ if blk.is_condo }}{{ vk 'อาคารชุดปลูกสร้างบนโฉนดเลขที่' pj.built_on_title_deed_number }}{{ end }}
+  {{ vk 'หมายเหตุ' pj.remark }}
 </div>
 {{ if land }}
 <div class="vk-sub">ที่ดินโครงการ</div>
@@ -49,13 +76,11 @@
   {{ tl = '' }}{{ for t in land.titles }}{{ tl = tl == '' ? t : tl + "\n" + t }}{{ end }}
   {{ vk 'เอกสารสิทธิ์' tl }}
   {{ vk 'ตรวจสอบจาก' land.check_method }}
-  {{ vkm 'ถนนสายหลัก' }}
+  {{ vk 'ถนนผ่านหน้าโครงการ' land.road_in_front }}
   {{ vk 'ทรัพย์สินอยู่ในพื้นที่' land.land_zone }}
   {{ vk 'แนวโน้มความเจริญ' land.anticipation }}
-  {{ vkm 'โครงการรัฐ / สถานที่มีผลต่อราคา / มลพิษ' }}
   {{ vk 'ผังเมือง' land.urban_planning }}
   {{ vk 'สีผังเมือง' land.urban_planning_color }}
-  {{ vkm 'กฎหมายควบคุมอาคาร' }}
   {{ vk 'แนวเวนคืน' land.expropriation }}
   {{ vk 'การรอนสิทธิ' (with_rm land.eviction land.eviction_remark) }}
 </div>
@@ -70,28 +95,39 @@
 <div class="bk">
 <div class="bk-h1"><span>4.</span><span>{{ model_word }}</span></div>
 <table class="vt">
-  <thead><tr><th style="width:40px;">ลำดับ</th><th>{{ model_word }}</th><th>ประเภท</th><th>นอน/น้ำ</th><th>พื้นที่ใช้สอย<br/>(ตร.ม.)</th>{{ if !blk.is_condo }}<th>ที่ดินมาตรฐาน<br/>(ตร.ว.)</th>{{ end }}<th>จำนวน</th></tr></thead>
+  <thead><tr><th style="width:40px;">ลำดับ</th><th>{{ model_word }}</th>{{ if !blk.is_condo }}<th>ประเภท</th>{{ end }}<th>พื้นที่ใช้สอย<br/>(ตร.ม.)</th>{{ if !blk.is_condo }}<th>ที่ดินมาตรฐาน<br/>(ตร.ว.)</th>{{ end }}<th>จำนวน</th></tr></thead>
   <tbody>
     {{ for m in blk.models }}
-    <tr><td class="c">{{ m.sequence }}</td><td>{{ m.model_name }}{{ if m.model_description }} ({{ m.model_description }}){{ end }}</td><td>{{ m.building_type }}{{ if m.number_of_floors }} {{ fx m.number_of_floors }} ชั้น{{ end }}</td><td>{{ m.room_layout }}</td><td class="r">{{ nz (f2 m.standard_usable_area) }}</td>{{ if !blk.is_condo }}<td class="r">{{ nz (f2 m.standard_land_area) }}</td>{{ end }}<td class="r">{{ m.unit_count }}</td></tr>
+    <tr><td class="c">{{ m.sequence }}</td><td>{{ m.title }}</td>{{ if !blk.is_condo }}<td>{{ m.building_type }}{{ if m.number_of_floors }} {{ fx m.number_of_floors }} ชั้น{{ end }}</td>{{ end }}<td class="r">{{ nz (f2 m.standard_usable_area) }}</td>{{ if !blk.is_condo }}<td class="r">{{ nz (f2 m.standard_land_area) }}</td>{{ end }}<td class="r">{{ m.unit_count }}</td></tr>
     {{ end }}
   </tbody>
 </table>
+{{ if blk.is_condo }}
+{{ for m in blk.models }}
+<div class="vk-head"><span>{{ model_word }}รายการที่ {{ m.sequence }}</span><span>{{ m.title }}</span></div>
+<div class="vk bk-keep">
+  {{ vk 'อาคาร' m.tower_name }}
+  {{ vk 'ราคาขายโครงการ' (baht_range m.starting_price_min m.starting_price_max) }}
+  {{ vk 'พื้นที่ใช้สอย' (area_range m.usable_area_min m.usable_area_max m.standard_usable_area) }}
+  {{ vk 'ชั้นลอย' (m.has_mezzanine == true ? 'มี' : (m.has_mezzanine == false ? 'ไม่มี' : null)) }}
+  {{ vk 'การแบ่งพื้นที่ใช้สอย' m.room_layout }}
+  {{ vk 'วัสดุปูพื้น' (floor_parts m) }}
+  {{ vk 'หมายเหตุ' m.remark }}
+</div>
+{{ end }}
+{{ end }}
 {{ if !blk.is_condo }}
 {{ for m in blk.models }}
-<div class="vk-head"><span>{{ model_word }}รายการที่ {{ m.sequence }}</span><span>{{ m.model_name }}{{ if m.model_description }} ({{ m.model_description }}){{ end }}</span></div>
+<div class="vk-head"><span>{{ model_word }}รายการที่ {{ m.sequence }}</span><span>{{ m.title }}</span></div>
 <div class="vk bk-keep">
   {{ vk 'ประเภทอาคาร / จำนวนชั้น' (m.building_type ? m.building_type + (m.number_of_floors ? ' ' + (fx m.number_of_floors) + ' ชั้น' : '') : null) }}
-  {{ vk 'สภาพ / อายุ' ((m.is_under_construction == true ? 'อยู่ระหว่างก่อสร้าง' : (m.is_under_construction == false ? 'ก่อสร้างเสร็จแล้ว' : '-')) + (m.building_age != null ? ' / ' + m.building_age + ' ปี' : '')) }}
+  {{ vk 'อายุอาคาร' m.building_age 'ปี' }}
   {{ vk 'โครงสร้าง / โครงหลังคา / หลังคา' (m.structure ? m.structure + (m.roof_frame ? ' / ' + m.roof_frame : '') + (m.roof ? ' / ' + m.roof : '') : null) }}
-  {{ vk 'พื้น' m.floor_material }}
-  {{ vk 'พื้นห้องน้ำ' m.bathroom_floor_material }}
+  {{ fl = '' }}{{ for f in m.floors }}{{ one = 'ชั้น ' + f.from_floor + (f.to_floor != f.from_floor ? ' - ' + f.to_floor : '') }}{{ if f.floor_type }}{{ one = one + ' ' + f.floor_type }}{{ end }}{{ if f.floor_structure }}{{ one = one + ' พื้น ' + f.floor_structure }}{{ end }}{{ if f.floor_surface }}{{ one = one + ' ' + f.floor_surface }}{{ end }}{{ if fl != '' }}{{ fl = fl + "\n" }}{{ end }}{{ fl = fl + one }}{{ end }}
+  {{ vk 'พื้นและวัสดุปูผิวพื้น' fl }}
   {{ vk 'ผนังภายใน / ภายนอก / ฝ้าเพดาน' (m.interior_wall ? m.interior_wall + (m.exterior_wall ? ' / ' + m.exterior_wall : '') + (m.ceiling ? ' / ' + m.ceiling : '') : null) }}
-  {{ vkm 'ประตู / หน้าต่าง' }}
-  {{ vkm 'ห้องครัว / เครื่องปรับอากาศ' }}
-  {{ vkm 'ห้องน้ำ / สุขภัณฑ์' }}
-  {{ vk 'การแบ่งพื้นที่ใช้สอย' m.room_layout }}
   {{ vk 'การตกแต่ง' m.decoration }}
+  {{ vk 'หมายเหตุ' m.remark }}
 </div>
 {{ if m.costs.size > 0 }}
 <table class="vt">
@@ -110,14 +146,7 @@
 <div class="bk">
 <div class="bk-h2"><span>{{ val_no }}.{{ multi6 ? g6 + 1 : n6 + 1 }}</span><span>สรุปราคาประเมินรายแบบ</span></div>
 {{ if blk.analysis_remark }}<p class="bk-p">{{ blk.analysis_remark }}</p>{{ end }}
-<table class="vt">
-  <thead><tr><th>{{ model_word }}</th>{{ if !blk.is_condo }}<th>ที่ดินมาตรฐาน<br/>(ตร.ว.)</th>{{ end }}<th>พื้นที่ใช้สอย<br/>(ตร.ม.)</th><th>ราคาขายโครงการ<br/>(เริ่มต้น)</th><th>ราคาประเมิน<br/>(บาท/{{ unit_word }})</th><th>มูลค่าประกันภัย<br/>(บาท)</th></tr></thead>
-  <tbody>
-    {{ for m in blk.models }}
-    <tr><td>{{ m.model_name }}{{ if m.model_description }} ({{ m.model_description }}){{ end }}</td>{{ if !blk.is_condo }}<td class="r">{{ nz (f2 m.standard_land_area) }}</td>{{ end }}<td class="r">{{ nz (f2 m.standard_usable_area) }}</td><td class="r">{{ nz (f0 m.starting_price_min) }}</td><td class="r">{{ nz (f0 m.appraised_value) }}</td><td class="r">{{ nz (f0 m.coverage_amount) }}</td></tr>
-    {{ end }}
-  </tbody>
-</table>
+{{ include 'partials/book-block-model-table' }}
 {{~ # Each model's own price analysis (WQS / Sale Grid), one per model, in the same order as the table. ~}}
 {{ for m in blk.models }}{{ if m.analyses && m.analyses.size > 0 }}<div class="vm">{{ subs = m.analyses }}{{ include 'partials/book-sub-analyses' }}</div>{{ end }}{{ end }}
 </div>
@@ -154,14 +183,19 @@
   </tbody>
 </table>
 {{ end }}
-{{ if blk.building_units.size == 0 && blk.condo_units.size == 0 }}<p class="bk-p"><span class="na">-</span></p>{{ end }}
+{{ if blk.building_units.size == 0 && blk.condo_units.size == 0 }}<p class="bk-p">-</p>{{ end }}
 </div>
 
 {{ if model.comparison_sections.size > 0 }}
 {{ part_kind = 'body'; part_id = 's7'; include 'partials/book-part' }}
 <div class="bk">
 <div class="bk-h1"><span>7.</span><span>ข้อมูลตลาดเปรียบเทียบ</span></div>
-<div class="vm">{{ for sec in model.comparison_sections }}{{ cs = sec }}{{ include 'partials/section-comparison' }}{{ end }}</div>
+{{~ # One table set per model, in the order of the models; section-comparison's own title bar is hidden (the model heading replaces it). ~}}
+<style>.cmp-model .section-bar { display:none; }</style>
+{{ for sec in model.comparison_sections }}
+<div class="bk-h2"><span>7.{{ for.index + 1 }}</span><span>ข้อมูลเปรียบเทียบ — {{ sec.model_name }}</span></div>
+<div class="vm cmp-model">{{ cs = sec }}{{ include 'partials/section-comparison' }}</div>
+{{ end }}
 </div>
 {{ end }}
 

@@ -85,8 +85,8 @@ public class ReviewRound1Tests
         var g1 = ComparisonSubject.Values(model, 1);
         var g2 = ComparisonSubject.Values(model, 2);
 
-        g1["18"].Should().Be("ลุมพินี"); g1["14"].Should().Be("35"); g1["11"].Should().Be("ดี"); g1["32"].Should().Be("สระว่ายน้ำ"); g1["01"].Should().Be("ห้องชุด");
-        g2["18"].Should().Be("ไอดีโอ"); g2["14"].Should().Be("65"); g2["11"].Should().Be("พอใช้");
+        g1["18"].Should().Be("ลุมพินี"); g1["14"].Should().Be("35.00"); g1["11"].Should().Be("ดี"); g1["32"].Should().Be("สระว่ายน้ำ"); g1["01"].Should().Be("ห้องชุด");
+        g2["18"].Should().Be("ไอดีโอ"); g2["14"].Should().Be("65.00"); g2["11"].Should().Be("พอใช้");
         PricingGridCommon.SubjectUsableArea(g2).Should().Be(65m);
     }
 

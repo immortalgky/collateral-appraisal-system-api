@@ -55,9 +55,13 @@ internal static class PricingNarrative
     /// The approach(es) the valuation used, with their English names ("วิธีต้นทุน (Cost Approach) และวิธีเปรียบเทียบตลาด (Market Approach)"):
     /// the used rows (not the reference ones), each approach once, in first-seen order. Null when no approach was used.
     /// </summary>
-    public static string? SelectedApproaches(IReadOnlyList<ApproachValueRow> rows)
+    public static string? SelectedApproaches(IReadOnlyList<ApproachValueRow> rows) =>
+        SelectedApproaches(rows.Where(r => !r.IsReference).Select(r => r.ApproachType));
+
+    /// <summary>The same line from approach types alone (a block appraisal prices per model, so it has no <see cref="ApproachValueRow"/>s).</summary>
+    public static string? SelectedApproaches(IEnumerable<string?> approachTypes)
     {
-        var used = rows.Where(r => !r.IsReference && r.ApproachType is not null).Select(r => ApproachFull(r.ApproachType)).Distinct().ToList();
+        var used = approachTypes.Where(t => t is not null).Select(ApproachFull).Distinct().ToList();
         return used.Count == 0 ? null : string.Join(" และ", used);
     }
 

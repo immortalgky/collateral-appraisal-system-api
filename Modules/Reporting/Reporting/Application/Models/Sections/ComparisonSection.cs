@@ -33,6 +33,9 @@ public sealed class ComparisonSection
     /// </summary>
     public IReadOnlyList<ComparisonTable> Tables { get; init; } = [];
 
+    /// <summary>A block appraisal's section is one model's: its name (the heading). Null for the property-group section.</summary>
+    public string? ModelName { get; init; }
+
     /// <summary>True when the appraisal has two or more property groups: the tables are headed "กลุ่มที่ N".</summary>
     public bool MultiGroup { get; init; }
 }
