@@ -95,6 +95,7 @@ public record MeetingItemDto(
     string? ActivityId,
     string Kind,
     string? AppraisalType,
+    string? AgendaOverride,
     string? AcknowledgementGroup,
     string ItemDecision,
     DateTime? DecisionAt,
@@ -146,7 +147,7 @@ public record ItemVoteDto(string Member, string? MemberRole, string Vote, DateTi
 public record MeetingItemGroupDto(string Group, List<MeetingItemDto> Items);
 
 /// <summary>
-/// Decision items in one entry per AppraisalType group; Acknowledgement items in one entry per group.
+/// Decision items in one entry per effective agenda (<c>AgendaOverride ?? AppraisalType</c>); Acknowledgement items in one entry per group.
 /// Empty groups are omitted.
 /// </summary>
 public record MeetingItemsGroupedDto(
@@ -184,7 +185,7 @@ public class GetMeetingDetailQueryHandler(
 
                            SELECT
                                m.Id, a.Id AS AppraisalId, a.AppraisalNumber, a.FacilityLimit, WorkflowInstanceId,
-                               ActivityId, Kind, a.AppraisalType, AcknowledgementGroup,
+                               ActivityId, Kind, a.AppraisalType, m.AgendaOverride, AcknowledgementGroup,
                                ItemDecision, DecisionAt, DecisionBy, DecisionReason, AddedAt,
                                c.Name AS CustomerName, u.FirstName + ' ' + u.LastName AS AppraisalStaff,
                                v.AppraisedValue
@@ -276,13 +277,13 @@ public class GetMeetingDetailQueryHandler(
                 allItems[index] = allItems[index] with { VoteOutcome = outcome };
         }
 
-        // Decision items: one group per AppraisalType, known types first then any others.
+        // Decision items: one group per agenda — the secretary's override, else the appraisal's own type.
         var decisionItemsList = allItems
             .Where(i => i.Kind == MeetingItemKind.Decision.ToString())
             .ToList();
 
         var decisionGroups = decisionItemsList
-            .GroupBy(i => i.AppraisalType ?? "Other")
+            .GroupBy(i => i.AgendaOverride ?? i.AppraisalType ?? "Other")
             .Select(g => new MeetingItemGroupDto(g.Key, g.ToList()))
             .ToList();
 
