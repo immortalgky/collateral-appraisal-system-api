@@ -51,7 +51,7 @@ public class IntegrationTestFixture : IAsyncLifetime
     /// <summary>
     /// Shared for the whole "Integration" collection, like the two factories above — never
     /// explicitly disposed (same as them). Kept shared because booting a host per [Theory] case is slower;
-    /// PuppeteerBrowserPool.DisposeAsync now runs once and is race-safe, so teardown no longer throws.
+    /// PuppeteerBrowserPool.DisposeAsync now runs once, overlapping calls await the same teardown, and they no longer NRE on _browser.
     /// </summary>
     public ViewOnlyFailedMessagePermissionWebApplicationFactory ViewOnlyFailedMessagePermissionWebApplicationFactory
     {

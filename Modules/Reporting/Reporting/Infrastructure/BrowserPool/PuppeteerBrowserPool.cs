@@ -38,7 +38,7 @@ public sealed class PuppeteerBrowserPool : IBrowserPool, IHostedService, IAsyncD
     // and a flag so a launch that completes mid-shutdown closes itself instead of leaking.
     private Task? _warmupTask;
     private volatile bool _disposed;
-    private int _disposeState; // DisposeAsync is reached via StopAsync and the container; run it once
+    private readonly Lazy<Task> _disposeTask; // reached via StopAsync and the container; teardown runs once, all callers await it
 
     public PuppeteerBrowserPool(
         IOptions<ReportingConfiguration> options,
@@ -47,6 +47,7 @@ public sealed class PuppeteerBrowserPool : IBrowserPool, IHostedService, IAsyncD
         _config = options.Value;
         _logger = logger;
         _pageSemaphore = new SemaphoreSlim(_config.MaxConcurrentPages, _config.MaxConcurrentPages);
+        _disposeTask = new Lazy<Task>(DisposeCoreAsync);
     }
 
     // ── IHostedService ───────────────────────────────────────────────────────
@@ -161,9 +162,10 @@ public sealed class PuppeteerBrowserPool : IBrowserPool, IHostedService, IAsyncD
 
     // ── IAsyncDisposable ─────────────────────────────────────────────────────
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => new(_disposeTask.Value);
+
+    private async Task DisposeCoreAsync()
     {
-        if (Interlocked.Exchange(ref _disposeState, 1) == 1) return;
         _disposed = true;
 
         // Wait (bounded) for any in-flight background warmup so it can't assign a browser
@@ -180,7 +182,8 @@ public sealed class PuppeteerBrowserPool : IBrowserPool, IHostedService, IAsyncD
         {
             try { await browser.CloseAsync(); }
             catch { /* best-effort */ }
-            browser.Dispose();
+            try { browser.Dispose(); }
+            catch { /* best-effort */ }
         }
         _pageSemaphore.Dispose();
         _launchLock.Dispose();
