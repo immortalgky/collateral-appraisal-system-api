@@ -89,12 +89,20 @@ public class GetConstructionChainStatusQueryHandler(
                 cancellationToken: cancellationToken)))
             .ToDictionary(p => p.AppraisalId, p => new ChainProgress(p.CurrentProgressPct, p.IsUnderConstruction));
 
+        // The pick's own stored round, whether or not it is completed or holds progress.
+        var pickedInspectionNumber = await dbContext.Appraisals
+            .AsNoTracking()
+            .Where(a => a.Id == query.AppraisalId)
+            .Select(a => a.InspectionNumber)
+            .FirstOrDefaultAsync(cancellationToken);
+
         var openRequest = await connection.QueryFirstOrDefaultAsync<OpenInspectionRequestRef>(new CommandDefinition(
             OpenRequestSql,
             new { TreeIds = treeIds.ToArray(), ExcludeRequestId = query.ExcludeRequestId ?? Guid.Empty },
             cancellationToken: cancellationToken));
 
-        return ConstructionChainStatusRules.Evaluate(query.AppraisalId, completed, progress, openRequest);
+        return ConstructionChainStatusRules.Evaluate(
+            query.AppraisalId, pickedInspectionNumber, completed, progress, openRequest);
     }
 
     private sealed record ProgressRow(Guid AppraisalId, decimal CurrentProgressPct, bool IsUnderConstruction);

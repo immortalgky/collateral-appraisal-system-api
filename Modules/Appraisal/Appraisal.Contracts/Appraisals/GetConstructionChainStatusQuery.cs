@@ -22,9 +22,10 @@ public record GetConstructionChainStatusQuery(Guid AppraisalId, Guid? ExcludeReq
 
 /// <param name="Construction">Progress of the tree's most recently completed appraisal that has inspections.</param>
 /// <param name="Selected">
-/// The picked appraisal's OWN construction figure, read for that appraisal only (no chain walk). NoData when it
-/// holds no inspection of its own, even if the chain does. Display only: the block rules read
-/// <paramref name="Construction"/>.
+/// The picked appraisal's OWN figures, read for that appraisal only (no chain walk). <c>Status</c> and
+/// <c>ProgressPct</c> are its construction figure: NoData when it holds no inspection of its own, even if the
+/// chain does. <c>InspectionNumber</c> is its own stored round, present even when Status is NoData. Display
+/// only: the block rules read <paramref name="Construction"/>.
 /// </param>
 /// <param name="LaterInspection">
 /// A Progressive appraisal in the tree completed after the picked one (sibling branches count); null if none.
@@ -64,9 +65,13 @@ public record ConstructionChainProgress(
 
 /// <param name="Status">One of <see cref="ConstructionChainStatuses"/>.</param>
 /// <param name="ProgressPct">The appraisal's own reported progress, 0-100 with two decimals; null for NoData.</param>
+/// <param name="InspectionNumber">
+/// The picked appraisal's own stored inspection round, whether or not it holds progress; null when it has none.
+/// </param>
 public record ConstructionSelectedProgress(
     string Status,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] decimal? ProgressPct);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] decimal? ProgressPct,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? InspectionNumber);
 
 public record LaterInspectionRef(Guid AppraisalId, string? AppraisalNumber, int? InspectionNumber, DateTime CompletedAt);
 
