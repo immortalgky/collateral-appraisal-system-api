@@ -9,6 +9,7 @@ using FluentAssertions;
 using Integration.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Time;
 
 namespace Integration.Auth.Integration.Tests.Bff;
 
@@ -146,7 +147,7 @@ public class PasskeyEndpointTests(IntegrationTestFixture fixture)
         using var _ = browser;
         await AgeSessionAsync(user.Id, TimeSpan.FromMinutes(30));
         var session = await BffTestSupport.GetSessionAsync(Services, user.Id);
-        await BffTestSupport.UpdateSessionAsync(Services, session.Id, s => s.LastActivityAt = DateTime.Now); // busy right now
+        await BffTestSupport.UpdateSessionAsync(Services, session.Id, s => s.LastActivityAt = Services.GetRequiredService<IDateTimeProvider>().ApplicationNow); // busy right now
 
         using var begin = await PasskeyTestSupport.PostAsync(browser, cookie, "/auth/me/passkeys/register/options");
 
