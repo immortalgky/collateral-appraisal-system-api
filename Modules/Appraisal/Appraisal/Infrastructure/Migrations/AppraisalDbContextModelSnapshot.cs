@@ -6689,8 +6689,12 @@ namespace Appraisal.infrastructure.Migrations
                     b.Property<string>("CreatedWorkstation")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int?>("Floor")
+                    b.Property<int?>("FloorLevel")
                         .HasColumnType("int");
+
+                    b.Property<string>("FloorNumber")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<string>("HouseNumber")
                         .HasMaxLength(100)

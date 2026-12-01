@@ -1,3 +1,4 @@
+using System.Globalization;
 using ClosedXML.Excel;
 
 namespace Appraisal.Application.Features.Project.UploadProjectUnits;
@@ -18,7 +19,10 @@ public static class ProjectUnitExcelParser
     /// <summary>
     /// Parses a Condo units Excel stream. Row 1 is headers; data starts at row 2.
     /// Headers are resolved case- and whitespace-insensitively.
-    /// Rows where both Floor and RoomNumber are blank are skipped.
+    /// Rows where Floor Number, Floor Level and Room Number are all blank are skipped.
+    /// Floor Number is the printed name ("12A"); Floor Level (optional column) is the real storey count
+    /// used for the floor-increment price. When Floor Level is blank, Floor Number must be a whole number
+    /// and doubles as the level. Levels below 1 are rejected (a ground floor is Floor Number "G" + Floor Level 1). Any bad row rejects the whole file.
     /// </summary>
     public static List<ProjectUnit> ParseCondoExcel(Stream stream, Guid projectId)
     {
@@ -26,7 +30,8 @@ public static class ProjectUnitExcelParser
         var worksheet = workbook.Worksheets.First();
         var headers = BuildHeaderMap(worksheet);
 
-        var floorCol = Resolve(headers, "Floor");
+        var floorCol = Resolve(headers, "Floor Number", "Floor");
+        var floorLevelCol = TryResolve(headers, "Floor Level");
         var towerCol = Resolve(headers, "Tower Name", "TowerName", "Tower");
         var condoRegCol = Resolve(headers,
             "Registration Number", "Reg. Number", "Reg Number", "Condo Reg Number", "CondoRegNumber");
@@ -41,6 +46,7 @@ public static class ProjectUnitExcelParser
         for (var row = 2; row <= lastRow; row++)
         {
             var floorText = worksheet.Cell(row, floorCol).GetString().Trim();
+            var floorLevelText = Text(worksheet, row, floorLevelCol);
             var towerName = worksheet.Cell(row, towerCol).GetString().Trim();
             var condoRegNumber = worksheet.Cell(row, condoRegCol).GetString().Trim();
             var roomNumber = worksheet.Cell(row, roomCol).GetString().Trim();
@@ -48,10 +54,10 @@ public static class ProjectUnitExcelParser
             var usableAreaText = worksheet.Cell(row, usableAreaCol).GetString().Trim();
             var sellingPriceText = worksheet.Cell(row, sellingPriceCol).GetString().Trim();
 
-            if (string.IsNullOrWhiteSpace(floorText) && string.IsNullOrWhiteSpace(roomNumber))
+            if (floorText.Length == 0 && floorLevelText.Length == 0 && roomNumber.Length == 0)
                 continue;
 
-            int.TryParse(floorText, out var floor);
+            var (floorNumber, floorLevel) = ParseFloor(row, floorText, floorLevelText);
             decimal.TryParse(usableAreaText, out var usableArea);
             decimal.TryParse(sellingPriceText, out var sellingPrice);
 
@@ -59,7 +65,8 @@ public static class ProjectUnitExcelParser
                 projectId: projectId,
                 uploadBatchId: Guid.Empty, // aggregate ImportUnits sets the real value
                 sequenceNumber: units.Count + 1,
-                floor: floor != 0 ? floor : null,
+                floorNumber: floorNumber,
+                floorLevel: floorLevel,
                 towerName: string.IsNullOrEmpty(towerName) ? null : towerName,
                 condoRegistrationNumber: string.IsNullOrEmpty(condoRegNumber) ? null : condoRegNumber,
                 roomNumber: string.IsNullOrEmpty(roomNumber) ? null : roomNumber,
@@ -69,6 +76,38 @@ public static class ProjectUnitExcelParser
         }
 
         return units;
+    }
+
+    private const int MaxFloorNumberLength = 10;
+
+    /// <summary>Applies the Floor Number / Floor Level rules to one row; throws a row-numbered BadRequest on a bad pair.</summary>
+    private static (string? Number, int? Level) ParseFloor(int row, string floorText, string levelText)
+    {
+        if (floorText.Length == 0)
+        {
+            if (levelText.Length > 0)
+                throw new BadRequestException($"Row {row}: Floor Number is required when Floor Level is given.");
+            return (null, null);
+        }
+
+        if (floorText.Length > MaxFloorNumberLength)
+            throw new BadRequestException($"Row {row}: Floor Number must be at most {MaxFloorNumberLength} characters.");
+
+        if (levelText.Length > 0)
+        {
+            if (!int.TryParse(levelText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var level))
+                throw new BadRequestException($"Row {row}: Floor Level must be a whole number.");
+            if (level < 1)
+                throw new BadRequestException($"Row {row}: Floor Level must be 1 or higher.");
+            return (floorText, level);
+        }
+
+        if (!int.TryParse(floorText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
+            throw new BadRequestException(
+                $"Row {row}: Floor Number \"{floorText}\" is not a whole number, so Floor Level is required.");
+        if (number < 1)
+            throw new BadRequestException($"Row {row}: Floor Number must be 1 or higher when Floor Level is blank.");
+        return (number.ToString(CultureInfo.InvariantCulture), number);
     }
 
     /// <summary>

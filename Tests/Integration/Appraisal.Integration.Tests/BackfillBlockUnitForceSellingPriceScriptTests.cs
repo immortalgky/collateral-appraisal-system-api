@@ -54,7 +54,7 @@ public class BackfillBlockUnitForceSellingPriceScriptTests(IntegrationTestFixtur
         await db.SaveChangesAsync(Ct);
 
         var project = Project.Create(appraisal.Id, ProjectType.Condo, projectName: "Backfill Test");
-        var unit = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, 1, "A", "9/1", "101", null, 30m, 1m);
+        var unit = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, "1", 1, "A", "9/1", "101", null, 30m, 1m);
         project.ImportUnits("units.xlsx", null, [unit]);
         if (withAssumption)
             project.SetCondoPricingAssumption("AdjustPriceSqm", 0m, 0m, 0m, 0m, 0m, null, null, ratePercent);
