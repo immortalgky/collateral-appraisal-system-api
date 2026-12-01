@@ -439,7 +439,7 @@ public class AppraisalFilterBuilderTests
     [InlineData("CreatedAt", "desc", "CreatedAt DESC, Id ASC")]   // …while saved searches hold PascalCase
     [InlineData("customerName", "asc", "customerName ASC, CreatedAt DESC, Id ASC")]
     [InlineData(null, null, "CreatedAt DESC, Id ASC")]            // default
-    [InlineData("appraisalDate", "desc", "appraisalDate DESC, CreatedAt DESC, Id ASC")]
+    [InlineData("appraisalDate", "desc", "CASE WHEN AppraisalDate IS NULL THEN 1 ELSE 0 END, appraisalDate DESC, CreatedAt DESC, Id ASC")]
     [InlineData("; DROP TABLE x", null, "CreatedAt DESC, Id ASC")] // not whitelisted → default
     public void Sort_field_is_whitelisted_case_insensitively(string? sortBy, string? sortDir, string expected)
     {
@@ -580,6 +580,8 @@ public class AppraisalFilterBuilderTests
     [Theory]
     [InlineData("Status", "asc", "Status ASC, CreatedAt DESC, Id ASC")]
     [InlineData("SLADueDate", "desc", "CASE WHEN Status IN ('Completed', 'Cancelled') THEN 1 ELSE 0 END, CASE WHEN SLADueDate IS NULL THEN 1 ELSE 0 END, SLADueDate DESC, CreatedAt DESC, Id ASC")]
+    [InlineData("AppraisalDate", "asc", "CASE WHEN AppraisalDate IS NULL THEN 1 ELSE 0 END, AppraisalDate ASC, CreatedAt DESC, Id ASC")]
+    [InlineData("AppraisalDate", "desc", "CASE WHEN AppraisalDate IS NULL THEN 1 ELSE 0 END, AppraisalDate DESC, CreatedAt DESC, Id ASC")]
     [InlineData("CreatedAt", "asc", "CreatedAt ASC, Id ASC")]
     [InlineData("createdAt", "desc", "createdAt DESC, Id ASC")]
     [InlineData("ElapsedHours", "asc", "CreatedAt DESC, Id ASC")]
