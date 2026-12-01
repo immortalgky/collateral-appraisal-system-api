@@ -70,6 +70,8 @@ public class WorkflowCheckpointPerformanceTests
             _stateManager,
             versionRepository,
             dateTimeProvider,
+            [],
+            [],
             _logger);
     }
 

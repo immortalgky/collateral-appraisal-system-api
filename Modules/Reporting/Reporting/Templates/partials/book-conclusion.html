@@ -7,14 +7,7 @@
 {{~ # An internal book whose appraisal fans out to several summary forms (land-building + condo + machine): the book's conclusion adds the forms' VALUES up (each form holds its own groups), so it equals the sum of the groups in section 6. The forced-sale value and the insured sum are appraisal-wide figures (ValuationAnalyses.ForcedSaleValue / InsuranceValue) that every land-building and condo form carries whole, so they are taken once from the first form, never added up; the machine form comes last and only holds its own slice. ~}}
 {{ if !model.is_external }}{{ for ex in model.extra_summary_forms }}{{ final_value = (final_value ?? 0) + (ex.total_appraisal_value ?? 0) }}{{ end }}{{ end }}
 {{ if !concl_construction }}<p class="bk-p">จากการวิเคราะห์ปัจจัยต่างๆ ที่มีผลต่อมูลค่าตลาดของทรัพย์สิน ขอสรุปผลการประเมินมูลค่าทรัพย์สิน ณ วันที่ {{ thai.date (model.appraisal_date ?? model.verify_date) }} ดังนี้</p>{{ end }}
-{{ if concl_block == true }}
-{{ bn = model.block_section.models.size; bcols = bn > 3 ? 3 : bn }}
-<div class="bk-concl"><div class="cells only" style="grid-template-columns:repeat({{ bcols }},1fr)">
-  {{ for m in model.block_section.models }}
-  <div><div class="l">{{ model.block_section.is_condo ? 'แบบห้องชุด ' : 'แบบ ' }}{{ m.model_name }}{{ if m.model_description }} ({{ m.model_description }}){{ end }}</div><div class="v">{{ nz (f0 m.appraised_value) }}.- บาท/{{ model.block_section.is_condo ? 'ห้อง' : 'หลัง' }}</div>{{ if m.coverage_amount != null }}<div class="t">(ทุนประกันภัย {{ f0 m.coverage_amount }} บาท)</div>{{ end }}</div>
-  {{ end }}
-</div></div>
-{{ else if concl_construction }}
+{{ if concl_construction }}
 {{~ # The internal summary form carries these figures; the external model does not, so they fall back to the inspection tables themselves. ~}}
 {{ v100 = 0; vprev = 0; vcur = 0 }}{{ for b in (model.construction_section ?? {}).buildings }}{{ v100 = v100 + (b.total_value ?? 0); vprev = vprev + (b.total_previous_value ?? 0); vcur = vcur + (b.total_current_value ?? 0) }}{{ end }}
 {{ p_prev = model.previous_progress_pct ?? (v100 > 0 ? vprev * 100 / v100 : null) }}
@@ -36,14 +29,14 @@
 {{ else }}
 {{~ # The value box: one ruled row per figure, label (two lines) : amount in figures and in words. The insured sum row is always printed here (it also prints at the end of the cost-building table when there is one); with no figure it prints a plain dash. ~}}
 {{~ # The force-sale % shows only when every form of the book agrees on it (an appraisal that fans out to several summary forms adds them up). ~}}
-{{ forced_rate = model.force_sale_rate }}{{ if !model.is_external }}{{ for ex in model.extra_summary_forms }}{{ if ex.force_sale_rate != forced_rate }}{{ forced_rate = null }}{{ end }}{{ end }}{{ end }}
+{{ if concl_block == true }}{{ include 'partials/book-block-model-table' }}{{ end }}{{~ # A block book prints its per-model price table first, then the same value box as every other book. ~}}{{ forced_rate = model.force_sale_rate }}{{ if !model.is_external }}{{ for ex in model.extra_summary_forms }}{{ if ex.force_sale_rate != forced_rate }}{{ forced_rate = null }}{{ end }}{{ end }}{{ end }}
 <table role="presentation" class="bk-val">
   <tr><td class="k"><div class="b">{{ if concl_machine }}มูลค่าตลาดเครื่องจักร{{ else }}มูลค่าทรัพย์สิน{{ end }}</div><div>{{ if concl_machine }}(Fair Market Value){{ else }}(Market Value){{ end }}</div></td><td class="c">:</td><td class="v"><div>{{ nz (f0 final_value) }}.- บาท</div>{{ if final_value != null }}<div class="b">({{ thai.baht_text final_value }})</div>{{ end }}</td></tr>
   <tr><td class="k"><div class="b">มูลค่าบังคับขาย{{ if forced_rate != null }} ({{ fx forced_rate }}%){{ end }}</div><div>(Forced Sale Value)</div></td><td class="c">:</td><td class="v"><div>{{ nz (f0 forced_value) }}.- บาท</div>{{ if forced_value != null }}<div class="b">({{ thai.baht_text forced_value }})</div>{{ end }}</td></tr>
   <tr><td class="k"><div class="b">{{ if concl_machine }}ทุนประกันภัยเครื่องจักร{{ else }}ทุนประกันภัยสิ่งปลูกสร้าง{{ end }}</div><div>(Insurance Value)</div></td><td class="c">:</td><td class="v"><div>{{ if cover_value != null }}{{ f0 cover_value }}.- บาท{{ else }}-{{ end }}</div>{{ if cover_value != null }}<div class="b">({{ thai.baht_text cover_value }})</div>{{ end }}</td></tr>
 </table>
 
-{{ if model.approach_values_multi_group }}
+{{ if model.approach_values_multi_group && concl_block != true }}
 <table class="vt">
   <thead><tr><th>กลุ่ม</th><th>มูลค่า (บาท)</th></tr></thead>
   <tbody>{{ for av in model.approach_values }}{{ if !av.is_reference }}<tr><td>กลุ่มที่ {{ av.group_number }}{{ if av.group_name }} - {{ av.group_name }}{{ end }}</td><td class="r">{{ nz (f0 av.value) }}</td></tr>{{ end }}{{ end }}</tbody>

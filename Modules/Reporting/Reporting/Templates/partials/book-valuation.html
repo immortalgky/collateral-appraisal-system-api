@@ -23,6 +23,6 @@
   {{ ref_pass = false }}{{ include 'partials/book-flow-methods' }}
 {{ end }}
 {{~ # val_has_more: the caller prints its own sub-sections after this chapter (block book), so an empty chapter is not "no data". ~}}
-{{ if !any6 && !val_has_more }}<p class="bk-p"><span class="na">-</span></p>{{ end }}
+{{ if !any6 && !val_has_more }}<p class="bk-p">-</p>{{ end }}
 </div>
 

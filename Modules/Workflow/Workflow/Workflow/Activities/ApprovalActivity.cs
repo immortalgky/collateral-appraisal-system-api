@@ -81,9 +81,34 @@ public class ApprovalActivity : WorkflowActivityBase
                 GetVariable<string?>(context, "meetingCommitteeId", null), out var parsedMeetingCommitteeId)
                 ? parsedMeetingCommitteeId
                 : (Guid?)null;
+
+            // The verifier picked a tier above the one the value would pick (validated against the
+            // criterion when verification completed): approve under that tier's committee instead of
+            // the value-based one. A meeting release above wins, so an item that came back from a
+            // meeting is still judged by it.
+            // Only the approval the criterion was computed for applies it (and consumes it). Tier 3 is
+            // never approved without its meeting: with no meeting committee it falls back to memberSource.
+            var tierOverride = ApprovalTierRule.ReadOverride(context.Variables) is { } stored
+                               && stored.ApprovalActivityId == context.ActivityId
+                ? stored
+                : null;
+            // Re-checked against the values this round sees: a value that rose since verification can
+            // leave the pick at or below the criterion, and then it no longer applies (still consumed).
+            var currentTier = tierOverride is null
+                ? null
+                : ApprovalTierRule.CriterionFor(context.ActivityId, memberSourceConfig, context.Variables)?.Tier;
+            var overrideCommitteeCode =
+                meetingCommitteeId is null
+                && tierOverride is { Tier: not ApprovalTier.CommitteeWithMeeting } pick
+                && pick.Tier > currentTier
+                    ? ApprovalTier.ToCommitteeCode(pick.Tier)
+                    : null;
+
             var effectiveMemberSource = meetingCommitteeId is { } committeeId
                 ? new MemberSourceConfig("committee", null, null, committeeId, null, null)
-                : memberSourceConfig;
+                : overrideCommitteeCode is not null
+                    ? new MemberSourceConfig("committee", null, overrideCommitteeCode, null, null, null)
+                    : memberSourceConfig;
 
             // Resolve members, quorum, majority, conditions
             var groupInfo = await _memberResolver.ResolveMembersAsync(
@@ -178,6 +203,9 @@ public class ApprovalActivity : WorkflowActivityBase
                 outputData["meetingMemberOverrides"] = new List<MeetingMemberOverride>();
             if (meetingCommitteeId is not null)
                 outputData["meetingCommitteeId"] = "";
+            // Same for the verifier's tier pick: it governs this round only.
+            if (tierOverride is not null)
+                outputData[ApprovalTierRule.OverrideVariable] = "";
 
             // Calculate the SLA deadline via the business-time SLA calculator — the same path
             // TaskActivity uses — so approval activities (a) count in BUSINESS hours (excl.

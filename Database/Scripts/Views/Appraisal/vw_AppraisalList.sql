@@ -85,13 +85,17 @@ SELECT a.Id,
        -- for the same reason as AssigneeName.
        r.Requestor                                                                         AS RequestorCode,
        NULLIF(r.RequestorName, N'')                                                        AS RequestorName,
-       -- The appraisal (valuation) date. ValuationAnalyses.ValuationDate is re-derived from the latest
-       -- non-cancelled appointment on every pricing save, so only appraisals not priced yet fall
-       -- through it; CompletedAt covers legacy rows with no valuation row. The `apt` apply is NOT
-       -- used here on purpose: an apply runs for every row before ORDER BY ... TOP can pick a page,
-       -- so sorting or range-filtering on this column would cost ~3.5 s CPU over 105k rows.
-       -- Appended last for the same reason as AssigneeName.
-       COALESCE(va.ValuationDate, a.CompletedAt)                                           AS AppraisalDate,
+       -- The appraisal (valuation) date: ValuationAnalyses.ValuationDate only. It is re-derived from the
+       -- latest non-cancelled appointment on every pricing save; offline external engagements stamp it
+       -- from the paper book. NULL means no valuation date yet; there is no CompletedAt fallback, by
+       -- decision. The `apt` apply is NOT used here on purpose: an apply runs for every row before
+       -- ORDER BY ... TOP can pick a page, so sorting or range-filtering on this column would cost
+       -- ~3.5 s CPU over 105k rows. Appended last for the same reason as AssigneeName.
+       va.ValuationDate                                                                    AS AppraisalDate,
+       -- Suspended from external result retrieval. APPENDED LAST on purpose, same reason as
+       -- AssigneeName: reporting.vw_RCAS_* bind this view positionally, so existing columns must
+       -- keep their ordinal.
+       a.IsSuspended,
        -- ElapsedHours / RemainingHours are computed in C# (GetAppraisalsQueryHandler) using
        -- IBusinessTimeCalculator so they exclude weekends, holidays and lunch. They are NOT
        -- derived here: a SQL DATEDIFF would count calendar hours (nights/weekends included).
@@ -102,7 +106,7 @@ SELECT a.Id,
        -- the row's own PrevAppraisalNumber for a legacy AS400 "99A…" book that is not in CAS.
        -- A PK seek, evaluated only for the page rows (the handler selects by Id). Appended last
        -- for the same reason as AssigneeName.
-       COALESCE((SELECT p.AppraisalNumber FROM appraisal.Appraisals p WHERE p.Id = a.PrevAppraisalId),
+       COALESCE((SELECT p.AppraisalNumber FROM appraisal.Appraisals p WHERE p.Id = a.PrevAppraisalId AND p.IsDeleted = 0),
                 a.PrevAppraisalNumber)                                                     AS PrevAppraisalNumber
 FROM appraisal.Appraisals a
          LEFT JOIN request.Requests r ON r.Id = a.RequestId

@@ -23,6 +23,7 @@ public record AppraisalDto
     public int? InspectionNumber { get; init; }
     public string Priority { get; init; } = null!;
     public bool IsPma { get; init; }
+    public bool IsSuspended { get; init; }
     public string? Purpose { get; init; }
     public string? Channel { get; init; }
     public string? BankingSegment { get; init; }

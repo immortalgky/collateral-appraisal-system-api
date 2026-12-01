@@ -19,6 +19,8 @@ public class MeetingQueueItemConfiguration : IEntityTypeConfiguration<MeetingQue
         builder.Property(q => q.MeetingId);
         builder.Property(q => q.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(q => q.EnqueuedAt).IsRequired();
+        builder.Property(q => q.OverrideReason).HasMaxLength(500);
+        builder.Property(q => q.OverriddenBy).HasMaxLength(255);
 
         builder.HasIndex(q => q.Status);
         builder.HasIndex(q => q.MeetingId);

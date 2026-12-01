@@ -18,6 +18,7 @@ namespace Reporting.Application.Providers.Sections;
 ///   RS07  appraisal.ProjectUnits + ProjectUnitPrices  unit rows
 ///   RS08  appraisal.ProjectPricingAssumptions     adjustments
 ///   RS09  appraisal.PricingAnalysis (SubjectType = 1)  remarks
+///   RS10  appraisal.ProjectModelSurfaces          a house model's per-floor surface rows
 ///
 /// Returns null when the appraisal has no Projects row.
 /// </summary>
@@ -35,13 +36,16 @@ internal static class BlockBookSectionLoader
                               'TypeOfUrbanPlanning', 'UrbanPlanningColor', 'AnticipationOfProsperity', 'Eviction',
                               'BuildingType', 'Decoration', 'RoomLayout', 'GeneralStructure', 'RoofFrame',
                               'Facilities', 'Roof', 'GroundFlooringMaterials', 'UpperFlooringMaterials',
-                              'BathroomFlooringMaterials', 'Ceiling', 'Interior', 'Exterior', 'Environment');
+                              'BathroomFlooringMaterials', 'Ceiling', 'Interior', 'Exterior', 'Environment',
+                              'LandOffice', 'FloorType', 'FloorStructure', 'FloorSurface',
+                              'LandEntranceExit', 'PlotLocation', 'LandUse', 'Landfill', 'BuildingStyle', 'BuildingCondition', 'BuildingForm');
 
             -- RS02: project header
             SELECT p.Id, p.ProjectType, p.ProjectName, p.Developer, p.LandAreaRai, p.LandAreaNgan,
                    p.LandAreaSquareWa, p.ConstructionProgressPercent, p.UnitForSaleCount,
                    p.ProjectSaleLaunchDate, p.IsUnderConstruction, p.Latitude, p.Longitude,
-                   p.Utilities, p.UtilitiesOther, p.Facilities, p.FacilitiesOther
+                   p.Utilities, p.UtilitiesOther, p.Facilities, p.FacilitiesOther,
+                   p.ProjectDescription, p.NumberOfPhase, p.LandOffice, p.BuiltOnTitleDeedNumber, p.Remark
             FROM appraisal.Projects p
             WHERE p.AppraisalId = @AppraisalId;
 
@@ -52,7 +56,8 @@ internal static class BlockBookSectionLoader
                    pl.TransportationAccessType, pl.TransportationAccessTypeOther, pl.EnvironmentType, pl.EnvironmentTypeOther,
                    pl.LandZoneType, pl.LandZoneTypeOther, pl.UrbanPlanningType, pl.UrbanPlanningColor, pl.UrbanPlanningColorOther,
                    pl.PropertyAnticipationType, pl.PropertyAnticipationTypeOther,
-                   pl.IsInExpropriationLine, pl.ExpropriationLineRemark, pl.EvictionType, pl.EvictionTypeOther, pl.EvictionRemark
+                   pl.IsInExpropriationLine, pl.ExpropriationLineRemark, pl.EvictionType, pl.EvictionTypeOther, pl.EvictionRemark,
+                   pl.LandFillType, pl.LandFillTypeOther, pl.RoadFrontage, pl.LandEntranceExitType, pl.PlotLocationType, pl.LandUseType
             FROM appraisal.ProjectLands pl
             JOIN appraisal.Projects p ON p.Id = pl.ProjectId
             WHERE p.AppraisalId = @AppraisalId;
@@ -70,7 +75,10 @@ internal static class BlockBookSectionLoader
             SELECT pm.Id, pm.ModelName, pm.ModelDescription, pm.BuildingType, pm.BuildingTypeOther,
                    pm.NumberOfFloors, pm.DecorationType, pm.DecorationTypeOther,
                    pm.RoomLayoutType, pm.RoomLayoutTypeOther, pm.StandardUsableArea, pm.StandardLandArea,
-                   pm.StartingPriceMin, pm.BuildingAge,
+                   pm.StartingPriceMin, pm.StartingPriceMax, pm.UsableAreaMin, pm.UsableAreaMax, pm.HasMezzanine, pm.Remark,
+                   t.TowerName, pm.BuildingStyleType, t.ConditionType AS TowerConditionType, t.BuildingAge AS TowerBuildingAge,
+                   t.BuildingFormType AS TowerBuildingFormType,
+                   t.RoadSurfaceType AS TowerRoadSurfaceType, t.RoadSurfaceTypeOther AS TowerRoadSurfaceTypeOther, pm.BuildingAge,
                    pm.StructureType, pm.StructureTypeOther, pm.RoofFrameType, pm.RoofFrameTypeOther,
                    pm.RoofType, pm.RoofTypeOther, pm.CeilingType, pm.CeilingTypeOther,
                    pm.InteriorWallType, pm.InteriorWallTypeOther, pm.ExteriorWallType, pm.ExteriorWallTypeOther,
@@ -86,6 +94,7 @@ internal static class BlockBookSectionLoader
                     WHERE u.ProjectModelId = pm.Id) AS CoverageAmount
             FROM appraisal.ProjectModels pm
             JOIN appraisal.Projects p ON p.Id = pm.ProjectId
+            LEFT JOIN appraisal.ProjectTowers t ON t.Id = pm.ProjectTowerId
             WHERE p.AppraisalId = @AppraisalId
             ORDER BY pm.ModelName, pm.Id;
 
@@ -118,13 +127,21 @@ internal static class BlockBookSectionLoader
             WHERE p.AppraisalId = @AppraisalId;
 
             -- RS09: model analysis remarks
-            SELECT pm.ModelName, pa.Remark
+            SELECT pm.Id AS ModelId, pa.Remark   -- line order is set in C# (the book's model order)
             FROM appraisal.PricingAnalysis pa
             JOIN appraisal.ProjectModels pm ON pm.Id = pa.AnchorId
             JOIN appraisal.Projects p ON p.Id = pm.ProjectId
             WHERE p.AppraisalId = @AppraisalId AND pa.SubjectType = 1
-              AND NULLIF(LTRIM(RTRIM(pa.Remark)), '') IS NOT NULL
-            ORDER BY pm.ModelName, pa.Id;
+              AND NULLIF(LTRIM(RTRIM(pa.Remark)), '') IS NOT NULL;
+
+            -- RS10: house model surfaces (per floor range), the rows the house model form fills
+            SELECT s.ProjectModelId, s.FromFloorNumber, s.ToFloorNumber, s.FloorType,
+                   s.FloorStructureType, s.FloorStructureTypeOther, s.FloorSurfaceType, s.FloorSurfaceTypeOther
+            FROM appraisal.ProjectModelSurfaces s
+            JOIN appraisal.ProjectModels pm ON pm.Id = s.ProjectModelId
+            JOIN appraisal.Projects p ON p.Id = pm.ProjectId
+            WHERE p.AppraisalId = @AppraisalId
+            ORDER BY s.ProjectModelId, s.FromFloorNumber, s.ToFloorNumber, s.Id;
             """;
 
         var args = new DynamicParameters();
@@ -139,6 +156,7 @@ internal static class BlockBookSectionLoader
         List<UnitRow> unitRows;
         AssumptionRow? assumption;
         List<RemarkRow> remarkRows;
+        List<SurfaceRow> surfaceRows;
 
         using (var multi = await connection.QueryMultipleAsync(new CommandDefinition(batchSql, args, cancellationToken: ct)))
         {
@@ -151,6 +169,7 @@ internal static class BlockBookSectionLoader
             unitRows = (await multi.ReadAsync<UnitRow>()).ToList();
             assumption = await multi.ReadFirstOrDefaultAsync<AssumptionRow>();
             remarkRows = (await multi.ReadAsync<RemarkRow>()).ToList();
+            surfaceRows = (await multi.ReadAsync<SurfaceRow>()).ToList();
         }
 
         if (project is null)
@@ -214,17 +233,25 @@ internal static class BlockBookSectionLoader
                 Anticipation = One(land.PropertyAnticipationType, land.PropertyAnticipationTypeOther, "AnticipationOfProsperity"),
                 Expropriation = ExpropriationText(land.IsInExpropriationLine, land.ExpropriationLineRemark),
                 Eviction = Many(land.EvictionType, land.EvictionTypeOther, "Eviction"),
-                EvictionRemark = AppraisalSummaryCommonLoader.FirstNonBlank(land.EvictionRemark)
+                EvictionRemark = AppraisalSummaryCommonLoader.FirstNonBlank(land.EvictionRemark),
+                // The land's own factors, decoded the way LandSectionLoader decodes a property's land (a bare code or a JSON array; code 99 shows the *Other text).
+                LandFill = land.LandFillType == ParameterCodeFormatter.OtherCode && !string.IsNullOrWhiteSpace(land.LandFillTypeOther)
+                    ? land.LandFillTypeOther.Trim()
+                    : LandSectionLoader.JsonCodesToThai(land.LandFillType, Map("Landfill")) ?? ThaiAddressFormatter.Stated(land.LandFillTypeOther),
+                RoadFrontage = land.RoadFrontage,
+                RoadSurface = LandSectionLoader.JsonCodesToThai(land.RoadSurfaceType, Map("RoadSurface"), land.RoadSurfaceTypeOther),
+                LandEntranceExit = LandSectionLoader.JsonCodesToThai(land.LandEntranceExitType, Map("LandEntranceExit")),
+                PlotLocation = LandSectionLoader.JsonCodesToThai(land.PlotLocationType, Map("PlotLocation")),
+                LandUse = LandSectionLoader.JsonCodesToThai(land.LandUseType, Map("LandUse"))
             };
         }
 
         // ── Models ────────────────────────────────────────────────────────────────
         var costsByModel = costRows.ToLookup(c => c.ProjectModelId);
-        // Each model's own WQS / Sale Grid (PricingAnalysis SubjectType 1), printed under สรุปราคาประเมินรายแบบ.
-        var analysesByModel = await PricingSubAnalysisLoader.LoadForModelsAsync(
-            connection, modelRows.ToDictionary(m => m.Id, m => (m.ModelName, m.StandardUsableArea)), toApplicationTime, ct);
+        var surfacesByModel = surfaceRows.ToLookup(s => s.ProjectModelId);
         var models = modelRows.Select((m, i) => new BlockModelDetail
         {
+            Id = m.Id,
             Sequence = i + 1,
             ModelName = m.ModelName,
             ModelDescription = m.ModelDescription,
@@ -235,7 +262,30 @@ internal static class BlockBookSectionLoader
             StandardUsableArea = m.StandardUsableArea,
             StandardLandArea = m.StandardLandArea,
             StartingPriceMin = m.StartingPriceMin,
+            StartingPriceMax = m.StartingPriceMax,
+            UsableAreaMin = m.UsableAreaMin,
+            UsableAreaMax = m.UsableAreaMax,
+            HasMezzanine = m.HasMezzanine,
+            TowerName = ThaiAddressFormatter.Stated(m.TowerName),
+            BuildingStyle = One(m.BuildingStyleType, null, "BuildingStyle"),
+            // The model's own tower (condo): the tower-level facts a condo model has no column for.
+            TowerCondition = One(m.TowerConditionType, null, "BuildingCondition"),
+            TowerBuildingAge = m.TowerBuildingAge,
+            TowerBuildingForm = One(m.TowerBuildingFormType, null, "BuildingForm"),
+            TowerRoadSurface = LandSectionLoader.JsonCodesToThai(m.TowerRoadSurfaceType, Map("RoadSurface"), m.TowerRoadSurfaceTypeOther),
+            Remark = ThaiAddressFormatter.Stated(m.Remark),
+            GroundFloorMaterial = One(m.GroundFloorMaterialType, m.GroundFloorMaterialTypeOther, "GroundFlooringMaterials"),
+            UpperFloorMaterial = One(m.UpperFloorMaterialType, m.UpperFloorMaterialTypeOther, "UpperFlooringMaterials"),
             UnitCount = m.UnitCount,
+            // The same decoding as the land-and-building book's floors (a bare code or a JSON array: DecodeJsonArray leaves a bare code untranslated; code 99 shows the *Other text).
+            Floors = surfacesByModel[m.Id].Select(s => new BuildingFloorRow
+            {
+                FromFloor = s.FromFloorNumber,
+                ToFloor = s.ToFloorNumber,
+                FloorType = LandSectionLoader.JsonCodesToThai(s.FloorType, Map("FloorType")),
+                FloorStructure = LandSectionLoader.JsonCodesToThai(s.FloorStructureType, Map("FloorStructure"), s.FloorStructureTypeOther),
+                FloorSurface = LandSectionLoader.JsonCodesToThai(s.FloorSurfaceType, Map("FloorSurface"), s.FloorSurfaceTypeOther)
+            }).ToList(),
             IsUnderConstruction = project.IsUnderConstruction,
             BuildingAge = m.BuildingAge,
             Structure = Many(m.StructureType, m.StructureTypeOther, "GeneralStructure"),
@@ -252,7 +302,6 @@ internal static class BlockBookSectionLoader
             Ceiling = Many(m.CeilingType, m.CeilingTypeOther, "Ceiling"),
             AppraisedValue = m.AppraisedValue,
             CoverageAmount = m.CoverageAmount,
-            Analyses = analysesByModel.GetValueOrDefault(m.Id) ?? [],
             Costs = costsByModel[m.Id].Select(c => new BlockCostRow
             {
                 Description = c.AreaDescription,
@@ -274,6 +323,12 @@ internal static class BlockBookSectionLoader
                 ? ThaiLandAreaFormatter.FormatTotal(project.LandAreaRai ?? 0, project.LandAreaNgan ?? 0, project.LandAreaSquareWa ?? 0)
                 : null,
             LandAreaSquareWa = hasArea ? (project.LandAreaRai ?? 0) * 400m + (project.LandAreaNgan ?? 0) * 100m + (project.LandAreaSquareWa ?? 0) : null,
+            Description = ThaiAddressFormatter.Stated(project.ProjectDescription),
+            ConstructionStatus = project.IsUnderConstruction switch { true => "อยู่ระหว่างก่อสร้าง", false => "ก่อสร้างแล้วเสร็จ", _ => null },
+            NumberOfPhase = project.NumberOfPhase,
+            LandOffice = One(ThaiAddressFormatter.Stated(project.LandOffice), null, "LandOffice"),
+            BuiltOnTitleDeedNumber = ThaiAddressFormatter.Stated(project.BuiltOnTitleDeedNumber),
+            Remark = ThaiAddressFormatter.Stated(project.Remark),
             ConstructionProgressPercent = project.ConstructionProgressPercent,
             UnitForSaleCount = project.UnitForSaleCount,
             SaleLaunchDate = FormatThaiPartialDate(project.ProjectSaleLaunchDate),
@@ -288,13 +343,22 @@ internal static class BlockBookSectionLoader
                 : null
         };
 
+        // Each model's own WQS / Sale Grid (PricingAnalysis SubjectType 1), printed under สรุปราคาประเมินรายแบบ. The Sale Grid's ทรัพย์ column reads
+        // the same subject values as the model's comparison table (ComparisonSubject.ModelValues), so the two can never disagree.
+        var analysesByModel = await PricingSubAnalysisLoader.LoadForModelsAsync(
+            connection,
+            models.ToDictionary(m => m.Id, m => (m.Title, m.StandardUsableArea, (IReadOnlyDictionary<string, string?>?)ComparisonSubject.ModelValues(landDetail, projectDetail, isCondo, m))),
+            toApplicationTime, ct);
+        foreach (var m in models)
+            m.Analyses = analysesByModel.GetValueOrDefault(m.Id) ?? [];
+
         // ── Analysis ──────────────────────────────────────────────────────────────
-        var remark = remarkRows.Count switch
-        {
-            0 => null,
-            1 => remarkRows[0].Remark!.Trim(),
-            _ => string.Join("\n", remarkRows.Select(r => $"{r.ModelName}: {r.Remark!.Trim()}"))
-        };
+        // One line per model that has a remark, in the book's model order; a book with several models names the model on every line (even when only
+        // one of them has a remark), a single-model book keeps the bare remark.
+        var remarkByModel = remarkRows.Where(r => !string.IsNullOrWhiteSpace(r.Remark)).GroupBy(r => r.ModelId).ToDictionary(g => g.Key, g => g.First().Remark!.Trim());
+        var remarkLines = models.Where(m => remarkByModel.ContainsKey(m.Id))
+            .Select(m => models.Count > 1 ? $"{m.Title}: {remarkByModel[m.Id]}" : remarkByModel[m.Id]).ToList();
+        var remark = remarkLines.Count == 0 ? null : string.Join("\n", remarkLines);
 
         var lines = new List<BlockAssumptionLine>();
         if (assumption is not null)
@@ -421,6 +485,11 @@ internal static class BlockBookSectionLoader
         public string? UtilitiesOther { get; init; }
         public string? Facilities { get; init; }
         public string? FacilitiesOther { get; init; }
+        public string? ProjectDescription { get; init; }
+        public int? NumberOfPhase { get; init; }
+        public string? LandOffice { get; init; }
+        public string? BuiltOnTitleDeedNumber { get; init; }
+        public string? Remark { get; init; }
     }
 
     private sealed class LandRow
@@ -451,6 +520,12 @@ internal static class BlockBookSectionLoader
         public string? EvictionType { get; init; }
         public string? EvictionTypeOther { get; init; }
         public string? EvictionRemark { get; init; }
+        public string? LandFillType { get; init; }
+        public string? LandFillTypeOther { get; init; }
+        public decimal? RoadFrontage { get; init; }
+        public string? LandEntranceExitType { get; init; }
+        public string? PlotLocationType { get; init; }
+        public string? LandUseType { get; init; }
     }
 
     private sealed class TitleRow
@@ -476,6 +551,18 @@ internal static class BlockBookSectionLoader
         public decimal? StandardUsableArea { get; init; }
         public decimal? StandardLandArea { get; init; }
         public decimal? StartingPriceMin { get; init; }
+        public decimal? StartingPriceMax { get; init; }
+        public decimal? UsableAreaMin { get; init; }
+        public decimal? UsableAreaMax { get; init; }
+        public bool? HasMezzanine { get; init; }
+        public string? Remark { get; init; }
+        public string? TowerName { get; init; }
+        public string? BuildingStyleType { get; init; }
+        public string? TowerConditionType { get; init; }
+        public int? TowerBuildingAge { get; init; }
+        public string? TowerBuildingFormType { get; init; }
+        public string? TowerRoadSurfaceType { get; init; }
+        public string? TowerRoadSurfaceTypeOther { get; init; }
         public int? BuildingAge { get; init; }
         public string? StructureType { get; init; }
         public string? StructureTypeOther { get; init; }
@@ -498,6 +585,18 @@ internal static class BlockBookSectionLoader
         public int UnitCount { get; init; }
         public decimal? AppraisedValue { get; init; }
         public decimal? CoverageAmount { get; init; }
+    }
+
+    private sealed class SurfaceRow
+    {
+        public Guid ProjectModelId { get; init; }
+        public int FromFloorNumber { get; init; }
+        public int ToFloorNumber { get; init; }
+        public string? FloorType { get; init; }
+        public string? FloorStructureType { get; init; }
+        public string? FloorStructureTypeOther { get; init; }
+        public string? FloorSurfaceType { get; init; }
+        public string? FloorSurfaceTypeOther { get; init; }
     }
 
     private sealed class CostDbRow
@@ -546,7 +645,7 @@ internal static class BlockBookSectionLoader
 
     private sealed class RemarkRow
     {
-        public string? ModelName { get; init; }
+        public Guid ModelId { get; init; }
         public string? Remark { get; init; }
     }
 }
