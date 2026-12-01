@@ -1688,6 +1688,9 @@ namespace Workflow.Infrastructure.Migrations
                     b.Property<string>("CreatedWorkstation")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("CriterionTier")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("EnqueuedAt")
                         .HasColumnType("datetime2");
 
@@ -1696,6 +1699,17 @@ namespace Workflow.Infrastructure.Migrations
 
                     b.Property<Guid?>("MeetingId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("OverriddenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OverriddenBy")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("OverrideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Status")
                         .IsRequired()

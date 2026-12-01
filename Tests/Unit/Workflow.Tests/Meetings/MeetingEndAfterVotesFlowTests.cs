@@ -320,6 +320,8 @@ public class MeetingEndAfterVotesFlowTests
             services.AddScoped<IWorkflowLifecycleManager, WorkflowLifecycleManager>();
             services.AddScoped<IFlowControlManager, FlowControlManager>();
             services.AddScoped<WorkflowEngine>();
+            services.AddScoped<IResumeInputHook, ApprovalTierInputHook>();
+            services.AddScoped<INextActivityRedirector, MeetingRedirector>();
             services.AddScoped<ICommitteeRepository, CommitteeRepository>();
             services.AddScoped<IApprovalMemberResolver, ApprovalMemberResolver>();
             services.AddScoped<IApprovalVoteRepository, ApprovalVoteRepository>();
