@@ -15,6 +15,9 @@ public class WorkflowExecutionResult
     public bool IsCompleted { get; init; }
     public bool RequiresExternalCompletion { get; init; }
 
+    /// <summary>On resume: the input the activity actually received (server-staged), for the completion event.</summary>
+    public Dictionary<string, object>? StagedInput { get; set; }
+
     public static WorkflowExecutionResult Completed(WorkflowInstance workflowInstance)
     {
         return new WorkflowExecutionResult

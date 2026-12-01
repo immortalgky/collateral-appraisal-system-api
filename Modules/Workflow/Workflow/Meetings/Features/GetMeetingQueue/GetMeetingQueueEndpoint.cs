@@ -37,7 +37,15 @@ public record MeetingQueueItemDto(
     Guid? MeetingId,
     string Status,
     DateTime EnqueuedAt,
-    string? CustomerName);
+    string? CustomerName,
+    // Non-null CriterionTier = the verifier chose a tier above the one the value alone would pick.
+    int? CriterionTier,
+    string? OverrideReason,
+    string? OverriddenBy,
+    string? OverriddenByName,
+    DateTime? OverriddenAt,
+    // Where a route back lands: "Offline" | "External" | "Internal" (null when unknown).
+    string? RouteBackTarget);
 
 public class GetMeetingQueueQueryHandler(ISqlConnectionFactory connectionFactory)
     : IQueryHandler<GetMeetingQueueQuery, PaginatedResult<MeetingQueueItemDto>>
@@ -54,8 +62,22 @@ public class GetMeetingQueueQueryHandler(ISqlConnectionFactory connectionFactory
             q.MeetingId,
             q.Status,
             q.EnqueuedAt,
-            c.Name AS CustomerName
+            c.Name AS CustomerName,
+            q.CriterionTier,
+            q.OverrideReason,
+            q.OverriddenBy,
+            ou.FirstName + ' ' + ou.LastName AS OverriddenByName,
+            q.OverriddenAt,
+            rb.RouteBackTarget
         FROM workflow.MeetingQueueItems q
+            OUTER APPLY (SELECT CASE
+                             WHEN LOWER(JSON_VALUE(wi.Variables, '$.isOfflineExternal')) = 'true' THEN 'Offline'
+                             WHEN JSON_VALUE(wi.Variables, '$.assignmentType') = 'External' THEN 'External'
+                             WHEN JSON_VALUE(wi.Variables, '$.assignmentType') = 'Internal' THEN 'Internal'
+                         END AS RouteBackTarget
+                         FROM workflow.WorkflowInstances wi
+                         WHERE wi.Id = q.WorkflowInstanceId) rb
+            LEFT JOIN auth.AspNetUsers ou ON ou.UserName = q.OverriddenBy
             LEFT JOIN appraisal.Appraisals a ON a.Id = q.AppraisalId
             OUTER APPLY (SELECT TOP 1 Name
                          FROM request.RequestCustomers

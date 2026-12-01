@@ -74,7 +74,154 @@ public class WorkflowEngineTests
             _stateManager,
             _versionRepository,
             dateTimeProvider,
+            // The application hooks run for real, so the meeting-redirect tests below still go through them.
+            [new ApprovalTierInputHook(_stateManager, dateTimeProvider)],
+            [new global::Workflow.Meetings.Infrastructure.MeetingRedirector(
+                _persistenceService,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<global::Workflow.Meetings.Infrastructure.MeetingRedirector>.Instance)],
             _logger);
+        _dateTimeProvider = dateTimeProvider;
+    }
+
+    private readonly IDateTimeProvider _dateTimeProvider;
+
+    private sealed class RecordingHook : IResumeInputHook
+    {
+        public ResumeContext? Seen { get; private set; }
+        public Dictionary<string, object>? Received { get; private set; }
+        public Dictionary<string, object>? Returned { get; private set; }
+
+        public Task<Dictionary<string, object>> BeforeActivityAsync(
+            ResumeContext context, Dictionary<string, object> input, CancellationToken cancellationToken)
+        {
+            Seen = context;
+            Received = input;
+            Returned = new Dictionary<string, object>(input) { ["staged-by-hook"] = true };
+            return Task.FromResult(Returned);
+        }
+    }
+
+    private sealed class DetourRedirector(string from, string to) : INextActivityRedirector
+    {
+        public string? SawCurrent { get; private set; }
+
+        public Task<ActivityDefinition> RedirectAsync(
+            global::Workflow.Workflow.Engine.Core.WorkflowExecutionContext context, string currentActivityId,
+            ActivityDefinition next, CancellationToken cancellationToken)
+        {
+            SawCurrent = currentActivityId;
+            return Task.FromResult(next.Id == from ? context.Schema.Activities.Single(a => a.Id == to) : next);
+        }
+    }
+
+    private (Guid Id, WorkflowInstance Instance, string ActivityId) ArrangeResumable()
+    {
+        var id = Guid.NewGuid();
+        var activityId = "test-activity";
+        var instance = CreateTestWorkflowInstance();
+        instance.SetCurrentActivity(activityId, "user@company.com");
+        instance.UpdateStatus(WorkflowStatus.Suspended, "Waiting");
+        var schema = CreateTestWorkflowSchema();
+        _persistenceService.GetWorkflowInstanceAsync(id, Arg.Any<CancellationToken>()).Returns(instance);
+        _persistenceService.GetSchemaByVersionIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(schema);
+        _stateManager.ValidateWorkflowState(instance, activityId, WorkflowStatus.Suspended)
+            .Returns(new StateValidationResult { IsValid = true });
+        _activityFactory.CreateActivity(Arg.Any<string>()).Returns(_mockActivity);
+        _flowControlManager.DetermineNextActivityAsync(
+                schema, activityId, Arg.Any<ActivityResult>(), Arg.Any<Dictionary<string, object>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<string?>(null));
+        return (id, instance, activityId);
+    }
+
+    [Fact]
+    public async Task ResumeWorkflowAsync_AnActivityThrowingBadRequest_StillTakesTheFailedPath()
+    {
+        var (id, _, activityId) = ArrangeResumable();
+        _mockActivity.ResumeAsync(Arg.Any<ActivityContext>(), Arg.Any<Dictionary<string, object>>(),
+                Arg.Any<CancellationToken>())
+            .ThrowsAsync(new Shared.Exceptions.BadRequestException("from the activity"));
+
+        // Only a hook's rejection is a 400; an activity's is an ordinary activity failure.
+        var result = await _workflowEngine.ResumeWorkflowAsync(
+            id, activityId, "user@company.com", new Dictionary<string, object> { ["decision"] = "approved" });
+
+        result.Status.Should().Be(WorkflowExecutionStatus.Failed);
+    }
+
+    [Fact]
+    public async Task ResumeWorkflowAsync_WhenNoHookChangesTheInput_StagedInputStaysNull()
+    {
+        var (id, _, activityId) = ArrangeResumable();
+        _mockActivity.ResumeAsync(Arg.Any<ActivityContext>(), Arg.Any<Dictionary<string, object>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(ActivityResult.Success(new Dictionary<string, object>()));
+
+        var result = await _workflowEngine.ResumeWorkflowAsync(
+            id, activityId, "user@company.com", new Dictionary<string, object> { ["decision"] = "approved" });
+
+        result.Status.Should().Be(WorkflowExecutionStatus.Completed);
+        result.StagedInput.Should().BeNull("the service then publishes the caller's own input, as before hooks existed");
+    }
+
+    [Fact]
+    public async Task ResumeWorkflowAsync_RunsTheRegisteredHookAndRedirector()
+    {
+        // Arrange: a hook that stages the input, and a redirector that sends "end" to "detour".
+        var hook = new RecordingHook();
+        var redirector = new DetourRedirector(from: "end", to: "detour");
+        var engine = new WorkflowEngine(
+            _activityFactory, _flowControlManager, _lifecycleManager, _persistenceService, _stateManager,
+            _versionRepository, _dateTimeProvider, [hook], [redirector], _logger);
+
+        var workflowInstanceId = Guid.NewGuid();
+        var activityId = "test-activity";
+        var input = new Dictionary<string, object> { ["decision"] = "approved" };
+        var instance = CreateTestWorkflowInstance();
+        instance.SetCurrentActivity(activityId, "user@company.com");
+        instance.UpdateStatus(WorkflowStatus.Suspended, "Waiting");
+        var schema = CreateTestWorkflowSchema();
+        schema.Activities.Add(CreateTestActivityDefinition("detour", "EndActivity"));
+
+        _persistenceService.GetWorkflowInstanceAsync(workflowInstanceId, Arg.Any<CancellationToken>())
+            .Returns(instance);
+        _persistenceService.GetSchemaByVersionIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(schema);
+        _stateManager.ValidateWorkflowState(instance, activityId, WorkflowStatus.Suspended)
+            .Returns(new StateValidationResult { IsValid = true });
+        _activityFactory.CreateActivity(Arg.Any<string>()).Returns(_mockActivity);
+        _mockActivity.ResumeAsync(Arg.Any<ActivityContext>(), Arg.Any<Dictionary<string, object>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(ActivityResult.Success(new Dictionary<string, object>()));
+        _mockActivity.ExecuteAsync(Arg.Any<ActivityContext>(), Arg.Any<CancellationToken>())
+            .Returns(ActivityResult.Success(new Dictionary<string, object>()));
+        _flowControlManager.DetermineNextActivityAsync(
+                schema, activityId, Arg.Any<ActivityResult>(), Arg.Any<Dictionary<string, object>>(),
+                Arg.Any<CancellationToken>())
+            .Returns("end");
+        _flowControlManager.DetermineNextActivityAsync(
+                schema, "detour", Arg.Any<ActivityResult>(), Arg.Any<Dictionary<string, object>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<string?>(null));
+
+        // Act
+        var result = await engine.ResumeWorkflowAsync(workflowInstanceId, activityId, "user@company.com", input);
+
+        // Assert: the hook saw the resume context and its result is what the activity and the result carry.
+        hook.Seen!.CurrentActivity.Id.Should().Be(activityId);
+        hook.Seen.Instance.Should().BeSameAs(instance);
+        hook.Seen.CompletedBy.Should().Be("user@company.com");
+        hook.Received.Should().BeSameAs(input);
+        result.StagedInput.Should().BeSameAs(hook.Returned);
+        await _mockActivity.Received(1).ResumeAsync(
+            Arg.Any<ActivityContext>(), Arg.Is<Dictionary<string, object>>(d => ReferenceEquals(d, hook.Returned)),
+            Arg.Any<CancellationToken>());
+
+        // ...and the redirector's choice is the step the workflow advances to.
+        redirector.SawCurrent.Should().Be(activityId);
+        await _lifecycleManager.Received(1).AdvanceWorkflowAsync(
+            instance, "detour", completedBy: "user@company.com", cancellationToken: Arg.Any<CancellationToken>());
+        await _lifecycleManager.DidNotReceive().AdvanceWorkflowAsync(
+            instance, "end", completedBy: "user@company.com", cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]

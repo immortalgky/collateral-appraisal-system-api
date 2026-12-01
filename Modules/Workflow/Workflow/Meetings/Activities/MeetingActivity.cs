@@ -1,6 +1,7 @@
 using Workflow.Meetings.Domain;
 using Workflow.Meetings.Domain.Events;
 using Workflow.Meetings.ReadModels;
+using Workflow.Workflow.Activities.Approval;
 using Workflow.Workflow.Activities.Core;
 using Workflow.Workflow.Models;
 using Workflow.Workflow.Schema;
@@ -113,6 +114,10 @@ public class MeetingActivity : WorkflowActivityBase
                     appraisalValue,
                     context.WorkflowInstanceId,
                     context.ActivityId);
+                // The verifier chose the meeting tier above what the value would pick: show it on the queue.
+                if (ApprovalTierRule.ReadOverride(context.Variables) is { } tierOverride)
+                    queueItem.StampTierOverride(
+                        tierOverride.CriterionTier, tierOverride.Reason, tierOverride.By, tierOverride.At);
                 _dbContext.MeetingQueueItems.Add(queueItem);
             }
 

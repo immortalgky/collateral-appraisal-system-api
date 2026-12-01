@@ -215,9 +215,12 @@ public class WorkflowService : IWorkflowService
             if (executionResult.WorkflowInstance == null)
                 throw new InvalidOperationException("WorkflowEngine returned null instance");
 
+            // What the activity actually received (server-staged), not the raw client input.
+            var staged = executionResult.StagedInput ?? input;
+
             await _eventPublisher.PublishActivityCompletedAsync(
-                workflowInstanceId, activityId, completedBy, DateTime.Now, input,
-                input?.TryGetValue("comments", out var commentsValue) == true ? commentsValue?.ToString() : null,
+                workflowInstanceId, activityId, completedBy, DateTime.Now, staged,
+                staged?.TryGetValue("comments", out var commentsValue) == true ? commentsValue?.ToString() : null,
                 cancellationToken);
 
             if (executionResult.Status == WorkflowExecutionStatus.Completed)
@@ -228,6 +231,10 @@ public class WorkflowService : IWorkflowService
                 workflowInstanceId, executionResult.Status);
 
             return executionResult.WorkflowInstance;
+        }
+        catch (BadRequestException)
+        {
+            throw; // a client 400, not a service failure: not logged as an error
         }
         catch (Exception ex)
         {

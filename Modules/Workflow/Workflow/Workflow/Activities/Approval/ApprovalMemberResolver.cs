@@ -1,6 +1,4 @@
-using System.Text.Json;
 using Workflow.Domain.Committees;
-using Workflow.Workflow.Engine.Expression;
 
 namespace Workflow.Workflow.Activities.Approval;
 
@@ -9,8 +7,6 @@ public class ApprovalMemberResolver(
     ILogger<ApprovalMemberResolver> logger
 ) : IApprovalMemberResolver
 {
-    private readonly ExpressionEvaluator _expressionEvaluator = new();
-
     public async Task<ApprovalGroupInfo> ResolveMembersAsync(
         MemberSourceConfig config,
         Dictionary<string, object> variables,
@@ -95,88 +91,19 @@ public class ApprovalMemberResolver(
     private async Task<ApprovalGroupInfo> ResolveFromThreshold(
         MemberSourceConfig config, Dictionary<string, object> variables, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(config.ValueExpression))
-            throw new InvalidOperationException("Threshold memberSource requires valueExpression");
-
-        if (config.Thresholds is null || config.Thresholds.Count == 0)
-            throw new InvalidOperationException("Threshold memberSource requires at least one threshold");
-
-        // Evaluate the value expression from workflow variables
-        decimal value;
-        if (variables.TryGetValue(config.ValueExpression, out var rawValue))
-        {
-            // Workflow variables round-trip through JSON persistence, so primitive
-            // values often come back as JsonElement. Convert.ToDecimal cannot handle
-            // JsonElement directly (no IConvertible), so normalize first.
-            if (!TryConvertToDecimal(rawValue, out value))
-            {
-                throw new InvalidOperationException(
-                    $"Could not convert value of '{config.ValueExpression}' (type {rawValue?.GetType().Name}) to decimal");
-            }
-        }
-        else
-        {
-            // Try expression evaluation
-            try
-            {
-                var result = _expressionEvaluator.EvaluateExpression(config.ValueExpression, variables);
-                if (!TryConvertToDecimal(result, out value))
-                {
-                    throw new InvalidOperationException(
-                        $"Could not convert expression result of '{config.ValueExpression}' to decimal");
-                }
-            }
-            catch (Exception ex) when (ex is not InvalidOperationException)
-            {
-                throw new InvalidOperationException(
-                    $"Could not evaluate valueExpression '{config.ValueExpression}' from workflow variables", ex);
-            }
-        }
+        var match = ApprovalTierRule.MatchThreshold(config, variables);
 
         logger.LogInformation("Threshold resolution: value={Value} from expression '{Expression}'",
-            value, config.ValueExpression);
+            match.Value, config.ValueExpression);
 
-        // Match threshold — sorted by maxValue ascending, null maxValue means unlimited
-        var matchedThreshold = config.Thresholds
-            .OrderBy(t => t.MaxValue ?? decimal.MaxValue)
-            .FirstOrDefault(t => t.MaxValue is null || value <= t.MaxValue);
-
-        if (matchedThreshold is null)
-            throw new InvalidOperationException(
-                $"No threshold matched for value {value}");
-
-        var committee = await committeeRepository.GetByCodeAsync(matchedThreshold.CommitteeCode, ct)
+        var committee = await committeeRepository.GetByCodeAsync(match.Threshold.CommitteeCode, ct)
             ?? throw new NotFoundException(
-                $"Committee with code '{matchedThreshold.CommitteeCode}' not found for threshold match");
+                $"Committee with code '{match.Threshold.CommitteeCode}' not found for threshold match");
 
         logger.LogInformation("Threshold matched committee '{CommitteeCode}' for value {Value}",
-            committee.Code, value);
+            committee.Code, match.Value);
 
         return MapCommitteeToGroupInfo(committee);
-    }
-
-    private static bool TryConvertToDecimal(object? value, out decimal result)
-    {
-        result = 0m;
-        if (value is null) return false;
-
-        if (value is JsonElement je)
-        {
-            return je.ValueKind switch
-            {
-                JsonValueKind.Number => je.TryGetDecimal(out result),
-                JsonValueKind.String => decimal.TryParse(je.GetString(), out result),
-                _ => false
-            };
-        }
-
-        if (value is IConvertible)
-        {
-            try { result = Convert.ToDecimal(value); return true; }
-            catch { return false; }
-        }
-
-        return decimal.TryParse(value.ToString(), out result);
     }
 
     private static ApprovalGroupInfo MapCommitteeToGroupInfo(Committee committee)

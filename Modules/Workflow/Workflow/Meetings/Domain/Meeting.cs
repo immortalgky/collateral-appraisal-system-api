@@ -477,6 +477,36 @@ public class Meeting : Aggregate<Guid>
     // Secretary decisions
     // -------------------------------------------------------------------------
 
+    /// <summary>The AppraisalType keys a Decision item can be placed under (วาระ 3-6).</summary>
+    public static readonly IReadOnlyList<string> AgendaKeys = ["New", "ReAppraisal", "Progressive", "PreAppraisal"];
+
+    /// <summary>
+    /// Moves a Decision item to another agenda for this meeting only; null clears the override.
+    /// Allowed in every status except Ended and Cancelled — deliberately not
+    /// <see cref="EnsureNotInProgress"/>: the secretary re-arranges during the meeting.
+    /// An override equal to the appraisal's own type is harmless (readers coalesce to the same type);
+    /// callers send null instead.
+    /// </summary>
+    public void SetItemAgendaOverride(Guid itemId, string? agenda)
+    {
+        if (Status is MeetingStatus.Ended or MeetingStatus.Cancelled)
+            throw new ConflictException($"Cannot change the agenda of a {Status} meeting");
+
+        var item = _items.FirstOrDefault(i => i.Id == itemId)
+            ?? throw new NotFoundException($"Meeting item {itemId} not found");
+
+        if (item.Kind != MeetingItemKind.Decision)
+            throw new ConflictException("Only Decision items can be moved to another agenda");
+
+        string? key = null;
+        if (agenda is not null)
+            key = AgendaKeys.FirstOrDefault(k => string.Equals(k, agenda, StringComparison.OrdinalIgnoreCase))
+                ?? throw new BadRequestException(
+                    $"Unknown agenda '{agenda}'; expected one of {string.Join(", ", AgendaKeys)}");
+
+        item.SetAgendaOverride(key);
+    }
+
     /// <summary>
     /// Secretary releases a Decision item.
     /// Allowed in <see cref="MeetingStatus.InvitationSent"/> and <see cref="MeetingStatus.RoutedBack"/>.
