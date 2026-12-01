@@ -91,7 +91,11 @@ SELECT a.Id,
        -- used here on purpose: an apply runs for every row before ORDER BY ... TOP can pick a page,
        -- so sorting or range-filtering on this column would cost ~3.5 s CPU over 105k rows.
        -- Appended last for the same reason as AssigneeName.
-       COALESCE(va.ValuationDate, a.CompletedAt)                                           AS AppraisalDate
+       COALESCE(va.ValuationDate, a.CompletedAt)                                           AS AppraisalDate,
+       -- Suspended from external result retrieval. APPENDED LAST on purpose, same reason as
+       -- AssigneeName: reporting.vw_RCAS_* bind this view positionally, so existing columns must
+       -- keep their ordinal.
+       a.IsSuspended
        -- ElapsedHours / RemainingHours are computed in C# (GetAppraisalsQueryHandler) using
        -- IBusinessTimeCalculator so they exclude weekends, holidays and lunch. They are NOT
        -- derived here: a SQL DATEDIFF would count calendar hours (nights/weekends included).

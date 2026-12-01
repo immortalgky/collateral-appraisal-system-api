@@ -25,6 +25,7 @@ public class GetAppraisalSuspensionsQueryHandler(ISqlConnectionFactory connectio
                                             v.AppraisedValue,
                                             ap.AppraisalType,
                                             ap.CompletedAt,
+                                            l.ActionAt,
                                             ap.IsSuspended
                                      FROM appraisal.Appraisals ap
                                      LEFT JOIN appraisal.ValuationAnalyses v ON v.AppraisalId = ap.Id
