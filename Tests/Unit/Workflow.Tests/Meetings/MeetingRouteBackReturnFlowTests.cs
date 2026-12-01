@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Shared.Data;
 using Shared.Data.Outbox;
+using Shared.Identity;
 using Shared.Time;
 using Workflow.Data;
 using Workflow.Data.Repository;
@@ -14,6 +15,10 @@ using Workflow.Domain.Committees;
 using Workflow.Meetings.Domain;
 using Workflow.Meetings.Domain.Events;
 using Workflow.Meetings.EventHandlers;
+using Workflow.Meetings.Features.RouteBackQueueItem;
+using Workflow.Meetings.Infrastructure;
+using Workflow.Meetings.ReadModels;
+using Workflow.Workflow.Features.GetApprovalTierCriterion;
 using Workflow.Sla.Services;
 using Workflow.Workflow.Activities;
 using Workflow.Workflow.Activities.Approval;
@@ -132,9 +137,13 @@ public class MeetingRouteBackReturnFlowTests
     // Harness
     // ------------------------------------------------------------------------------------------
 
-    private sealed class Flow : IDisposable
+    internal sealed class Flow : IDisposable
     {
         public IPublisher Publisher { get; } = Substitute.For<IPublisher>();
+        /// <summary>Acts as an IntAdmin by default; tests flip <c>IsInRole</c> to try other callers.</summary>
+        public ICurrentUserService CurrentUser { get; } = Substitute.For<ICurrentUserService>();
+        public Guid AppraisalId => _appraisalId;
+        public Guid MeetingId => _meetingId;
         private readonly ServiceProvider _root;
         private readonly Guid _appraisalId = Guid.NewGuid();
         private Guid _definitionId, _versionId, _instanceId, _meetingId;
@@ -151,8 +160,12 @@ public class MeetingRouteBackReturnFlowTests
             services.AddDbContext<WorkflowDbContext>(
                 o => o.UseInMemoryDatabase(dbName).AddInterceptors(new StampRowVersions()));
 
+            CurrentUser.Username.Returns("admin");
+            CurrentUser.IsInRole("IntAdmin").Returns(true);
+
             // Substituted.
             services.AddSingleton(Publisher);
+            services.AddSingleton(CurrentUser);
             services.AddSingleton(clock);
             services.AddSingleton(Substitute.For<ISlaCalculator>());
             services.AddSingleton(Substitute.For<IIntegrationEventOutbox>());
@@ -171,6 +184,8 @@ public class MeetingRouteBackReturnFlowTests
             services.AddScoped<IWorkflowLifecycleManager, WorkflowLifecycleManager>();
             services.AddScoped<IFlowControlManager, FlowControlManager>();
             services.AddScoped<WorkflowEngine>();
+            services.AddScoped<IResumeInputHook, ApprovalTierInputHook>();
+            services.AddScoped<INextActivityRedirector, MeetingRedirector>();
             services.AddScoped<ICommitteeRepository, CommitteeRepository>();
             services.AddScoped<IApprovalMemberResolver, ApprovalMemberResolver>();
             services.AddScoped<IApprovalVoteRepository, ApprovalVoteRepository>();
@@ -180,6 +195,9 @@ public class MeetingRouteBackReturnFlowTests
                 global::Workflow.Tasks.Authorization.SegregationOfDutiesGuard>();
             services.AddScoped<MeetingItemReleasedDomainEventHandler>();
             services.AddScoped<MeetingItemRoutedBackDomainEventHandler>();
+            services.AddScoped<IMeetingRepository, MeetingRepository>();
+            services.AddScoped<RouteBackQueueItemCommandHandler>();
+            services.AddScoped<GetApprovalTierCriterionQueryHandler>();
 
             _root = services.BuildServiceProvider();
         }
@@ -188,7 +206,9 @@ public class MeetingRouteBackReturnFlowTests
 
         // -- Seed --------------------------------------------------------------------------------
 
-        public async Task SeedAsync(decimal appraisalValue)
+        public async Task SeedAsync(
+            decimal appraisalValue, Action<System.Text.Json.Nodes.JsonNode>? tweakSchema = null,
+            bool omitAppraisalValue = false)
         {
             using var scope = _root.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
@@ -209,6 +229,13 @@ public class MeetingRouteBackReturnFlowTests
             db.Committees.AddRange(withMeeting, committee, sub);
 
             var schemaJson = LoadAppraisalSchemaJson();
+            if (tweakSchema is not null)
+            {
+                var node = System.Text.Json.Nodes.JsonNode.Parse(schemaJson)!;
+                tweakSchema(node);
+                schemaJson = node.ToJsonString();
+            }
+
             var definition = WorkflowDefinition.Create("Collateral Appraisal Workflow", "flow", schemaJson,
                 "Appraisal", "tester");
             var version = WorkflowDefinitionVersion.Create(definition.Id, 1, definition.Name, "flow", schemaJson,
@@ -237,11 +264,13 @@ public class MeetingRouteBackReturnFlowTests
                 {
                     ["appraisalId"] = _appraisalId.ToString(),
                     ["appraisalNumber"] = "APR-1",
-                    ["appraisalValue"] = appraisalValue,
                     ["facilityLimit"] = 50_000_000m,
                     ["assignmentType"] = "Internal",
                     ["isOfflineExternal"] = false
-                });
+                }.Concat(omitAppraisalValue
+                    ? []
+                    : [KeyValuePair.Create("appraisalValue", (object)appraisalValue)])
+                    .ToDictionary(kv => kv.Key, kv => kv.Value));
             await persistence.SaveWorkflowInstanceAsync(instance);
             _instanceId = instance.Id;
         }
@@ -249,7 +278,14 @@ public class MeetingRouteBackReturnFlowTests
         // -- Steps (each = one request = one scope) -----------------------------------------------
 
         /// <summary>Executes the real tier switch (optionally after a rework changed the value).</summary>
-        public async Task<WorkflowInstance> RunFromSwitchAsync(decimal? reworkedValue = null)
+        public Task<WorkflowInstance> RunFromSwitchAsync(decimal? reworkedValue = null) =>
+            RunFromAsync("approval-tier-switch", reworkedValue);
+
+        /// <summary>Parks the instance at the (human) verification step, optionally after a rework changed the value.</summary>
+        public Task<WorkflowInstance> ParkAtVerificationAsync(decimal? reworkedValue = null) =>
+            RunFromAsync("int-appraisal-verification", reworkedValue);
+
+        private async Task<WorkflowInstance> RunFromAsync(string activityId, decimal? reworkedValue)
         {
             using var scope = _root.CreateScope();
             var persistence = scope.ServiceProvider.GetRequiredService<IWorkflowPersistenceService>();
@@ -266,7 +302,7 @@ public class MeetingRouteBackReturnFlowTests
             }
 
             var result = await scope.ServiceProvider.GetRequiredService<WorkflowEngine>().ExecuteWorkflowAsync(
-                schema, instance, schema.Activities.Single(a => a.Id == "approval-tier-switch"));
+                schema, instance, schema.Activities.Single(a => a.Id == activityId));
             result.Status.Should().NotBe(WorkflowExecutionStatus.Failed, result.ErrorMessage);
             return await LoadInstanceAsync();
         }
@@ -283,6 +319,131 @@ public class MeetingRouteBackReturnFlowTests
             meeting.CutOff(queued, [], DateTime.Now);
             meeting.SendInvitation(DateTime.Now);
             await db.SaveChangesAsync();
+        }
+
+        /// <summary>Parks the instance at the (human) execution step.</summary>
+        public Task<WorkflowInstance> RunFromExecutionAsync() => RunFromAsync("int-appraisal-execution", null);
+
+        /// <summary>Completes any parked human step through the real engine.</summary>
+        public async Task<WorkflowInstance> CompleteAsync(string activityId, Dictionary<string, object> input)
+        {
+            using var scope = _root.CreateScope();
+            var result = await scope.ServiceProvider.GetRequiredService<WorkflowEngine>().ResumeWorkflowAsync(
+                _instanceId, activityId, "someone", input);
+            result.Status.Should().NotBe(WorkflowExecutionStatus.Failed, result.ErrorMessage);
+            return await LoadInstanceAsync();
+        }
+
+        /// <summary>Runs the real approval activity with a stored pick, as if verification had left it there.</summary>
+        public async Task<WorkflowInstance> RunApprovalWithPickAsync(ApprovalTierOverride pick)
+        {
+            using var scope = _root.CreateScope();
+            var persistence = scope.ServiceProvider.GetRequiredService<IWorkflowPersistenceService>();
+            var instance = await persistence.GetWorkflowInstanceAsync(_instanceId)
+                           ?? throw new InvalidOperationException("instance missing");
+            var schema = (await persistence.GetSchemaByVersionIdAsync(_versionId))!;
+            instance.UpdateVariables(new Dictionary<string, object> { [ApprovalTierRule.OverrideVariable] = pick });
+            var result = await scope.ServiceProvider.GetRequiredService<WorkflowEngine>().ExecuteWorkflowAsync(
+                schema, instance, schema.Activities.Single(a => a.Id == "pending-approval"));
+            result.Status.Should().NotBe(WorkflowExecutionStatus.Failed, result.ErrorMessage);
+            return await LoadInstanceAsync();
+        }
+
+        public async Task SetStatusAsync(WorkflowStatus status)
+        {
+            using var scope = _root.CreateScope();
+            var persistence = scope.ServiceProvider.GetRequiredService<IWorkflowPersistenceService>();
+            var instance = await persistence.GetWorkflowInstanceAsync(_instanceId)
+                           ?? throw new InvalidOperationException("instance missing");
+            instance.UpdateStatus(status, "test");
+            await persistence.UpdateWorkflowInstanceAsync(instance);
+        }
+
+        public async Task SetVariableAsync(string key, object value)
+        {
+            using var scope = _root.CreateScope();
+            var persistence = scope.ServiceProvider.GetRequiredService<IWorkflowPersistenceService>();
+            var instance = await persistence.GetWorkflowInstanceAsync(_instanceId)
+                           ?? throw new InvalidOperationException("instance missing");
+            instance.UpdateVariables(new Dictionary<string, object> { [key] = value });
+            await persistence.UpdateWorkflowInstanceAsync(instance);
+        }
+
+        /// <summary>Cancels the instance, leaving its queue row behind (a stale row).</summary>
+        public async Task CancelInstanceAsync()
+        {
+            using var scope = _root.CreateScope();
+            var persistence = scope.ServiceProvider.GetRequiredService<IWorkflowPersistenceService>();
+            var instance = await persistence.GetWorkflowInstanceAsync(_instanceId)
+                           ?? throw new InvalidOperationException("instance missing");
+            instance.UpdateStatus(WorkflowStatus.Cancelled, "test");
+            await persistence.UpdateWorkflowInstanceAsync(instance);
+        }
+
+        /// <summary>Schedules the meeting to have started already.</summary>
+        public async Task StartMeetingInThePastAsync()
+        {
+            using var scope = _root.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+            var meeting = await db.Meetings.SingleAsync(m => m.Id == _meetingId);
+            meeting.SetSchedule(DateTime.Now.AddHours(-2), DateTime.Now.AddHours(-1), null, DateTime.Now.AddDays(-1));
+            await db.SaveChangesAsync();
+        }
+
+        /// <summary>Cut-off only: the meeting stays New (no invitation sent yet).</summary>
+        public async Task CutOffAsync()
+        {
+            using var scope = _root.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+            var meeting = await db.Meetings.Include(m => m.Items).Include(m => m.Members)
+                .SingleAsync(m => m.Id == _meetingId);
+            var queued = await db.MeetingQueueItems.Where(q => q.AppraisalId == _appraisalId).ToListAsync();
+            meeting.CutOff(queued, [], DateTime.Now);
+            await db.SaveChangesAsync();
+        }
+
+        /// <summary>The verifier completes the (parked) verification step; real engine, real validation.</summary>
+        public async Task<WorkflowInstance> CompleteVerificationAsync(
+            Dictionary<string, object> input, string decision = "P")
+        {
+            using var scope = _root.CreateScope();
+            input["decisionTaken"] = decision;
+            var result = await scope.ServiceProvider.GetRequiredService<WorkflowEngine>().ResumeWorkflowAsync(
+                _instanceId, "int-appraisal-verification", "verifier", input);
+            result.Status.Should().NotBe(WorkflowExecutionStatus.Failed, result.ErrorMessage);
+            LastStagedInput = result.StagedInput;
+            return await LoadInstanceAsync();
+        }
+
+        /// <summary>The input the verification step actually received (what the completion event carries).</summary>
+        public Dictionary<string, object>? LastStagedInput { get; private set; }
+
+        public async Task RouteBackFromQueueAsync(string reason = "needs rework")
+        {
+            using var scope = _root.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<RouteBackQueueItemCommandHandler>()
+                .Handle(new RouteBackQueueItemCommand(_appraisalId, reason), CancellationToken.None);
+        }
+
+        public async Task<ApprovalTierCriterionDto> GetCriterionAsync()
+        {
+            using var scope = _root.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<GetApprovalTierCriterionQueryHandler>()
+                .Handle(new GetApprovalTierCriterionQuery(_instanceId), CancellationToken.None);
+        }
+
+        public async Task<List<MeetingQueueItem>> LoadQueueRowsAsync()
+        {
+            using var scope = _root.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<WorkflowDbContext>().MeetingQueueItems
+                .AsNoTracking().Where(q => q.AppraisalId == _appraisalId).ToListAsync();
+        }
+
+        public async Task<Meeting> LoadMeetingWithItemsAsync()
+        {
+            using var scope = _root.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<WorkflowDbContext>().Meetings
+                .AsNoTracking().Include(m => m.Items).SingleAsync(m => m.Id == _meetingId);
         }
 
         public async Task SecretaryRoutesBackAsync()
@@ -453,5 +614,18 @@ public class MeetingRouteBackReturnFlowTests
         protected override Task<ActivityResult> ExecuteActivityAsync(
             ActivityContext context, CancellationToken cancellationToken = default) =>
             Task.FromResult(ActivityResult.Pending(new Dictionary<string, object>()));
+
+        // What TaskActivity's decisionConditions do for the verification step: P -> proceed, R -> route_back.
+        protected override Task<ActivityResult> ResumeActivityAsync(
+            ActivityContext context, Dictionary<string, object> resumeInput,
+            CancellationToken cancellationToken = default)
+        {
+            // What TaskActivity is handed: it prefixes these keys into the execution's OutputData and
+            // turns `comments` into the completed task's Remark.
+            var output = new Dictionary<string, object> { ["test_resumeInput"] = JsonSerializer.Serialize(resumeInput) };
+            if (resumeInput.TryGetValue("decisionTaken", out var taken))
+                output["decision"] = taken?.ToString() switch { "P" => "proceed", "R" => "route_back", var d => d ?? "" };
+            return Task.FromResult(ActivityResult.Success(output));
+        }
     }
 }

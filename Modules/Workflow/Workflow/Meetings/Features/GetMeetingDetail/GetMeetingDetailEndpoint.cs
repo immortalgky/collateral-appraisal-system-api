@@ -103,7 +103,15 @@ public record MeetingItemDto(
     DateTime AddedAt,
     string CustomerName,
     string AppraisalStaff,
-    decimal? AppraisedValue)
+    decimal? AppraisedValue,
+    // Non-null CriterionTier = the verifier chose a tier above the one the value alone would pick.
+    int? CriterionTier,
+    string? OverrideReason,
+    string? OverriddenBy,
+    string? OverriddenByName,
+    DateTime? OverriddenAt,
+    // Where a route back lands: "Offline" | "External" | "Internal" (null when unknown).
+    string? RouteBackTarget)
 {
     /// <summary>
     /// Individual approver votes for this appraisal's CURRENT approval round only, oldest first.
@@ -187,7 +195,10 @@ public class GetMeetingDetailQueryHandler(
                                ActivityId, Kind, a.AppraisalType, AcknowledgementGroup,
                                ItemDecision, DecisionAt, DecisionBy, DecisionReason, AddedAt,
                                c.Name AS CustomerName, u.FirstName + ' ' + u.LastName AS AppraisalStaff,
-                               v.AppraisedValue
+                               v.AppraisedValue,
+                               qi.CriterionTier, qi.OverrideReason, qi.OverriddenBy,
+                               ou.FirstName + ' ' + ou.LastName AS OverriddenByName, qi.OverriddenAt,
+                               rb.RouteBackTarget
                            FROM workflow.MeetingItems m
                                INNER JOIN appraisal.Appraisals a ON a.Id = m.AppraisalId
                                CROSS APPLY (SELECT TOP 1 Name
@@ -199,6 +210,21 @@ public class GetMeetingDetailQueryHandler(
                                             ORDER BY AssignedAt DESC, CreatedAt DESC) AA
                                LEFT JOIN auth.AspNetUsers u ON u.UserName = aa.InternalAppraiserId
                                LEFT JOIN appraisal.ValuationAnalyses v ON v.AppraisalId = a.Id
+                               -- Newest queue row of this appraisal on this meeting (TOP 1: a re-queued item
+                               -- can have more than one over time), for the verifier's tier-override stamp.
+                               OUTER APPLY (SELECT TOP 1 CriterionTier, OverrideReason, OverriddenBy, OverriddenAt
+                                            FROM workflow.MeetingQueueItems
+                                            WHERE AppraisalId = m.AppraisalId AND MeetingId = m.MeetingId
+                                            ORDER BY EnqueuedAt DESC, Id DESC) qi
+                               LEFT JOIN auth.AspNetUsers ou ON ou.UserName = qi.OverriddenBy
+                               -- Same order as the pending-meeting route_back transitions.
+                               OUTER APPLY (SELECT CASE
+                                                WHEN LOWER(JSON_VALUE(wi.Variables, '$.isOfflineExternal')) = 'true' THEN 'Offline'
+                                                WHEN JSON_VALUE(wi.Variables, '$.assignmentType') = 'External' THEN 'External'
+                                                WHEN JSON_VALUE(wi.Variables, '$.assignmentType') = 'Internal' THEN 'Internal'
+                                            END AS RouteBackTarget
+                                            FROM workflow.WorkflowInstances wi
+                                            WHERE wi.Id = m.WorkflowInstanceId) rb
                                WHERE MeetingId = @Id
                                ORDER BY a.AppraisalNumber
 

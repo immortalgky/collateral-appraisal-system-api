@@ -126,6 +126,10 @@ public static class WorkflowModule
         // Core execution engine - orchestration responsibilities
         services.AddScoped<IWorkflowEngine, WorkflowEngine>();
 
+        // Engine extension points (registration order = run order; the two implementations do not interact)
+        services.AddScoped<IResumeInputHook, ApprovalTierInputHook>();
+        services.AddScoped<INextActivityRedirector, MeetingRedirector>();
+
         // Service layer - thin coordination layer 
         services.AddScoped<IWorkflowService, WorkflowService>();
 
