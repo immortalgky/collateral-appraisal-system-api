@@ -1442,6 +1442,10 @@ namespace Workflow.Infrastructure.Migrations
                     b.Property<DateTime>("AddedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("AgendaOverride")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<Guid>("AppraisalId")
                         .HasColumnType("uniqueidentifier");
 

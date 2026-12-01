@@ -69,7 +69,7 @@ public sealed class MeetingMinuteDataProvider(
             SELECT
                 mi.AppraisalId,
                 mi.Kind,
-                a.AppraisalType,
+                COALESCE(mi.AgendaOverride, a.AppraisalType) AS AppraisalType, -- effective agenda
                 mi.AcknowledgementGroup,
                 mi.FacilityLimit,
                 c.Name AS CustomerName,

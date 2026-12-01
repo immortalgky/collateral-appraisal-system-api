@@ -26,6 +26,12 @@ public class MeetingItem : Entity<Guid>
     /// <summary>Appraisal type captured at cut-off (e.g. "New", "ReAppraisal").</summary>
     public string? AppraisalType { get; private set; }
 
+    /// <summary>
+    /// Secretary's per-meeting agenda choice for a Decision item (an AppraisalType key:
+    /// New | ReAppraisal | Progressive | PreAppraisal). Null = the agenda derived from the appraisal's own type.
+    /// </summary>
+    public string? AgendaOverride { get; private set; }
+
     /// <summary>Only populated for Acknowledgement items (e.g. "Group1", "UrgentGroup2").</summary>
     public string? AcknowledgementGroup { get; private set; }
 
@@ -117,6 +123,8 @@ public class MeetingItem : Entity<Guid>
         DecisionBy = actor;
         DecisionReason = reason;
     }
+
+    internal void SetAgendaOverride(string? agenda) => AgendaOverride = agenda;
 
     /// <summary>
     /// Reinstates a routed-back Decision item back to Pending so it can be reconsidered
