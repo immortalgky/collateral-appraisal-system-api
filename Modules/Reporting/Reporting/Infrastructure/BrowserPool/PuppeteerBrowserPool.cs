@@ -38,6 +38,7 @@ public sealed class PuppeteerBrowserPool : IBrowserPool, IHostedService, IAsyncD
     // and a flag so a launch that completes mid-shutdown closes itself instead of leaking.
     private Task? _warmupTask;
     private volatile bool _disposed;
+    private int _disposeState; // DisposeAsync is reached via StopAsync and the container; run it once
 
     public PuppeteerBrowserPool(
         IOptions<ReportingConfiguration> options,
@@ -162,6 +163,7 @@ public sealed class PuppeteerBrowserPool : IBrowserPool, IHostedService, IAsyncD
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposeState, 1) == 1) return;
         _disposed = true;
 
         // Wait (bounded) for any in-flight background warmup so it can't assign a browser
@@ -173,12 +175,12 @@ public sealed class PuppeteerBrowserPool : IBrowserPool, IHostedService, IAsyncD
             catch { /* timeout or warmup error — safe to proceed */ }
         }
 
-        if (_browser is not null)
+        var browser = Interlocked.Exchange(ref _browser, null);
+        if (browser is not null)
         {
-            try { await _browser.CloseAsync(); }
+            try { await browser.CloseAsync(); }
             catch { /* best-effort */ }
-            _browser.Dispose();
-            _browser = null;
+            browser.Dispose();
         }
         _pageSemaphore.Dispose();
         _launchLock.Dispose();

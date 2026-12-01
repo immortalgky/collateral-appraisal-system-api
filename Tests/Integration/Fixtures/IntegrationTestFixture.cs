@@ -50,11 +50,8 @@ public class IntegrationTestFixture : IAsyncLifetime
 
     /// <summary>
     /// Shared for the whole "Integration" collection, like the two factories above — never
-    /// explicitly disposed (same as them). A [Theory] over several 403 cases that instead created and
-    /// `await using`-disposed a FRESH WebApplicationFactory per case hit a real, intermittent
-    /// NullReferenceException out of Reporting's PuppeteerBrowserPool.DisposeAsync (every
-    /// WebApplicationFactory&lt;Program&gt; boots one); a single long-lived instance whose HttpClient is
-    /// created fresh per call (CreateClient() reuses the same host) avoids that teardown path entirely.
+    /// explicitly disposed (same as them). Kept shared because booting a host per [Theory] case is slower;
+    /// PuppeteerBrowserPool.DisposeAsync now runs once and is race-safe, so teardown no longer throws.
     /// </summary>
     public ViewOnlyFailedMessagePermissionWebApplicationFactory ViewOnlyFailedMessagePermissionWebApplicationFactory
     {
