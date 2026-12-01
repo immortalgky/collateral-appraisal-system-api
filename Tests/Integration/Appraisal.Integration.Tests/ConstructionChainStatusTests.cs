@@ -150,6 +150,8 @@ public class ConstructionChainStatusTests(IntegrationTestFixture fixture)
 
         Assert.Equal(ConstructionChainStatuses.InProgress, pickedCi!.Selected.Status);
         Assert.Equal(6.75m, pickedCi.Selected.ProgressPct);
+        Assert.Equal(1, pickedCi.Selected.InspectionNumber);
+        Assert.Null(pickedReappraisal.Selected.InspectionNumber);          // a reappraisal has no round of its own
         Assert.Equal(ci.Id, pickedCi.Construction.SourceAppraisalId);
         Assert.Null(pickedCi.LatestAppraisal!.ProgressPct);                // the reappraisal holds none
     }
@@ -168,6 +170,19 @@ public class ConstructionChainStatusTests(IntegrationTestFixture fixture)
         Assert.Equal(100m, result.Selected.ProgressPct);
         Assert.Equal(reappraisal.Id, result.LatestAppraisal!.AppraisalId);
         Assert.Equal(40m, result.LatestAppraisal.ProgressPct);
+    }
+
+    [Fact]
+    public async Task The_selected_round_is_read_from_the_pick_even_when_it_is_still_in_flight()
+    {
+        using var scope = CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppraisalDbContext>();
+        var ci1 = await SeedAsync(db, AppraisalTypes.Progressive, "06", null, T0, summaryCurrentPct: 30m, inspectionNumber: 1);
+        var inFlight = await SeedAsync(db, AppraisalTypes.Progressive, "06", ci1.Id, null, inspectionNumber: 2);
+
+        var result = await StatusOf(scope, inFlight.Id);
+
+        Assert.Equal(2, result!.Selected.InspectionNumber);   // not in the completed list, so only the pick itself can say
     }
 
     [Fact]

@@ -249,7 +249,7 @@ public class PriorAppraisalSubmissionGuardTests
         OpenInspectionRequestRef? open = null) =>
         new(PriorId,
             construction ?? new ConstructionChainProgress(ConstructionChainStatuses.InProgress, 40m, null, null, null, null),
-            new ConstructionSelectedProgress(ConstructionChainStatuses.NoData, null),
+            new ConstructionSelectedProgress(ConstructionChainStatuses.NoData, null, null),
             later, open, null, blockReason);
 
     [Theory]
