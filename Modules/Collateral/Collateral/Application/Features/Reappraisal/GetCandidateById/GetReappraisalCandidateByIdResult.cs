@@ -139,7 +139,8 @@ public class BlockUnitInfo
     /// <summary><c>Ticket</c>, <c>CollateralName</c> or <c>CollateralAddress</c>; NULL when none matched.</summary>
     public string? MatchedBy { get; set; }
     public string? TowerName { get; set; }
-    public int? Floor { get; set; }
+    public string? FloorNumber { get; set; }
+    public int? FloorLevel { get; set; }
     public string? RoomNumber { get; set; }
     public string? CondoRegistrationNumber { get; set; }
     public decimal? UsableArea { get; set; }

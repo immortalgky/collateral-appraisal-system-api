@@ -4,7 +4,7 @@ namespace Appraisal.Domain.Projects;
 
 /// <summary>
 /// Superset of CondoUnit + VillageUnit.
-/// Condo-side fields (Floor, TowerName, RoomNumber, CondoRegistrationNumber, ProjectTowerId) are
+/// Condo-side fields (FloorNumber, FloorLevel, TowerName, RoomNumber, CondoRegistrationNumber, ProjectTowerId) are
 /// nullable and only populated for Condo projects.
 /// LB-side fields (PlotNumber, HouseNumber, NumberOfFloors, LandArea) are nullable and only
 /// populated for LandAndBuilding projects.
@@ -26,7 +26,21 @@ public class ProjectUnit : Entity<Guid>
     public decimal? SellingPrice { get; private set; }
 
     // ----- Condo-Side Fields (nullable) -----
-    public int? Floor { get; private set; }
+    /// <summary>Floor name as shown and printed, e.g. "12A". Display only.</summary>
+    public string? FloorNumber { get; private set; }
+
+    /// <summary>Real storey count used only by the floor-increment calculation (e.g. 13 for "12A").</summary>
+    public int? FloorLevel { get; private set; }
+
+    /// <summary>
+    /// One-line floor text for diffs: the name alone when it equals the level or there is no level
+    /// ("12", "12A"), otherwise "name (level)" ("12A (13)"). Null when there is no name.
+    /// </summary>
+    public static string? FormatFloor(string? floorNumber, int? floorLevel) =>
+        floorNumber is null || floorLevel is null
+        || floorNumber == floorLevel.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            ? floorNumber
+            : $"{floorNumber} ({floorLevel})";
     public string? TowerName { get; private set; }
     public string? CondoRegistrationNumber { get; private set; }
     public string? RoomNumber { get; private set; }
@@ -60,7 +74,8 @@ public class ProjectUnit : Entity<Guid>
         Guid projectId,
         Guid uploadBatchId,
         int sequenceNumber,
-        int? floor = null,
+        string? floorNumber = null,
+        int? floorLevel = null,
         string? towerName = null,
         string? condoRegistrationNumber = null,
         string? roomNumber = null,
@@ -74,7 +89,8 @@ public class ProjectUnit : Entity<Guid>
             ProjectId = projectId,
             UploadBatchId = uploadBatchId,
             SequenceNumber = sequenceNumber,
-            Floor = floor,
+            FloorNumber = floorNumber,
+            FloorLevel = floorLevel,
             TowerName = towerName,
             CondoRegistrationNumber = condoRegistrationNumber,
             RoomNumber = roomNumber,
@@ -201,7 +217,8 @@ public class ProjectUnit : Entity<Guid>
 
         if (projectType == ProjectType.Condo)
         {
-            Floor = incoming.Floor;
+            FloorNumber = incoming.FloorNumber;
+            FloorLevel = incoming.FloorLevel;
         }
         else
         {

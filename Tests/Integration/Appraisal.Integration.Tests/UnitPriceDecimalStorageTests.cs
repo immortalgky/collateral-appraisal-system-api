@@ -37,7 +37,7 @@ public class UnitPriceDecimalStorageTests(IntegrationTestFixture fixture)
             await db.SaveChangesAsync(Ct);
 
             var project = Project.Create(appraisal.Id, ProjectType.Condo, projectName: "Decimal Test");
-            var unit = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, 1, "A", "9/1", "101", null, 30m, 1m);
+            var unit = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, "1", 1, "A", "9/1", "101", null, 30m, 1m);
             project.ImportUnits("units.xlsx", null, [unit]);
             db.Projects.Add(project);
 

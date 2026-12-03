@@ -178,7 +178,7 @@ end -}}
   <thead><tr><th style="width:30px;">ลำดับ</th><th style="width:30px;">ชั้นที่</th><th style="width:40px;">อาคาร</th><th style="width:52px;">ห้องชุดเลขที่</th><th>แบบห้องชุด</th><th style="width:44px;">ห้องชุด</th><th style="width:48px;">พื้นที่ใช้สอย<br/>(ตร.ม.)</th><th style="width:66px;">ราคาขาย<br/>โครงการ (บาท)</th><th style="width:66px;">ราคาประเมิน<br/>(บาท)</th><th style="width:58px;">ราคา/ตร.ม.<br/>(บาท)</th><th style="width:66px;">ราคาบังคับขาย<br/>(บาท)</th><th style="width:66px;">มูลค่าประกัน<br/>อัคคีภัย (บาท)</th></tr></thead>
   <tbody>
     {{ for u in blk.condo_units }}
-    <tr><td class="c">{{ u.sequence }}</td><td class="c">{{ u.floor }}</td><td class="c">{{ u.tower_name }}</td><td class="c">{{ u.condo_registration_number }}</td><td class="c">{{ u.model_type }}</td><td class="c">{{ u.room_number }}</td><td class="c">{{ f2 u.usable_area }}</td><td class="r">{{ f0 u.selling_price }}</td><td class="r">{{ f0 u.appraisal_value }}</td><td class="r">{{ f2 u.price_per_sqm }}</td><td class="r">{{ f0 u.forced_sale_value }}</td><td class="r">{{ f0 u.coverage_amount }}</td></tr>
+    <tr><td class="c">{{ u.sequence }}</td><td class="c">{{ u.floor_number }}</td><td class="c">{{ u.tower_name }}</td><td class="c">{{ u.condo_registration_number }}</td><td class="c">{{ u.model_type }}</td><td class="c">{{ u.room_number }}</td><td class="c">{{ f2 u.usable_area }}</td><td class="r">{{ f0 u.selling_price }}</td><td class="r">{{ f0 u.appraisal_value }}</td><td class="r">{{ f2 u.price_per_sqm }}</td><td class="r">{{ f0 u.forced_sale_value }}</td><td class="r">{{ f0 u.coverage_amount }}</td></tr>
     {{ end }}
   </tbody>
 </table>

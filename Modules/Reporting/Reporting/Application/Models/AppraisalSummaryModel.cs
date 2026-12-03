@@ -985,7 +985,7 @@ public sealed class BlockBuildingUnitRow
 public sealed class BlockCondoUnitRow
 {
     public int Sequence { get; init; }
-    public int? Floor { get; init; }
+    public string? FloorNumber { get; init; }
     public string? TowerName { get; init; }
 
     /// <summary>ห้องชุดเลขที่ (field 54) — the condo registration number on the unit title.</summary>

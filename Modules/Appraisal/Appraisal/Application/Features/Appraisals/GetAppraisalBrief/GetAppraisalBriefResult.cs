@@ -526,8 +526,8 @@ public record BriefTower(
     int? NumberOfUnits,
     IReadOnlyList<BriefTowerFloor> Floors);
 
-/// <summary>Units on one floor of a tower. <see cref="Floor"/> is null for units uploaded without one.</summary>
-public record BriefTowerFloor(int? Floor, int Units, int SoldUnits);
+/// <summary>Units on one floor of a tower. <see cref="FloorLevel"/> is the real storey count (not the printed floor name) and is null for units uploaded without one.</summary>
+public record BriefTowerFloor(int? FloorLevel, int Units, int SoldUnits);
 
 /// <summary>
 /// The project a block appraisal values.
