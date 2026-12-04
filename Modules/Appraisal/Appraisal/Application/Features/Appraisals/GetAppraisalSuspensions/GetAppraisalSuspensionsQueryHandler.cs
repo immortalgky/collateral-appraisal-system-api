@@ -10,7 +10,13 @@ public class GetAppraisalSuspensionsQueryHandler(ISqlConnectionFactory connectio
 
     private const string WhereSql = """
                                     WHERE ap.IsDeleted = 0 AND ap.Status = 'Completed'
-                                      AND (@Pattern IS NULL OR ap.AppraisalNumber LIKE @Pattern ESCAPE '\')
+                                      AND (@Pattern IS NULL
+                                           OR ap.AppraisalNumber LIKE @Pattern ESCAPE '\'
+                                           -- Any customer on the request, not only the first one the row shows.
+                                           OR EXISTS (SELECT 1
+                                                      FROM request.RequestCustomers rc
+                                                      WHERE rc.RequestId = ap.RequestId
+                                                        AND rc.Name LIKE @Pattern ESCAPE '\'))
                                       AND (@Suspended IS NULL OR ap.IsSuspended = @Suspended)
                                     """;
 
@@ -48,17 +54,17 @@ public class GetAppraisalSuspensionsQueryHandler(ISqlConnectionFactory connectio
     {
         var pageNumber = Math.Max(query.Pagination.PageNumber, 0);
         var pageSize = Math.Clamp(query.Pagination.PageSize, 1, MaxPageSize);
-        var appraisalNumber = query.AppraisalNumber?.Trim();
-        var hasNumber = !string.IsNullOrEmpty(appraisalNumber);
+        var search = query.Search?.Trim();
+        var hasSearch = !string.IsNullOrEmpty(search);
 
-        // All / Active without a number would list nearly every Completed appraisal.
-        if (!hasNumber && query.Status != SuspensionFilter.Suspended)
+        // All / Active without a search would list nearly every Completed appraisal.
+        if (!hasSearch && query.Status != SuspensionFilter.Suspended)
             return new PaginatedResult<AppraisalSuspensionRow>([], 0, pageNumber, pageSize);
 
         var parameters = new
         {
             // User text only travels as @Pattern, with its LIKE wildcards escaped.
-            Pattern = hasNumber ? "%" + EscapeLike(appraisalNumber!) + "%" : null,
+            Pattern = hasSearch ? "%" + EscapeLike(search!) + "%" : null,
             Suspended = query.Status switch
             {
                 SuspensionFilter.Suspended => true,
