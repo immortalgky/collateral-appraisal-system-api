@@ -57,9 +57,9 @@
     {{ if model.machine_section }}{{ toc 'รายละเอียดเครื่องจักร' 'machine' }}{{ end }}
     {{ if model.comparison_sections.size > 0 }}{{ toc 'ข้อมูลตลาดเปรียบเทียบ' 'comparison' }}{{ end }}
     {{ if model.wqs_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธี WQS' 'wqs' }}{{ end }}
-    {{ if model.sale_grid_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีเปรียบเทียบข้อมูลตลาด (Sale Grid)' 'salegrid' }}{{ end }}
-    {{ if model.cost_machine_sections.size > 0 }}{{ toc 'การประเมินเครื่องจักรด้วยวิธีต้นทุน' 'costmachine' }}{{ end }}
-    {{ if model.income_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีรายได้' 'income' }}{{ end }}
+    {{ if model.sale_grid_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีเปรียบเทียบราคาตลาด (Sale Grid)' 'salegrid' }}{{ end }}
+    {{ if model.cost_machine_sections.size > 0 }}{{ toc 'การประเมินเครื่องจักรด้วยวิธีคิดจากต้นทุน' 'costmachine' }}{{ end }}
+    {{ if model.income_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีพิจารณาจากรายได้' 'income' }}{{ end }}
     {{ if model.profit_rent_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีกำไรจากค่าเช่า' 'profitrent' }}{{ end }}
     {{ if model.leasehold_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีสิทธิการเช่า' 'leasehold' }}{{ end }}
     {{ if model.hypothesis_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีสมมติฐาน' 'hypothesis' }}{{ end }}

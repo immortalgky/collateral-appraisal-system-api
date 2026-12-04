@@ -22,8 +22,8 @@ public class BlockBookComparisonTests
         BlockLetterFacts.Apply(model, 13.789799m, 100.511956m, types);
 
         model.Gps.Should().Be("N 13.789799 E 100.511956");
-        model.PriceMethod.Should().Be("วิธีเปรียบเทียบราคาตลาด, วิธีต้นทุน");
-        model.ApproachMethodsText.Should().Be("วิธีเปรียบเทียบตลาด (Market Approach) และวิธีต้นทุน (Cost Approach)");
+        model.PriceMethod.Should().Be("วิธีเปรียบเทียบราคาตลาด, วิธีคิดจากต้นทุน");
+        model.ApproachMethodsText.Should().Be("วิธีเปรียบเทียบราคาตลาด (Market Approach) และวิธีคิดจากต้นทุน (Cost Approach)");
     }
 
     [Fact]
@@ -35,10 +35,10 @@ public class BlockBookComparisonTests
         empty.PriceMethod.Should().BeNull();
         empty.ApproachMethodsText.Should().BeNull();
 
-        var filled = new AppraisalSummaryModel { Gps = "N 1.000000 E 2.000000", PriceMethod = "วิธีรายได้" };
+        var filled = new AppraisalSummaryModel { Gps = "N 1.000000 E 2.000000", PriceMethod = "วิธีพิจารณาจากรายได้" };
         BlockLetterFacts.Apply(filled, 13m, 100m, ["Market"]);
         filled.Gps.Should().Be("N 1.000000 E 2.000000");
-        filled.PriceMethod.Should().Be("วิธีรายได้");
+        filled.PriceMethod.Should().Be("วิธีพิจารณาจากรายได้");
     }
 
     // ── Section 7: the subject column of a model ──────────────────────────────────

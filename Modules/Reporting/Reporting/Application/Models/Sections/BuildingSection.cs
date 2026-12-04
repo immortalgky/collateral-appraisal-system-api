@@ -6,7 +6,7 @@ namespace Reporting.Application.Models.Sections;
 /// Covers three visual blocks on the printed form:
 ///   1. รายละเอียดสิ่งปลูกสร้าง — key/value header attributes.
 ///   2. โครงสร้างของอาคาร — structural component attributes.
-///   3. รายการประเมินทรัพย์สินโดยวิธีต้นทุน — cost/depreciation table with totals.
+///   3. รายการประเมินทรัพย์สินโดยวิธีคิดจากต้นทุน — cost/depreciation table with totals.
 ///
 /// All properties are nullable; absent data renders as a blank line rather than throwing.
 /// Structure fields that store multi-select codes are flattened to a single display string
@@ -130,10 +130,10 @@ public sealed class BuildingSection
     /// </summary>
     public bool CostIsReference { get; init; }
 
-    /// <summary>มูลค่าวิธีต้นทุนของกลุ่ม — PricingAnalysisApproaches.ApproachValue of the Cost approach (selected or not).</summary>
+    /// <summary>มูลค่าวิธีคิดจากต้นทุนของกลุ่ม — PricingAnalysisApproaches.ApproachValue of the Cost approach (selected or not).</summary>
     public decimal? CostApproachValue { get; init; }
 
-    /// <summary>ที่ดิน (วิธีต้นทุน) — the Cost approach's selected Land-role method value.</summary>
+    /// <summary>ที่ดิน (วิธีคิดจากต้นทุน) — the Cost approach's selected Land-role method value.</summary>
     public decimal? CostLandValue { get; init; }
 
     /// <summary>หมายเหตุและสมมติฐาน of the group's BuildingCost method (PricingAnalysisMethods.Remark); null when blank.</summary>
@@ -254,7 +254,7 @@ public sealed class BuildingSection
     // ── Block 3: Cost / depreciation table ──────────────────────────────────────
 
     /// <summary>
-    /// Rows in the "รายการประเมินทรัพย์สินโดยวิธีต้นทุน" cost table.
+    /// Rows in the "รายการประเมินทรัพย์สินโดยวิธีคิดจากต้นทุน" cost table.
     /// Source: appraisal.BuildingDepreciationDetails (FK: BuildingAppraisalDetailId).
     /// </summary>
     public IReadOnlyList<BuildingCostRow> CostRows { get; init; } = [];
@@ -279,7 +279,7 @@ public sealed class BuildingSection
 }
 
 /// <summary>
-/// One row in the cost / depreciation table (รายการประเมินทรัพย์สินโดยวิธีต้นทุน).
+/// One row in the cost / depreciation table (รายการประเมินทรัพย์สินโดยวิธีคิดจากต้นทุน).
 /// Source: appraisal.BuildingDepreciationDetails.
 /// </summary>
 public sealed class BuildingCostRow

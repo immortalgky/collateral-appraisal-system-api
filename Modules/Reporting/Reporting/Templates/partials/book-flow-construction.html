@@ -63,7 +63,7 @@
 {{ include 'partials/book-building-block' }}
 {{ end }}
 {{ cost_dev = []; for b in model.all_buildings }}{{ if b.is_development_only && b.cost_rows.size > 0 }}{{ cost_dev = cost_dev | array.add b }}{{ end }}{{ end }}
-{{ if cost_dev.size > 0 }}<div class="vk-sub">รายการประเมินทรัพย์สินโดยวิธีต้นทุน</div><div class="vm">{{ cost_blds = []; cost_total = null; include 'partials/book-building-cost' }}</div>{{ end }}
+{{ if cost_dev.size > 0 }}<div class="vk-sub">รายการประเมินทรัพย์สินโดยวิธีคิดจากต้นทุน</div><div class="vm">{{ cost_blds = []; cost_total = null; include 'partials/book-building-cost' }}</div>{{ end }}
 {{ dev_items = model.all_development_items; dev_photos = model.all_development_photos; include 'partials/book-development' }}
 </div>
 
