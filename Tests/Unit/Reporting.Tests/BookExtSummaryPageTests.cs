@@ -33,7 +33,7 @@ public class BookExtSummaryPageTests
         IsExternal = true, BodyType = "standard", CustomerName = "นายลูกค้า ตัวอย่าง", AppraisalDate = new DateTime(2026, 10, 28), AppraisalPurpose = "เพื่อพิจารณาสินเชื่อ",
         AppraisalCriteria = "เพื่อทราบมูลค่าตลาด", PropertyTypeSummary = "ที่ดินพร้อมสิ่งปลูกสร้าง จำนวน 1 รายการ บนที่ดิน", LocationText = "ตั้งอยู่เลขที่ 1 ตำบลตัวอย่าง",
         TitleDeedGroups = "โฉนดที่ดินเลขที่ 12345", TotalTitleDeeds = 1, LandAreaWords = "1 ไร่ 0 งาน 0 ตารางวา (หรือ 400 ตารางวา)", LandOwner = "นายเอ", BuildingOwner = "นายเอ", CondoOwner = "นายบี",
-        ObligationMortgage = "ไม่มี", ObligationOthers = "ไม่มี", EvictionText = "ไม่มี", CityPlan = "พื้นที่สีเหลือง", ApproachMethodsText = "วิธีต้นทุน (Cost Approach)",
+        ObligationMortgage = "ไม่มี", ObligationOthers = "ไม่มี", EvictionText = "ไม่มี", CityPlan = "พื้นที่สีเหลือง", ApproachMethodsText = "วิธีคิดจากต้นทุน (Cost Approach)",
         CollateralValue = 12_450_000m, ForcedSaleValue = 8_715_000m, ForceSaleRate = 70m, BuildingCoverageAmount = insurance ? 3_200_000m : null,
         PropertyGroups = [new PropertyGroupDetail { GroupNumber = 1, Lands = [Land("12345")], Buildings = [new BuildingSection { BuildingNumber = 1 }] }]
     };
@@ -52,7 +52,7 @@ public class BookExtSummaryPageTests
         var at = order.Select(o => html.IndexOf(o, StringComparison.Ordinal)).ToList();
         at.Should().OnlyContain(i => i >= 0).And.BeInAscendingOrder();
         html.Should().Contain("<div class=\"bk-title\">สรุปผลการประเมินมูลค่าทรัพย์สิน</div>").And.Contain("<span class=\"c\">:</span>")
-            .And.Contain("บริษัทฯ เลือกใช้วิธีต้นทุน (Cost Approach) เป็นเกณฑ์ในการกำหนดมูลค่าตลาดของทรัพย์สิน").And.NotContain("พิกัด");
+            .And.Contain("บริษัทฯ เลือกใช้วิธีคิดจากต้นทุน (Cost Approach) เป็นเกณฑ์ในการกำหนดมูลค่าตลาดของทรัพย์สิน").And.NotContain("พิกัด");
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public class BookExtSummaryPageTests
             new() { ApproachType = "Cost" }, new() { ApproachType = "Cost" }, new() { ApproachType = "Market" }, new() { ApproachType = "Income", IsReference = true }
         };
 
-        PricingNarrative.SelectedApproaches(rows).Should().Be("วิธีต้นทุน (Cost Approach) และวิธีเปรียบเทียบตลาด (Market Approach)");
+        PricingNarrative.SelectedApproaches(rows).Should().Be("วิธีคิดจากต้นทุน (Cost Approach) และวิธีเปรียบเทียบราคาตลาด (Market Approach)");
         PricingNarrative.SelectedApproaches([new ApproachValueRow { ApproachType = "Income", IsReference = true }]).Should().BeNull();
     }
 

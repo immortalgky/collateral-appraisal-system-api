@@ -5,7 +5,7 @@ using Reporting.Application.Models.Sections;
 namespace Reporting.Application.Providers.Sections;
 
 /// <summary>
-/// Loads the "วิธีต้นทุน (เครื่องจักร)" (Cost Approach – Machinery) section model
+/// Loads the "วิธีคิดจากต้นทุน (เครื่องจักร)" (Cost Approach – Machinery) section model
 /// for the external appraisal report — FSD §2.1.2.11.
 ///
 /// One calculation table is produced per machine <b>property group</b> (FSD: tables split by

@@ -18,7 +18,7 @@ table.inc-cf.inc-fixed { table-layout:fixed; font-size:7.5pt; }
 table.inc-cf.inc-fixed td.num { padding-left:2px; padding-right:3px; }
 table.inc-cf .inc-pad { border:0 !important; background:transparent !important; }
 </style>
-<div class="section-bar">การประเมินมูลค่าทรัพย์สินโดยวิธีรายได้ (Income Approach – {{ if inc.is_direct_capitalization }}Direct Capitalization{{ else }}Discounted Cash Flow{{ end }})</div>
+<div class="section-bar">การประเมินมูลค่าทรัพย์สินโดยวิธีพิจารณาจากรายได้ (Income Approach – {{ if inc.is_direct_capitalization }}Direct Capitalization{{ else }}Discounted Cash Flow{{ end }})</div>
 {{ ctx = inc.context }}{{ include 'partials/book-method-banner' }}
 
 <table role="presentation" class="params inc-params" style="margin-bottom:6px;">

@@ -7,7 +7,7 @@ using Reporting.Application.Models.Sections;
 namespace Reporting.Application.Providers.Sections;
 
 /// <summary>
-/// Loads the "วิธีรายได้ (Income — DCF / Direct Capitalization)" section model.
+/// Loads the "วิธีพิจารณาจากรายได้ (Income — DCF / Direct Capitalization)" section model.
 ///
 /// Data sources (Dapper read-only):
 ///   Q1  PricingMethodPicker — the Income methods to print (selected + reference).

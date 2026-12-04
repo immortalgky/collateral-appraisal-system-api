@@ -18,7 +18,7 @@ public class HypothesisSectionTests
     private static readonly PickedMethod Method = new()
     {
         GroupNumber = 1,
-        Context = new PricingMethodContext { ApproachLabel = "วิธีรายได้", Remark = "ราคาขายอ้างอิงโครงการคู่แข่ง" },
+        Context = new PricingMethodContext { ApproachLabel = "วิธีพิจารณาจากรายได้", Remark = "ราคาขายอ้างอิงโครงการคู่แข่ง" },
     };
 
     private static Dictionary<string, object> Header(int variant, params (string Col, object Val)[] cols)

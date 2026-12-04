@@ -437,7 +437,7 @@ public sealed class AppraisalSummaryModel
     public IReadOnlyList<ExternalObligationItem> CondoObligationItems { get; set; } = [];
     /// <summary>การรอนสิทธิ: every deed's text ("ไม่มี" when none), several entries on separate lines; null when there is no land.</summary>
     public string? EvictionText { get; set; }
-    /// <summary>The approach(es) the valuation used, in words ("วิธีต้นทุน (Cost Approach)"); null when none is known.</summary>
+    /// <summary>The approach(es) the valuation used, in words ("วิธีคิดจากต้นทุน (Cost Approach)"); null when none is known.</summary>
     public string? ApproachMethodsText { get; set; }
     /// <summary>Composed collateral location (ThaiAddressFormatter) for the external cover/letter.</summary>
     public string? CollateralLocation { get; set; }
