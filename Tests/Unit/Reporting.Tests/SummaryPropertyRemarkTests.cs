@@ -28,11 +28,10 @@ public class SummaryPropertyRemarkTests
     private static int Count(string html, string needle) =>
         html.Split(needle).Length - 1;
 
-    private static SummaryRemark R(string text, string? scope = null) => SummaryRemark.From(text, scope)!;
+    private static SummaryRemark R(string text) => SummaryRemark.From(text)!;
 
-    // The shared markup every remark prints: the label, then the text on the line below.
-    private static string Markup(string label, string text) =>
-        $"<div class=\"brk\">{label}</div><div class=\"brk\">{text}</div>";
+    // The shared markup every remark prints: the bare text, no label.
+    private static string Markup(string text) => $"<div class=\"brk\">{text}</div>";
 
     // ── Land: provider rule ───────────────────────────────────────────────────────
 
@@ -45,30 +44,20 @@ public class SummaryPropertyRemarkTests
             AppraisalPropertyId = property ?? new Guid(seq, 0, 0, new byte[8])
         };
 
-    // Same property id as LandRow(seq, …) gives its default, so a title lines up with the land row of that sequence.
-    private static AppraisalSummaryLandBuildingDataProvider.GroupTitleRow Title(
-        int seq, string number, string type = "DEED", Guid? property = null) => new()
-        {
-            PropertyGroupId = Group, SequenceInGroup = seq, TitleId = Guid.NewGuid(), TitleNumber = number, TitleType = type,
-            AppraisalPropertyId = property ?? new Guid(seq, 0, 0, new byte[8])
-        };
-
     private static readonly HashSet<(Guid, string)> NothingUnderBuilding = [];
 
     private static List<string> Lines(
         AppraisalSummaryLandBuildingDataProvider.GroupLandFillRow[] land,
-        AppraisalSummaryLandBuildingDataProvider.GroupTitleRow[]? titles = null,
         HashSet<(Guid, string)>? underBuilding = null) =>
         [.. AppraisalSummaryLandBuildingDataProvider
-            .LandRemarkLines(land, titles ?? [], underBuilding ?? NothingUnderBuilding)
-            .Select(r => $"{r.Label} {r.Text}")];
+            .LandRemarkLines(land, underBuilding ?? NothingUnderBuilding)
+            .Select(r => r.Text)];
 
     [Fact]
     public void Land_remarks_follow_group_order_and_skip_blank_or_dash_only()
     {
-        // Four land properties, none with a deed number: the label stays unscoped.
         Lines([LandRow(3, "  third "), LandRow(1, "first"), LandRow(2, "   "), LandRow(4, "-")])
-            .Should().Equal("หมายเหตุ: first", "หมายเหตุ:   third");   // label + " " + text, which keeps its 2 leading spaces
+            .Should().Equal("first", "  third");   // the text keeps its 2 leading spaces
     }
 
     [Fact]
@@ -76,31 +65,13 @@ public class SummaryPropertyRemarkTests
     {
         var same = Guid.NewGuid();
 
-        Lines([LandRow(1, "ซ้ำ", same), LandRow(1, "ซ้ำ", same)]).Should().Equal("หมายเหตุ: ซ้ำ");
+        Lines([LandRow(1, "ซ้ำ", same), LandRow(1, "ซ้ำ", same)]).Should().Equal("ซ้ำ");
     }
 
     [Fact]
-    public void A_single_land_property_prints_a_plain_label_even_with_deeds()
+    public void Two_land_properties_print_their_bare_texts_in_group_order_with_no_label()
     {
-        Lines([LandRow(1, "แปลงเดียว")], [Title(1, "12346")]).Should().Equal("หมายเหตุ: แปลงเดียว");
-    }
-
-    [Fact]
-    public void Two_land_properties_each_name_their_own_deeds()
-    {
-        Lines(
-                [LandRow(2, "แปลงสอง"), LandRow(1, "แปลงแรก")],
-                [Title(1, "12346"), Title(1, "12347"), Title(2, "555", "NS3")])
-            .Should().Equal(
-                "หมายเหตุ (โฉนดที่ดิน 12346, 12347): แปลงแรก",
-                "หมายเหตุ (น.ส.3 555): แปลงสอง");
-    }
-
-    [Fact]
-    public void Two_land_properties_name_the_deed_even_when_only_one_has_a_remark()
-    {
-        Lines([LandRow(1, "แปลงแรก"), LandRow(2, null)], [Title(1, "12346")])
-            .Should().Equal("หมายเหตุ (โฉนดที่ดิน 12346): แปลงแรก");
+        Lines([LandRow(2, "แปลงสอง"), LandRow(1, "แปลงแรก")]).Should().Equal("แปลงแรก", "แปลงสอง");
     }
 
     [Fact]
@@ -109,13 +80,9 @@ public class SummaryPropertyRemarkTests
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
 
-        // Same sequence, different properties: each remark names only its own deed.
-        Lines(
-                [LandRow(1, "แปลงแรก", first), LandRow(1, "แปลงสอง", second)],
-                [Title(1, "111", property: first), Title(1, "222", property: second)])
-            .Should().BeEquivalentTo(
-                "หมายเหตุ (โฉนดที่ดิน 111): แปลงแรก",
-                "หมายเหตุ (โฉนดที่ดิน 222): แปลงสอง");
+        // Same sequence, different properties: both texts print.
+        Lines([LandRow(1, "แปลงแรก", first), LandRow(1, "แปลงสอง", second)])
+            .Should().BeEquivalentTo("แปลงแรก", "แปลงสอง");
     }
 
     [Fact]
@@ -139,11 +106,12 @@ public class SummaryPropertyRemarkTests
     [InlineData(false)]
     public async Task Two_land_remarks_print_one_line_each_after_the_remaining_area_line(bool split)
     {
-        var html = await RenderAsync("appraisal-summary-land-building.html", Model(LandGroup([R("แรก"), R("สอง", "โฉนดที่ดิน 12346")], split)));
+        var html = await RenderAsync("appraisal-summary-land-building.html", Model(LandGroup([R("แรก"), R("สอง")], split)));
 
         html.Should().Contain(
             "คงเหลือ เนื้อที่ประเมินเพียง 0-0-90 ไร่ หรือ 90 ตารางวา</div></div>" +
-            Markup("หมายเหตุ:", "แรก") + Markup("หมายเหตุ (โฉนดที่ดิน 12346):", "สอง"));
+            Markup("แรก") + Markup("สอง"));
+        html.Should().NotContain("<div class=\"brk\">หมายเหตุ");   // the page has other หมายเหตุ text; a remark label would sit in a brk div
         // The figures no longer end level with คงเหลือ, so they must not be bottom-aligned.
         html.Should().NotContain("num bottom");
     }
@@ -155,7 +123,7 @@ public class SummaryPropertyRemarkTests
     {
         var html = await RenderAsync("appraisal-summary-land-building.html", Model(LandGroup([], split)));
 
-        html.Should().NotContain("<div class=\"brk\">หมายเหตุ");
+        html.Should().NotContain("class=\"brk\"");
         html.Should().Contain("num bottom");
     }
 
@@ -165,7 +133,7 @@ public class SummaryPropertyRemarkTests
         var html = await RenderAsync("appraisal-summary-land-building.html",
             Model(LandGroup([R("<b>x</b>\nบรรทัดสอง")], split: false)));
 
-        html.Should().Contain(Markup("หมายเหตุ:", "&lt;b&gt;x&lt;/b&gt;\nบรรทัดสอง"));
+        html.Should().Contain(Markup("&lt;b&gt;x&lt;/b&gt;\nบรรทัดสอง"));
         html.Should().NotContain("<b>x</b>");
     }
 
@@ -236,7 +204,7 @@ public class SummaryPropertyRemarkTests
         var html = await RenderAsync("appraisal-summary-land-building.html", model);
 
         Count(html, "ต่อเติมครัว").Should().Be(1);
-        html.Should().Contain("บ้านเดี่ยว" + Markup("หมายเหตุ:", "ต่อเติมครัว") + "</td>");
+        html.Should().Contain("บ้านเดี่ยว" + Markup("ต่อเติมครัว") + "</td>");
     }
 
     [Fact]
@@ -244,7 +212,7 @@ public class SummaryPropertyRemarkTests
     {
         var html = await RenderAsync("appraisal-summary-land-building.html", Model(SplitBuildingGroup(null, false)));
 
-        html.Should().NotContain("<div class=\"brk\">หมายเหตุ");
+        html.Should().NotContain("class=\"brk\"");
     }
 
     [Fact]
@@ -265,13 +233,12 @@ public class SummaryPropertyRemarkTests
     // ── Display: label, text on the next line, leading spaces kept ───────────
 
     [Fact]
-    public async Task The_label_is_plain_on_its_own_line_and_the_text_starts_on_the_line_below_it()
+    public async Task The_remark_prints_as_the_bare_text_with_no_label()
     {
         var html = await RenderAsync("appraisal-summary-land-building.html", Model(LandGroup([R("1. Test\n2. Test")], split: false)));
 
-        html.Should().Contain(
-            "<div class=\"brk\">หมายเหตุ:</div><div class=\"brk\">1. Test\n2. Test</div>");
-        html.Should().NotContain("<strong>หมายเหตุ");
+        html.Should().Contain("<div class=\"brk\">1. Test\n2. Test</div>");
+        html.Should().NotContain("<div class=\"brk\">หมายเหตุ");   // the page has other หมายเหตุ text; a remark label would sit in a brk div
     }
 
     [Fact]
@@ -327,7 +294,7 @@ public class SummaryPropertyRemarkTests
         var html = await RenderAsync("appraisal-summary-condo.html",
             Model(CondoGroup(("ห้อง 1", null), ("ห้อง 2", "ชำรุด"))));
 
-        html.Should().Contain("<div>- ห้อง 1</div><div>- ห้อง 2</div>" + Markup("หมายเหตุ:", "ชำรุด") + "</td>");
+        html.Should().Contain("<div>- ห้อง 1</div><div>- ห้อง 2</div>" + Markup("ชำรุด") + "</td>");
         Count(html, "ชำรุด").Should().Be(1);
     }
 
@@ -336,7 +303,7 @@ public class SummaryPropertyRemarkTests
     {
         var html = await RenderAsync("appraisal-summary-condo.html", Model(CondoGroup(("ห้อง 1", "ชำรุด"))));
 
-        html.Should().Contain("<td>ห้อง 1" + Markup("หมายเหตุ:", "ชำรุด") + "</td>");
+        html.Should().Contain("<td>ห้อง 1" + Markup("ชำรุด") + "</td>");
     }
 
     [Fact]
@@ -344,7 +311,7 @@ public class SummaryPropertyRemarkTests
     {
         var html = await RenderAsync("appraisal-summary-condo.html", Model(CondoGroup(("ห้อง 1", null))));
 
-        html.Should().NotContain("<div class=\"brk\">หมายเหตุ").And.Contain("<td>ห้อง 1</td>");
+        html.Should().NotContain("class=\"brk\"").And.Contain("<td>ห้อง 1</td>");
     }
 
     [Fact]
@@ -352,7 +319,7 @@ public class SummaryPropertyRemarkTests
     {
         var html = await RenderAsync("appraisal-summary-condo.html", Model(CondoGroup()));
 
-        html.Should().NotContain("<div class=\"brk\">หมายเหตุ");
+        html.Should().NotContain("class=\"brk\"");
     }
 
     [Fact]
@@ -378,11 +345,11 @@ public class SummaryPropertyRemarkTests
 
     private static List<SummaryRemark> LandRemarksGiven(
         string landRemark, HashSet<(Guid Property, string Remark)> underBuilding) =>
-        AppraisalSummaryLandBuildingDataProvider.LandRemarkLines([LandRow(1, landRemark, Lb)], [], underBuilding);
+        AppraisalSummaryLandBuildingDataProvider.LandRemarkLines([LandRow(1, landRemark, Lb)], underBuilding);
 
     private static List<string> LandLinesGiven(
         string landRemark, HashSet<(Guid Property, string Remark)> underBuilding) =>
-        [.. LandRemarksGiven(landRemark, underBuilding).Select(r => $"{r.Label} {r.Text}")];
+        [.. LandRemarksGiven(landRemark, underBuilding).Select(r => r.Text)];
 
     [Fact]
     public void An_LB_market_building_block_carries_an_equal_remark_and_the_land_copy_is_dropped()
@@ -408,7 +375,7 @@ public class SummaryPropertyRemarkTests
         var underBuilding = AppraisalSummaryLandBuildingDataProvider.RemarksUnderBuildingLines(
             [(Lb, "ของอาคาร")], []);
 
-        LandLinesGiven("ของที่ดิน", underBuilding).Should().Equal("หมายเหตุ: ของที่ดิน");
+        LandLinesGiven("ของที่ดิน", underBuilding).Should().Equal("ของที่ดิน");
         underBuilding.Should().Contain((Lb, "ของอาคาร"));
     }
 
@@ -426,7 +393,7 @@ public class SummaryPropertyRemarkTests
         rows.Should().ContainSingle().Which.Row.Remark.Should().BeNull();
         var underBuilding = AppraisalSummaryLandBuildingDataProvider.RemarksUnderBuildingLines(
             [], rows.Select(r => (r.AppraisalPropertyId, r.IsMoved, r.Row)));
-        LandLinesGiven("เหมือนกัน", underBuilding).Should().Equal("หมายเหตุ: เหมือนกัน");
+        LandLinesGiven("เหมือนกัน", underBuilding).Should().Equal("เหมือนกัน");
     }
 
     [Fact]
@@ -435,7 +402,7 @@ public class SummaryPropertyRemarkTests
         var underBuilding = AppraisalSummaryLandBuildingDataProvider.RemarksUnderBuildingLines(
             [], [(Lb, false, BuildingLine("ลาน", "เหมือนกัน"))]);
 
-        LandLinesGiven("เหมือนกัน", underBuilding).Should().Equal("หมายเหตุ: เหมือนกัน");
+        LandLinesGiven("เหมือนกัน", underBuilding).Should().Equal("เหมือนกัน");
     }
 
     [Fact]
@@ -483,7 +450,7 @@ public class SummaryPropertyRemarkTests
 
         var html = await RenderAsync("appraisal-summary-machine.html", Model(group));
 
-        html.Should().Contain("<div class=\"m-item\">2. เครน</div>" + Markup("หมายเหตุ:", "เสียบางส่วน"));
+        html.Should().Contain("<div class=\"m-item\">2. เครน</div>" + Markup("เสียบางส่วน"));
         Count(html, "เสียบางส่วน").Should().Be(1);
     }
 
