@@ -925,19 +925,17 @@ public sealed class SummaryItemRow
 }
 
 /// <summary>
-/// A property's own หมายเหตุ as the summaries print it: a label (which may name a deed), and the appraiser's text
-/// on the line below it. The text keeps the leading spaces of its first non-blank line (the cell is pre-wrap),
-/// drops any blank lines before it, and drops the trailing whitespace.
+/// A property's own หมายเหตุ as the summaries print it: the appraiser's bare text, no label. The text keeps the
+/// leading spaces of its first non-blank line (the cell is pre-wrap), drops any blank lines before it, and drops
+/// the trailing whitespace.
 /// </summary>
-public sealed record SummaryRemark(string Label, string Text)
+public sealed record SummaryRemark(string Text)
 {
-    public const string PlainLabel = "หมายเหตุ:";
-
-    /// <summary>Null when the remark is blank or only dashes. <paramref name="scope"/> names what it belongs to, e.g. a deed.</summary>
-    public static SummaryRemark? From(string? raw, string? scope = null) =>
+    /// <summary>Null when the remark is blank or only dashes.</summary>
+    public static SummaryRemark? From(string? raw) =>
         PlaceholderText.Stated(raw) is null
             ? null
-            : new SummaryRemark(scope is null ? PlainLabel : $"หมายเหตุ ({scope}):", WithoutLeadingBlankLines(raw!).TrimEnd());
+            : new SummaryRemark(WithoutLeadingBlankLines(raw!).TrimEnd());
 
     // Whole whitespace-only lines at the start; the first typed line keeps its own indentation.
     private static string WithoutLeadingBlankLines(string text)
