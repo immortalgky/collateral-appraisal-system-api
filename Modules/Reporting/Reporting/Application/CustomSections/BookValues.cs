@@ -20,7 +20,7 @@ public static class BookValues
         var total = m.IsExternal ? m.CollateralValue : m.TotalAppraisalValue is null ? null : m.TotalAppraisalValue + m.ExtraSummaryForms.Sum(f => f.TotalAppraisalValue ?? 0m);
 
         // several titles on one comma line, in the order of the book's lands, each number once
-        // a title with no number prints "-" in the book: it is no number, so it is left out; deeds but no usable number at all = "-"
+        // a title with no number prints "-" in the book: it is no number, so it is left out; deeds but no usable number at all = no value
         var deeds = m.AllLands.SelectMany(l => l.Titles).Select(t => t.TitleNumber?.Trim()).ToList();
         var titles = deeds.Where(n => !string.IsNullOrEmpty(n) && n != "-").Select(n => n!).Distinct().ToList();
 
@@ -35,7 +35,7 @@ public static class BookValues
         Add("customerName", "ชื่อลูกค้า", m.CustomerName);
         Add("appraisalDate", "วันที่ประเมิน", ThaiDateFormatter.Long(m.AppraisalDate));
         Add("collateralAddress", "ที่ตั้งทรัพย์สิน", m.CollateralAddress);
-        Add("titleNumbers", "เลขที่เอกสารสิทธิ์", titles.Count > 0 ? string.Join(", ", titles) : deeds.Count > 0 ? "-" : m.TitleDeedNumbers);
+        Add("titleNumbers", "เลขที่เอกสารสิทธิ์", titles.Count > 0 ? string.Join(", ", titles) : deeds.Count > 0 ? null : m.TitleDeedNumbers);
         Add("totalAppraisalValue", "มูลค่าทรัพย์สิน (บาท)", total?.ToString("#,##0", CultureInfo.InvariantCulture));
         Add("totalAppraisalValueText", "มูลค่าทรัพย์สิน (ตัวอักษร)", total is null ? null : ThaiBahtTextConverter.ToText(total));
         Add("forcedSaleValue", "มูลค่าบังคับขาย (บาท)", m.ForcedSaleValue?.ToString("#,##0", CultureInfo.InvariantCulture));

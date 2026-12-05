@@ -4,8 +4,8 @@ using Dapper;
 namespace Shared.Reports;
 
 /// <summary>
-/// The Section 1.1 / 1.2 wording, filled from app data. Pure, so the text is unit-testable. Shared by the Appraisal module (GET report-intro/suggested) and the Reporting
-/// module (the live preview / seed of the intro page), which cannot reference each other.
+/// The Section 1.1 / 1.2 wording, filled from app data. Pure, so the text is unit-testable. Shared by the Appraisal module and the Reporting
+/// module (the intro page the book prints and the seed of a replacement section), which cannot reference each other.
 /// </summary>
 public static class ReportIntroTemplates
 {

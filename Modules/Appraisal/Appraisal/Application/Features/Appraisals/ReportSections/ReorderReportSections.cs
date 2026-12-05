@@ -1,4 +1,4 @@
-using Appraisal.Infrastructure;
+using Appraisal.Domain.Appraisals;
 
 namespace Appraisal.Application.Features.Appraisals.ReportSections;
 
@@ -7,11 +7,11 @@ public record ReportSectionOrderItem(Guid Id, string AnchorPartKey, int SortOrde
 public record ReorderReportSectionsCommand(Guid AppraisalId, IReadOnlyList<ReportSectionOrderItem> Order)
     : ICommand, ITransactionalCommand<IAppraisalUnitOfWork>;
 
-public class ReorderReportSectionsCommandHandler(AppraisalDbContext db) : ICommandHandler<ReorderReportSectionsCommand>
+public class ReorderReportSectionsCommandHandler(IAppraisalReportBookRepository books) : ICommandHandler<ReorderReportSectionsCommand>
 {
     public async Task<MediatR.Unit> Handle(ReorderReportSectionsCommand command, CancellationToken ct)
     {
-        var book = await ReportBookLoader.LoadAsync(db, command.AppraisalId, createIfMissing: false, ct);
+        var book = await ReportBookLoader.LoadAsync(books, command.AppraisalId, createIfMissing: false, ct);
         if (book is null)
         {
             if (command.Order.Count == 0) return MediatR.Unit.Value;
@@ -19,7 +19,7 @@ public class ReorderReportSectionsCommandHandler(AppraisalDbContext db) : IComma
         }
 
         book.ReorderSections(command.Order.Select(o => (o.Id, o.AnchorPartKey, o.SortOrder)).ToList());
-        await db.SaveChangesAsync(ct);
+        await books.SaveChangesAsync(ct);
         return MediatR.Unit.Value;
     }
 }

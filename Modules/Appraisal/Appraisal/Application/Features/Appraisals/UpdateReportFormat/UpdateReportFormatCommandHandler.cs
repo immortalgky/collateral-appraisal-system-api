@@ -1,28 +1,18 @@
+using Appraisal.Application.Features.Appraisals.ReportSections;
 using Appraisal.Domain.Appraisals;
-using Appraisal.Infrastructure;
 
 namespace Appraisal.Application.Features.Appraisals.UpdateReportFormat;
 
-public class UpdateReportFormatCommandHandler(AppraisalDbContext dbContext)
+public class UpdateReportFormatCommandHandler(IAppraisalReportBookRepository books)
     : ICommandHandler<UpdateReportFormatCommand>
 {
     public async Task<MediatR.Unit> Handle(UpdateReportFormatCommand command, CancellationToken cancellationToken)
     {
-        if (!await dbContext.Appraisals.AnyAsync(a => a.Id == command.AppraisalId, cancellationToken))
-            throw new AppraisalNotFoundException(command.AppraisalId);
-
-        var book = await dbContext.AppraisalReportBooks
-            .FirstOrDefaultAsync(b => b.AppraisalId == command.AppraisalId, cancellationToken);
-
-        if (book is null)
-        {
-            book = AppraisalReportBook.Create(command.AppraisalId);
-            dbContext.AppraisalReportBooks.Add(book);
-        }
+        var book = (await ReportBookLoader.LoadAsync(books, command.AppraisalId, createIfMissing: true, cancellationToken))!;
 
         book.SetReportFormat(command.ReportFormat);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await books.SaveChangesAsync(cancellationToken);
 
         return MediatR.Unit.Value;
     }

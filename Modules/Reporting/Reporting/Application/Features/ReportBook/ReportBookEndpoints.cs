@@ -91,12 +91,15 @@ public sealed class ReportBookEndpoints : ICarterModule
         var preview = BookOutlineStore.LatestExisting(recent.Select(j => (j.Id, j.StoragePath)), File.Exists);
         var stored = await BookOutlineStore.TryReadAsync(preview?.Path, ct);
 
-        // sections and format unchanged since that preview: what was stored is still true, pages included
-        if (stored is not null && stored.Fingerprint == BookOutlineBuilder.Fingerprint(format, sections, appendixState, hiddenParts))
-            return Results.Ok(stored.Outline with { PreviewJobId = preview?.Id });
-
-        // otherwise the structure is made now (HTML only, no browser); the old pages no longer match it, so they are left out
+        // the structure is made now (HTML only, no browser): the fields a part prints blank follow the data, which the fingerprint does not cover
         var structure = (await reportService.BuildOutlineStructureAsync(entityId, ct)).Outline;
+
+        // sections and format unchanged since that preview, and the same parts in the same state: the stored pages are still true, so only they are taken over
+        if (stored is not null && stored.Fingerprint == BookOutlineBuilder.Fingerprint(format, sections, appendixState, hiddenParts)
+            && BookOutlineBuilder.WithPagesOf(structure, stored.Outline) is { } withPages)
+            return Results.Ok(withPages with { PreviewJobId = preview?.Id });
+
+        // otherwise the old pages no longer match it, so they are left out
         return Results.Ok(structure with { GeneratedAt = stored?.Outline.GeneratedAt, PagesStale = stored is not null, PreviewJobId = preview?.Id });
     }
 

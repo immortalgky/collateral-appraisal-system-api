@@ -16,6 +16,7 @@ public class GetReportBookQueryHandler(AppraisalDbContext dbContext)
         var book = await dbContext.AppraisalReportBooks
             .AsNoTracking()
             .Where(b => b.AppraisalId == query.AppraisalId)
+            .OrderBy(b => b.Id)
             .Select(b => new
             {
                 b.ReportFormat,

@@ -3,6 +3,7 @@ using Appraisal.Application.Features.Appraisals.UpdateReportFormat;
 using Appraisal.Domain.Appraisals;
 using Appraisal.Domain.Appraisals.Exceptions;
 using Appraisal.Infrastructure;
+using Appraisal.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using Shared.Data.Interceptors;
@@ -16,6 +17,7 @@ namespace Appraisal.Tests.Application.Features;
 public class ReportBookTests
 {
     private readonly AppraisalDbContext _db;
+    private AppraisalReportBookRepository Books => new(_db);
 
     public ReportBookTests()
     {
@@ -39,7 +41,7 @@ public class ReportBookTests
     }
 
     private Task SetFormatAsync(Guid id, string format) =>
-        new UpdateReportFormatCommandHandler(_db).Handle(new UpdateReportFormatCommand(id, format), TestContext.Current.CancellationToken);
+        new UpdateReportFormatCommandHandler(Books).Handle(new UpdateReportFormatCommand(id, format), TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task Get_returns_Full_and_no_sections_when_nothing_is_saved()
@@ -68,11 +70,11 @@ public class ReportBookTests
     public async Task Report_format_creates_the_row_when_none_exists_and_404s_for_an_unknown_appraisal()
     {
         var id = await GivenAppraisalAsync();
-        await new UpdateReportFormatCommandHandler(_db).Handle(new UpdateReportFormatCommand(id, "Short"), TestContext.Current.CancellationToken);
+        await new UpdateReportFormatCommandHandler(Books).Handle(new UpdateReportFormatCommand(id, "Short"), TestContext.Current.CancellationToken);
         Assert.Equal("Short", (await _db.AppraisalReportBooks.SingleAsync(b => b.AppraisalId == id, TestContext.Current.CancellationToken)).ReportFormat);
 
         await Assert.ThrowsAsync<AppraisalNotFoundException>(() =>
-            new UpdateReportFormatCommandHandler(_db).Handle(new UpdateReportFormatCommand(Guid.NewGuid(), "Short"), TestContext.Current.CancellationToken));
+            new UpdateReportFormatCommandHandler(Books).Handle(new UpdateReportFormatCommand(Guid.NewGuid(), "Short"), TestContext.Current.CancellationToken));
     }
 
     [Theory]

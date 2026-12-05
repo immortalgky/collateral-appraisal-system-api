@@ -244,6 +244,79 @@ public class BookOutlineTests
         outline.Items.Select(i => i.Key).Should().NotContain("law").And.NotContain("analysis");
     }
 
+    // ── review fixes: placement of a skipped part, insertable flags, stored pages ────
+
+    private static BookPartPlacement Placed(string key, int? number = null, string? replaces = null, IReadOnlyList<string>? blanks = null) =>
+        new(new BookPartMeta(key, number, key, false, replaces, null, blanks), null, null, null, false);
+
+    [Fact]
+    public void A_skipped_part_is_listed_after_the_sections_that_print_right_after_the_part_before_it()
+    {
+        // no law part: the section anchored at "property" (and the one replacing "title") print before where law would have been
+        var afterProperty = Section("หลัง property", "property");
+        var afterProperty2 = Section("หลัง property 2", "property", order: 1);
+        var parts = new[]
+        {
+            Placed("intro", 1), Placed("location", 2), Placed("title", 3), Placed("property", 4), Placed(afterProperty.Key, 5), Placed(afterProperty2.Key, 6), Placed("analysis", 7),
+        };
+
+        var keys = BookOutlineBuilder.Build(parts, "standard", null, [afterProperty, afterProperty2]).Items.Select(i => i.Key).ToList();
+
+        keys.Should().ContainInOrder("property", afterProperty.Key, afterProperty2.Key, "law", "analysis");
+    }
+
+    [Fact]
+    public void A_hidden_part_follows_the_replacement_and_the_sections_anchored_at_the_part_before_it()
+    {
+        var replacing = Section("แทนที่ตั้ง", "location", replaces: "location");
+        var after = Section("หลังที่ตั้ง", "location", order: 1);
+        var parts = new[] { Placed("intro", 1), Placed(replacing.Key, 2, replaces: "location"), Placed(after.Key, 3), Placed("property", 4) };
+
+        var keys = BookOutlineBuilder.Build(parts, "standard", null, [replacing, after], hiddenParts: ["title"]).Items.Select(i => i.Key).ToList();
+
+        keys.Should().ContainInOrder("location", replacing.Key, after.Key, "title", "property");
+        keys.Should().ContainInOrder("location", replacing.Key);   // the replaced row stays right before its section
+    }
+
+    [Fact]
+    public void Only_a_numbered_part_of_a_numbered_book_can_be_followed_by_an_inserted_section()
+    {
+        // a replaced cover / summary / appendix is no anchor either; a replaced numbered part is
+        var cover = Section("ปกใหม่", "cover", replaces: "cover");
+        var law = Section("กฎหมายใหม่", "law", replaces: "law");
+        var parts = new[] { Placed(cover.Key, replaces: "cover"), Placed("summary"), Placed(law.Key, 1, replaces: "law") };
+
+        var items = BookOutlineBuilder.Build(parts, "standard", null, [cover, law]).Items;
+
+        items.Single(i => i.Key == "cover").Insertable.Should().BeFalse();
+        items.Single(i => i.Key == "law").Insertable.Should().BeTrue();
+
+        // the other books print inserted sections at the end: nothing in them is an insertion point
+        foreach (var kind in new[] { "block", "construction" })
+            BookOutlineBuilder.Build([Placed("intro", 1), Placed("location", 2)], kind, null, []).Items.Should().OnlyContain(i => !i.Insertable && !i.Replaceable);
+    }
+
+    [Fact]
+    public void A_stored_outline_lends_its_pages_but_not_its_blanks_and_only_to_the_same_parts()
+    {
+        BookOutline Outline(string title, IReadOnlyList<string> blanks, int? start, params string[] keys) => new(
+            new DateTime(2026, 12, 5), "Full", start is null ? null : 9, false,
+            [.. keys.Select(k => new BookOutlineItem(k, "system", null, k, 1, start is null ? null : "3", start, start is null ? null : 2, "printed", null, true, true, false) { Blanks = blanks })]);
+        var stored = Outline("old", ["เลขที่ดิน"], 3, "intro", "location");
+        var fresh = Outline("new", ["ถนน"], null, "intro", "location");
+
+        var merged = BookOutlineBuilder.WithPagesOf(fresh, stored)!;
+
+        merged.Items.Should().OnlyContain(i => i.StartPage == 3 && i.PageLabel == "3" && i.PageCount == 2);
+        merged.Items.Should().OnlyContain(i => i.Blanks!.SequenceEqual(new[] { "ถนน" }));
+        (merged.TotalPages, merged.GeneratedAt, merged.PagesStale).Should().Be((9, new DateTime(2026, 12, 5), false));
+
+        BookOutlineBuilder.WithPagesOf(Outline("new", [], null, "intro"), stored).Should().BeNull();                    // a part came or went
+        BookOutlineBuilder.WithPagesOf(Outline("new", [], null, "location", "intro"), stored).Should().BeNull();         // a different order
+        var skipped = fresh with { Items = [.. fresh.Items.Select(i => i with { Status = "skipped" })] };
+        BookOutlineBuilder.WithPagesOf(skipped, stored).Should().BeNull();                                               // a part changed state
+    }
+
     // ── the stored outline ───────────────────────────────────────────────────────────
 
     [Fact]
@@ -361,14 +434,14 @@ public class BookOutlineTests
     }
 
     [Fact]
-    public void A_title_with_no_number_is_left_out_of_the_title_line_and_all_blank_gives_a_dash()
+    public void A_title_with_no_number_is_left_out_of_the_title_line_and_none_usable_leaves_the_value_out()
     {
         LandSection Land(params string?[] numbers) => new() { Titles = numbers.Select(n => new LandTitleRow { TitleNumber = n }).ToList() };
         string? Titles(AppraisalSummaryModel m) => BookValues.From(m).SingleOrDefault(v => v.Key == "titleNumbers")?.Value;
         AppraisalSummaryModel Book(params LandSection[] lands) => new() { PropertyGroups = [new PropertyGroupDetail { GroupNumber = 1, Lands = lands }] };
 
         Titles(Book(Land("-", "1"), Land("1", "-", " ", null, "2"))).Should().Be("1, 2");
-        Titles(Book(Land("-"), Land((string?)null))).Should().Be("-");
+        Titles(Book(Land("-"), Land((string?)null))).Should().BeNull();   // not "-": the picker offers no value that prints nothing
         Titles(new AppraisalSummaryModel()).Should().BeNull();
     }
 

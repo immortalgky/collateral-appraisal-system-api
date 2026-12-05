@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 namespace Appraisal.Domain.Appraisals;
 
 /// <summary>
@@ -12,17 +10,18 @@ public class AppraisalReportSection : Entity<Guid>
     public const int MaxTitleLength = 200;
     public const int MaxKeyLength = 40;
 
-    /// <summary>The parts a section may replace: every part of the book (mirrors Reporting's BookPartKeys.Replaceable): the numbered sections, the cover, the summary, the appendix and the attachments.</summary>
-    public static readonly IReadOnlyList<string> ReplaceableParts =
-        ["intro", "location", "title", "property", "law", "analysis", "valuation", "conclusion", "comparison", "cover", "summary", "appendix", "attach"];
+    /// <summary>The numbered parts (mirrors Reporting's BookPartKeys.Main): the only anchors an inserted section can print after.</summary>
+    public static readonly IReadOnlyList<string> NumberedParts =
+        ["intro", "location", "title", "property", "law", "analysis", "valuation", "conclusion", "comparison"];
 
     /// <summary>The replaceable parts that carry no section number: a replacement of one of these may be untitled (an empty title = a page with no heading).</summary>
     public static readonly IReadOnlyList<string> UnnumberedParts = ["cover", "summary", "appendix", "attach"];
 
+    /// <summary>The parts a section may replace: every part of the book (mirrors Reporting's BookPartKeys.Replaceable): the numbered sections, the cover, the summary, the appendix and the attachments.</summary>
+    public static readonly IReadOnlyList<string> ReplaceableParts = [.. NumberedParts, .. UnnumberedParts];
+
     public const string Portrait = "Portrait";
     public const string Landscape = "Landscape";
-
-    private static readonly Regex KeyFormat = new("^[a-z0-9-]{1,40}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public Guid AppraisalReportBookId { get; private set; }
     public string Title { get; private set; } = default!;
@@ -52,6 +51,9 @@ public class AppraisalReportSection : Entity<Guid>
         title = title?.Trim() ?? string.Empty;
         if (title.Length > MaxTitleLength)
             throw new DomainException($"Section title must be at most {MaxTitleLength} characters.");
+        // the title is written into the book's "<!-- KEY: key|number|flags|title -->" marker, one line
+        if (title.Any(char.IsControl))
+            throw new DomainException("Section title must not contain control characters (line breaks, tabs).");
         if (orientation is not (Portrait or Landscape))
             throw new DomainException($"Orientation must be '{Portrait}' or '{Landscape}'.");
 
@@ -85,8 +87,9 @@ public class AppraisalReportSection : Entity<Guid>
 
     private static void CheckAnchor(string? anchorPartKey, string? replacesPartKey)
     {
-        if (anchorPartKey is null || !KeyFormat.IsMatch(anchorPartKey))
-            throw new DomainException("AnchorPartKey must match ^[a-z0-9-]{1,40}$.");
+        // a replacement's anchor is the part it replaces (checked below); an inserted section prints after a numbered part, any other key would silently print at the end
+        if (anchorPartKey is null || (replacesPartKey is null && !NumberedParts.Contains(anchorPartKey)))
+            throw new DomainException($"AnchorPartKey must be one of: {string.Join(", ", NumberedParts)}.");
         if (replacesPartKey is not null && anchorPartKey != replacesPartKey)
             throw new DomainException("A replacement section's anchor must be the part it replaces.");
     }

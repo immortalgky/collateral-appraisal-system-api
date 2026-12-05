@@ -20,7 +20,7 @@ public class GetReportBookEndpoint : ICarterModule
             .Produces<GetReportBookResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithSummary("Get the book settings")
-            .WithDescription("The book layout (Full or Short) and the stored 1.1 assignment, 1.2 valuation purpose and 1.4 property characteristics, plus the custom sections. Full, all-null and no sections when nothing is saved.")
+            .WithDescription("The book layout (Full or Short), the parts the appraiser hid and the custom sections. Full, nothing hidden and no sections when nothing is saved. The intro texts (1.1 to 1.4) are not stored: the book prints the system's own wording.")
             .WithTags("Appraisal Properties");
     }
 }

@@ -82,7 +82,7 @@ internal static class CoverNarrative
         if (what.Count == 0)
             return [];
 
-        return Lines(string.Join(" และ", what), size.Count > 0 ? string.Join(" และ", size) : null, null, Address(model));
+        return Lines(string.Join(" และ", what), size.Count > 0 ? string.Join(" และ", size) : null, null, CoverAddress(model));
     }
 
     // ── block (project) ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -104,7 +104,7 @@ internal static class CoverNarrative
             size = "เนื้อที่ดินโครงการรวม " + ThaiLandAreaFormatter.Describe(wa);
 
         // The block summary's ที่ตั้งโครงการ (the address alone, without the project name).
-        return Lines(what, size, null, ThaiAddressFormatter.Stated(model.ProjectAddress));
+        return Lines(what, size, null, CoverAddress(model));
     }
 
     // ── construction inspection ───────────────────────────────────────────────────────────────────────────────────────
@@ -131,7 +131,7 @@ internal static class CoverNarrative
             + (round is not null ? $" งวดที่ {round}" : "")
             + (pct is { } p ? $" ผลงานสะสม {BuildingSection.ProgressPctText(p)}%" : "");
 
-        return Lines(what, size, inspection, Address(model));
+        return Lines(what, size, inspection, CoverAddress(model));
     }
 
     // ── shared ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -141,10 +141,14 @@ internal static class CoverNarrative
     /// </summary>
     public static string? Characteristics(AppraisalSummaryModel model)
     {
-        var located = LocationLine(model);
-        var lines = model.CoverLines.Where(l => l != located).ToList();
+        // the address, when the cover has one, is always its last line (see Lines)
+        var lines = CoverAddress(model) is null ? model.CoverLines : model.CoverLines.SkipLast(1).ToList();
         return lines.Count == 0 ? null : string.Join("\n", lines);
     }
+
+    /// <summary>The address the cover block ends with: the project's for a block book, the collateral's for every other; null when it has none.</summary>
+    private static string? CoverAddress(AppraisalSummaryModel model) =>
+        ThaiAddressFormatter.Stated(model.BodyType == "block" ? model.ProjectAddress : Address(model));
 
     private static string? Address(AppraisalSummaryModel model) =>
         ThaiAddressFormatter.Stated(model.IsExternal ? model.CollateralLocation : model.CollateralAddress);

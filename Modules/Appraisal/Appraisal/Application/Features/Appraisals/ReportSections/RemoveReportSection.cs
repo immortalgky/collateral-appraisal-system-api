@@ -1,18 +1,18 @@
-using Appraisal.Infrastructure;
+using Appraisal.Domain.Appraisals;
 
 namespace Appraisal.Application.Features.Appraisals.ReportSections;
 
 public record RemoveReportSectionCommand(Guid AppraisalId, Guid SectionId)
     : ICommand, ITransactionalCommand<IAppraisalUnitOfWork>;
 
-public class RemoveReportSectionCommandHandler(AppraisalDbContext db) : ICommandHandler<RemoveReportSectionCommand>
+public class RemoveReportSectionCommandHandler(IAppraisalReportBookRepository books) : ICommandHandler<RemoveReportSectionCommand>
 {
     public async Task<MediatR.Unit> Handle(RemoveReportSectionCommand command, CancellationToken ct)
     {
-        var book = await ReportBookLoader.LoadAsync(db, command.AppraisalId, createIfMissing: false, ct)
+        var book = await ReportBookLoader.LoadAsync(books, command.AppraisalId, createIfMissing: false, ct)
                    ?? throw new NotFoundException("Report section", command.SectionId);
         book.RemoveSection(command.SectionId);
-        await db.SaveChangesAsync(ct);
+        await books.SaveChangesAsync(ct);
         return MediatR.Unit.Value;
     }
 }

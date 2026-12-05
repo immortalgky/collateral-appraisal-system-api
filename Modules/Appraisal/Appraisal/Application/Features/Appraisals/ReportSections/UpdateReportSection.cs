@@ -1,19 +1,19 @@
-using Appraisal.Infrastructure;
+using Appraisal.Domain.Appraisals;
 
 namespace Appraisal.Application.Features.Appraisals.ReportSections;
 
 public record UpdateReportSectionCommand(Guid AppraisalId, Guid SectionId, ReportSectionRequest Section)
     : ICommand, ITransactionalCommand<IAppraisalUnitOfWork>;
 
-public class UpdateReportSectionCommandHandler(AppraisalDbContext db) : ICommandHandler<UpdateReportSectionCommand>
+public class UpdateReportSectionCommandHandler(IAppraisalReportBookRepository books) : ICommandHandler<UpdateReportSectionCommand>
 {
     public async Task<MediatR.Unit> Handle(UpdateReportSectionCommand command, CancellationToken ct)
     {
-        var book = await ReportBookLoader.LoadAsync(db, command.AppraisalId, createIfMissing: false, ct)
+        var book = await ReportBookLoader.LoadAsync(books, command.AppraisalId, createIfMissing: false, ct)
                    ?? throw new NotFoundException("Report section", command.SectionId);
         var s = command.Section;
         book.UpdateSection(command.SectionId, s.Title, s.ContentJson, s.AnchorPartKey, s.ReplacesPartKey, s.StartNewPage, s.Orientation);
-        await db.SaveChangesAsync(ct);
+        await books.SaveChangesAsync(ct);
         return MediatR.Unit.Value;
     }
 }

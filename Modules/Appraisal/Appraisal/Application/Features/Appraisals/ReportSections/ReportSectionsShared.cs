@@ -1,5 +1,4 @@
 using Appraisal.Domain.Appraisals;
-using Appraisal.Infrastructure;
 
 namespace Appraisal.Application.Features.Appraisals.ReportSections;
 
@@ -16,19 +15,18 @@ internal static class ReportBookLoader
 {
     /// <summary>Loads the appraisal's book with its sections (tracked). The row is created lazily when asked to.</summary>
     public static async Task<AppraisalReportBook?> LoadAsync(
-        AppraisalDbContext db, Guid appraisalId, bool createIfMissing, CancellationToken ct)
+        IAppraisalReportBookRepository books, Guid appraisalId, bool createIfMissing, CancellationToken ct)
     {
-        // The Appraisal query filter hides a deleted appraisal, so an unknown and a deleted one are both 404.
-        if (!await db.Appraisals.AnyAsync(a => a.Id == appraisalId, ct))
+        // An unknown and a deleted appraisal are both 404.
+        if (!await books.AppraisalExistsAsync(appraisalId, ct))
             throw new AppraisalNotFoundException(appraisalId);
 
-        var book = await db.AppraisalReportBooks.Include(b => b.Sections)
-            .FirstOrDefaultAsync(b => b.AppraisalId == appraisalId, ct);
+        var book = await books.GetByAppraisalIdAsync(appraisalId, ct);
 
         if (book is null && createIfMissing)
         {
             book = AppraisalReportBook.Create(appraisalId);
-            db.AppraisalReportBooks.Add(book);
+            await books.AddAsync(book, ct);
         }
 
         return book;

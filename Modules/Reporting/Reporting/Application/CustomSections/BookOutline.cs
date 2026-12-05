@@ -78,6 +78,8 @@ public static class BookOutlineBuilder
         IReadOnlyList<BookPartPlacement> parts, string? bodyType, string? bookFormat, IReadOnlyList<CustomSection> sections, int? totalPages = null, DateTime? generatedAt = null, IReadOnlyList<string>? hiddenParts = null)
     {
         var isMain = MainBodyTypes.Contains(bodyType);
+        // only the numbered flow takes an inserted section (the other books print theirs at the end), never the front matter, the appendix or the attachments
+        bool CanInsertAfter(string key) => isMain && key is not (BookPartKeys.Appendix or BookPartKeys.Attachments or BookPartKeys.Cover or BookPartKeys.Summary);
         // only the numbered books honour a hidden part, as they do a replacement
         var hidden = isMain ? hiddenParts ?? [] : [];
         var items = new List<BookOutlineItem>();
@@ -102,10 +104,8 @@ public static class BookOutlineBuilder
             else
             {
                 printed.Add(m.Key);
-                // nothing can be inserted into the front matter, the appendix or the attachments
-                var system = m.Key is not (BookPartKeys.Appendix or BookPartKeys.Attachments or BookPartKeys.Cover or BookPartKeys.Summary);
                 items.Add(new BookOutlineItem(m.Key, "system", null, m.Title, m.Number, p.PageLabel, p.StartPage, p.PageCount, "printed", null,
-                    isMain && BookPartKeys.Replaceable.Contains(m.Key), system, false)
+                    isMain && BookPartKeys.Replaceable.Contains(m.Key), CanInsertAfter(m.Key), false)
                 {
                     Blanks = m.Blanks ?? [],
                 });
@@ -117,19 +117,23 @@ public static class BookOutlineBuilder
         {
             var at = items.FindIndex(i => i.SectionId == by.Id);
             items.Insert(Math.Max(at, 0), new BookOutlineItem(key, "system", null, BookPartKeys.Titles.GetValueOrDefault(key, key), by.Number, null, null, null,
-                "replaced", by.Id, true, true, false));
+                "replaced", by.Id, true, CanInsertAfter(key), false));
             printed.Add(key);
         }
 
         // the parts of the numbered flow this book does not have (no law records, no title documents in a machinery book …)
         if (isMain)
         {
+            var anchors = sections.ToDictionary(s => s.Id, s => s.AnchorKey);
             string? previous = null;
             foreach (var key in BookPartKeys.Main)
             {
                 if (!printed.Contains(key))
                 {
+                    // after the previous part and the sections that print right after it (its replacement and the ones anchored at it)
                     var at = previous is null ? -1 : items.FindIndex(i => i.Kind == "system" && i.Key == previous);
+                    while (at >= 0 && at + 1 < items.Count && items[at + 1] is { Kind: "custom", SectionId: { } id } && anchors.GetValueOrDefault(id) == previous)
+                        at++;
                     items.Insert(at + 1, new BookOutlineItem(key, "system", null, BookPartKeys.Titles[key], null, null, null, null,
                         hidden.Contains(key) ? "hidden" : "skipped", null, false, false, false));
                 }
@@ -168,6 +172,18 @@ public static class BookOutlineBuilder
         {
             AppendixGroups = [.. groups.Select(g => GroupRange(g.Key, g.Value)).OfType<BookAppendixGroup>()]
         };
+    }
+
+    /// <summary>
+    /// A freshly built structure with the page columns of a stored outline, when that outline lists the same items in the same order and state; null when it does not
+    /// (the pages would not belong to these parts). Everything else, the fields a part prints blank included, is the fresh structure's: data changes do not touch the fingerprint.
+    /// </summary>
+    public static BookOutline? WithPagesOf(BookOutline fresh, BookOutline stored)
+    {
+        if (!fresh.Items.Select(i => (i.Key, i.Status)).SequenceEqual(stored.Items.Select(i => (i.Key, i.Status))))
+            return null;
+        var items = fresh.Items.Zip(stored.Items, (f, s) => f with { PageLabel = s.PageLabel, StartPage = s.StartPage, PageCount = s.PageCount, PageApproximate = s.PageApproximate });
+        return fresh with { GeneratedAt = stored.GeneratedAt, TotalPages = stored.TotalPages, PagesStale = false, Items = [.. items], AppendixGroups = stored.AppendixGroups };
     }
 
     /// <summary>A group's image part and its merged PDF pages sit one after the other, so its range runs from the first piece's page to the end of the last.</summary>

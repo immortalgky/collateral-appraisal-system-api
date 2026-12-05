@@ -4,6 +4,7 @@ using Appraisal.Application.Features.Appraisals.UpdateReportFormat;
 using Appraisal.Domain.Appraisals;
 using Appraisal.Domain.Appraisals.Exceptions;
 using Appraisal.Infrastructure;
+using Appraisal.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using Shared.Data.Interceptors;
@@ -19,6 +20,7 @@ public class ReportSectionTests
     private const string Doc = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"hello"}]}]}""";
 
     private readonly AppraisalDbContext _db;
+    private AppraisalReportBookRepository Books => new(_db);
 
     public ReportSectionTests()
     {
@@ -43,7 +45,7 @@ public class ReportSectionTests
     }
 
     private Task<Guid> AddAsync(Guid id, string? anchor = "intro", string? replaces = null, string title = "T", string json = Doc) =>
-        new AddReportSectionCommandHandler(_db).Handle(
+        new AddReportSectionCommandHandler(Books).Handle(
             new AddReportSectionCommand(id, new ReportSectionRequest(title, json, anchor, replaces)), Ct);
 
     private async Task<GetReportBookResult> GetAsync(Guid id) =>
@@ -89,6 +91,36 @@ public class ReportSectionTests
         var s = AppraisalReportBook.Create(Guid.NewGuid()).AddSection("t", Doc, null, part);
 
         Assert.Equal((part, part), (s.ReplacesPartKey, s.AnchorPartKey));
+    }
+
+    [Theory]
+    [InlineData("summary")]     // front matter: nothing prints after it
+    [InlineData("cover")]
+    [InlineData("appendix")]
+    [InlineData("attach")]
+    [InlineData("end")]
+    [InlineData("locaton")]     // a typo would silently print at the end of the book
+    [InlineData("")]
+    public void An_inserted_section_can_only_be_anchored_after_a_numbered_part(string anchor)
+    {
+        var book = AppraisalReportBook.Create(Guid.NewGuid());
+        Assert.Throws<DomainException>(() => book.AddSection("t", Doc, anchor, null));
+
+        var s = book.AddSection("t", Doc, "comparison", null);
+        Assert.Throws<DomainException>(() => book.UpdateSection(s.Id, "t", Doc, anchor, null, true, "Portrait"));
+        Assert.Throws<DomainException>(() => book.ReorderSections([(s.Id, anchor, 0)]));
+    }
+
+    [Theory]
+    [InlineData("a\nb")]
+    [InlineData("a\r\nb")]
+    [InlineData("a\tb")]
+    [InlineData("a\u0000b")]
+    public void A_title_cannot_contain_control_characters(string title)
+    {
+        var book = AppraisalReportBook.Create(Guid.NewGuid());
+        Assert.Throws<DomainException>(() => book.AddSection(title, Doc, "intro", null));
+        Assert.Throws<DomainException>(() => book.AddSection(title, Doc, null, "law"));
     }
 
     // ---- hiding a part ---------------------------------------------------------------------------------
@@ -164,18 +196,18 @@ public class ReportSectionTests
     {
         var id = await GivenAppraisalAsync();
 
-        await new HideReportPartCommandHandler(_db).Handle(new HideReportPartCommand(id, "attach", true), Ct);
-        await new HideReportPartCommandHandler(_db).Handle(new HideReportPartCommand(id, "location", true), Ct);
+        await new HideReportPartCommandHandler(Books).Handle(new HideReportPartCommand(id, "attach", true), Ct);
+        await new HideReportPartCommandHandler(Books).Handle(new HideReportPartCommand(id, "location", true), Ct);
         Assert.Equal(["location", "attach"], (await GetAsync(id)).HiddenPartKeys);
 
-        await new HideReportPartCommandHandler(_db).Handle(new HideReportPartCommand(id, "location", false), Ct);
+        await new HideReportPartCommandHandler(Books).Handle(new HideReportPartCommand(id, "location", false), Ct);
         Assert.Equal(["attach"], (await GetAsync(id)).HiddenPartKeys);
 
         // showing on an appraisal with no book is fine, an unknown key and an unknown appraisal are not
         var other = await GivenAppraisalAsync();
-        await new HideReportPartCommandHandler(_db).Handle(new HideReportPartCommand(other, "attach", false), Ct);
-        await Assert.ThrowsAsync<DomainException>(() => new HideReportPartCommandHandler(_db).Handle(new HideReportPartCommand(other, "nope", false), Ct));
-        await Assert.ThrowsAsync<AppraisalNotFoundException>(() => new HideReportPartCommandHandler(_db).Handle(new HideReportPartCommand(Guid.NewGuid(), "attach", true), Ct));
+        await new HideReportPartCommandHandler(Books).Handle(new HideReportPartCommand(other, "attach", false), Ct);
+        await Assert.ThrowsAsync<DomainException>(() => new HideReportPartCommandHandler(Books).Handle(new HideReportPartCommand(other, "nope", false), Ct));
+        await Assert.ThrowsAsync<AppraisalNotFoundException>(() => new HideReportPartCommandHandler(Books).Handle(new HideReportPartCommand(Guid.NewGuid(), "attach", true), Ct));
 
     }
 
@@ -690,9 +722,9 @@ public class ReportSectionTests
     public async Task Sections_share_the_row_created_by_the_format_and_survive_a_format_save()
     {
         var id = await GivenAppraisalAsync();
-        await new UpdateReportFormatCommandHandler(_db).Handle(new UpdateReportFormatCommand(id, "Short"), Ct);
+        await new UpdateReportFormatCommandHandler(Books).Handle(new UpdateReportFormatCommand(id, "Short"), Ct);
         await AddAsync(id);
-        await new UpdateReportFormatCommandHandler(_db).Handle(new UpdateReportFormatCommand(id, "Full"), Ct);
+        await new UpdateReportFormatCommandHandler(Books).Handle(new UpdateReportFormatCommand(id, "Full"), Ct);
 
         Assert.Equal(1, await _db.AppraisalReportBooks.CountAsync(b => b.AppraisalId == id, Ct));
         var read = await GetAsync(id);
@@ -707,12 +739,12 @@ public class ReportSectionTests
         var law = await AddAsync(id, null, "law");
         await Assert.ThrowsAsync<ConflictException>(() => AddAsync(id, null, "law"));
 
-        await new UpdateReportSectionCommandHandler(_db).Handle(
+        await new UpdateReportSectionCommandHandler(Books).Handle(
             new UpdateReportSectionCommand(id, law, new ReportSectionRequest("new title", Doc, null, "law", false, "Landscape")), Ct);
         var s = Assert.Single((await GetAsync(id)).Sections);
         Assert.Equal(("new title", false, "Landscape"), (s.Title, s.StartNewPage, s.Orientation));
 
-        await new RemoveReportSectionCommandHandler(_db).Handle(new RemoveReportSectionCommand(id, law), Ct);
+        await new RemoveReportSectionCommandHandler(Books).Handle(new RemoveReportSectionCommand(id, law), Ct);
         Assert.Empty((await GetAsync(id)).Sections);
         await AddAsync(id, null, "law");   // the slot is free again
     }
@@ -725,15 +757,15 @@ public class ReportSectionTests
         var req = new ReportSectionRequest("t", Doc, "intro");
 
         await Assert.ThrowsAsync<NotFoundException>(() =>   // no book row yet
-            new UpdateReportSectionCommandHandler(_db).Handle(new UpdateReportSectionCommand(id, ghost, req), Ct));
+            new UpdateReportSectionCommandHandler(Books).Handle(new UpdateReportSectionCommand(id, ghost, req), Ct));
         await Assert.ThrowsAsync<NotFoundException>(() =>
-            new RemoveReportSectionCommandHandler(_db).Handle(new RemoveReportSectionCommand(id, ghost), Ct));
+            new RemoveReportSectionCommandHandler(Books).Handle(new RemoveReportSectionCommand(id, ghost), Ct));
         await Assert.ThrowsAsync<NotFoundException>(() =>
-            new ReorderReportSectionsCommandHandler(_db).Handle(
+            new ReorderReportSectionsCommandHandler(Books).Handle(
                 new ReorderReportSectionsCommand(id, [new ReportSectionOrderItem(ghost, "intro", 0)]), Ct));
         await AddAsync(id);
         await Assert.ThrowsAsync<NotFoundException>(() =>   // book exists, section does not
-            new RemoveReportSectionCommandHandler(_db).Handle(new RemoveReportSectionCommand(id, ghost), Ct));
+            new RemoveReportSectionCommandHandler(Books).Handle(new RemoveReportSectionCommand(id, ghost), Ct));
         await Assert.ThrowsAsync<AppraisalNotFoundException>(() => AddAsync(Guid.NewGuid()));
     }
 
@@ -744,7 +776,7 @@ public class ReportSectionTests
         var a = await AddAsync(id, "intro");
         var b = await AddAsync(id, "intro");
 
-        await new ReorderReportSectionsCommandHandler(_db).Handle(
+        await new ReorderReportSectionsCommandHandler(Books).Handle(
             new ReorderReportSectionsCommand(id, [new(a, "law", 7), new(b, "intro", 0)]), Ct);
 
         var read = await GetAsync(id);

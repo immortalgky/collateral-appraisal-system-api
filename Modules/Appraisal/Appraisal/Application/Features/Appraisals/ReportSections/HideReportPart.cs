@@ -1,4 +1,4 @@
-using Appraisal.Infrastructure;
+using Appraisal.Domain.Appraisals;
 
 namespace Appraisal.Application.Features.Appraisals.ReportSections;
 
@@ -6,12 +6,12 @@ namespace Appraisal.Application.Features.Appraisals.ReportSections;
 public record HideReportPartCommand(Guid AppraisalId, string PartKey, bool Hidden)
     : ICommand, ITransactionalCommand<IAppraisalUnitOfWork>;
 
-public class HideReportPartCommandHandler(AppraisalDbContext db) : ICommandHandler<HideReportPartCommand>
+public class HideReportPartCommandHandler(IAppraisalReportBookRepository books) : ICommandHandler<HideReportPartCommand>
 {
     public async Task<MediatR.Unit> Handle(HideReportPartCommand command, CancellationToken ct)
     {
         // showing needs a book only to change it: with no row nothing is hidden, and the key is still checked
-        var book = await ReportBookLoader.LoadAsync(db, command.AppraisalId, createIfMissing: command.Hidden, ct);
+        var book = await ReportBookLoader.LoadAsync(books, command.AppraisalId, createIfMissing: command.Hidden, ct);
         if (book is null)
         {
             AppraisalReportBook.Create(command.AppraisalId).ShowPart(command.PartKey);
@@ -22,7 +22,7 @@ public class HideReportPartCommandHandler(AppraisalDbContext db) : ICommandHandl
             book.HidePart(command.PartKey);
         else
             book.ShowPart(command.PartKey);
-        await db.SaveChangesAsync(ct);
+        await books.SaveChangesAsync(ct);
         return MediatR.Unit.Value;
     }
 }
