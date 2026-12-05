@@ -56,6 +56,8 @@ internal static class TipTapHtmlRenderer
     }
 
     /// <summary>The section body as HTML, without its leading level-1 title heading when <paramref name="title"/> is non-empty ("" when the JSON is empty, too big, too deep or not a TipTap document).</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2583:Conditionally executed code should be reachable",
+        Justification = "hasPending is set by an orientation pageBreak earlier in the loop; the branch is covered by the mixed-orientation tests in TipTapHtmlRendererTests.")]
     public static string Render(string? json, string? title, bool landscape, IReadOnlyDictionary<Guid, string> photoSources)
     {
         if (Parse(json) is not { } doc)
