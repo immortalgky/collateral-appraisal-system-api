@@ -91,7 +91,10 @@ internal static class TipTapHtmlRenderer
                 if (Type(block) == "pageBreak")
                 {
                     if (BreakOrientation(block) is { } want)
-                        (hasPending, pendingLandscape) = (true, want);
+                    {
+                        hasPending = true;
+                        pendingLandscape = want;
+                    }
                     else if (!hasPending)
                         Block(block, Parent.Doc, 1, photoSources, landscapeNow ? LandscapeContentPx : PortraitContentPx, sb);   // a plain break right after an orientation break would add a blank page
                     continue;
