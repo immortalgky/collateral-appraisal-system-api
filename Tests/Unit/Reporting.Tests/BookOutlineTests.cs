@@ -279,6 +279,17 @@ public class BookOutlineTests
     }
 
     [Fact]
+    public void A_skipped_or_hidden_intro_is_listed_after_the_front_matter_not_above_it()
+    {
+        var parts = new[] { Placed("cover"), Placed("summary"), Placed("location", 1) };
+
+        BookOutlineBuilder.Build(parts, "standard", null, []).Items.Select(i => i.Key).Should().ContainInOrder("cover", "summary", "intro", "location");
+        var hidden = BookOutlineBuilder.Build(parts, "standard", null, [], hiddenParts: ["intro"]).Items;
+        hidden.Select(i => i.Key).Should().ContainInOrder("cover", "summary", "intro", "location");
+        hidden.Single(i => i.Key == "intro").Status.Should().Be("hidden");
+    }
+
+    [Fact]
     public void Only_a_numbered_part_of_a_numbered_book_can_be_followed_by_an_inserted_section()
     {
         // a replaced cover / summary / appendix is no anchor either; a replaced numbered part is

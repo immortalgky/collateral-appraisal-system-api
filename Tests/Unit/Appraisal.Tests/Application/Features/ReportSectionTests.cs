@@ -112,15 +112,36 @@ public class ReportSectionTests
     }
 
     [Theory]
-    [InlineData("a\nb")]
-    [InlineData("a\r\nb")]
-    [InlineData("a\tb")]
-    [InlineData("a\u0000b")]
-    public void A_title_cannot_contain_control_characters(string title)
+    [InlineData("a\nb", "a b")]            // a heading line break (Shift+Enter) arrives as "\n"
+    [InlineData("a\r\nb", "a b")]
+    [InlineData("a\tb", "a b")]
+    [InlineData("a\u0000b", "a b")]
+    [InlineData("  a \n\n  b  ", "a b")]
+    [InlineData("\n", "")]
+    public void A_title_is_one_line_control_characters_and_blank_runs_become_a_single_space(string title, string expected)
     {
         var book = AppraisalReportBook.Create(Guid.NewGuid());
-        Assert.Throws<DomainException>(() => book.AddSection(title, Doc, "intro", null));
-        Assert.Throws<DomainException>(() => book.AddSection(title, Doc, null, "law"));
+
+        Assert.Equal(expected, book.AddSection(title, Doc, "intro", null).Title);
+        Assert.Equal(expected, book.AddSection(title, Doc, null, "cover").Title);   // an untitled replacement of an unnumbered part is allowed
+    }
+
+    [Fact]
+    public void A_title_that_is_too_long_only_after_trimming_is_checked_after_the_normalizing()
+    {
+        var book = AppraisalReportBook.Create(Guid.NewGuid());
+        Assert.Equal(200, book.AddSection(new string('a', 200) + "\n \n", Doc, "intro", null).Title.Length);
+        Assert.Throws<DomainException>(() => book.AddSection(new string('a', 201), Doc, "intro", null));
+    }
+
+    [Fact]
+    public void Moving_a_replacement_without_its_part_says_it_must_stay_on_the_part_it_replaces()
+    {
+        var book = AppraisalReportBook.Create(Guid.NewGuid());
+        var s = book.AddSection("t", Doc, null, "law");
+
+        var ex = Assert.Throws<DomainException>(() => book.ReorderSections([(s.Id, null!, 0)]));
+        Assert.Contains("part it replaces", ex.Message);
     }
 
     // ---- hiding a part ---------------------------------------------------------------------------------

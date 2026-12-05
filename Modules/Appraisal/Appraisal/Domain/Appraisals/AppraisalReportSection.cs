@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Appraisal.Domain.Appraisals;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace Appraisal.Domain.Appraisals;
 /// It prints after <see cref="AnchorPartKey"/>, or - when <see cref="ReplacesPartKey"/> is set - replaces that part
 /// (then the anchor is the same key). The same sections serve both book formats; Reporting maps the keys to template parts.
 /// </summary>
-public class AppraisalReportSection : Entity<Guid>
+public partial class AppraisalReportSection : Entity<Guid>
 {
     public const int MaxTitleLength = 200;
     public const int MaxKeyLength = 40;
@@ -48,12 +50,10 @@ public class AppraisalReportSection : Entity<Guid>
     internal void Set(string title, string contentJson, string? anchorPartKey, string? replacesPartKey,
         bool startNewPage, string orientation)
     {
-        title = title?.Trim() ?? string.Empty;
+        // one line: the title is written into the book's "<!-- KEY: key|number|flags|title -->" marker, and a heading line break (Shift+Enter) reaches us as "\n"
+        title = BlankRuns().Replace(title ?? string.Empty, " ").Trim();
         if (title.Length > MaxTitleLength)
             throw new DomainException($"Section title must be at most {MaxTitleLength} characters.");
-        // the title is written into the book's "<!-- KEY: key|number|flags|title -->" marker, one line
-        if (title.Any(char.IsControl))
-            throw new DomainException("Section title must not contain control characters (line breaks, tabs).");
         if (orientation is not (Portrait or Landscape))
             throw new DomainException($"Orientation must be '{Portrait}' or '{Landscape}'.");
 
@@ -85,12 +85,18 @@ public class AppraisalReportSection : Entity<Guid>
         SortOrder = sortOrder;
     }
 
+    [GeneratedRegex(@"[\s\p{Cc}]+")]
+    private static partial Regex BlankRuns();
+
     private static void CheckAnchor(string? anchorPartKey, string? replacesPartKey)
     {
-        // a replacement's anchor is the part it replaces (checked below); an inserted section prints after a numbered part, any other key would silently print at the end
-        if (anchorPartKey is null || (replacesPartKey is null && !NumberedParts.Contains(anchorPartKey)))
+        // a replacement's anchor is the part it replaces; an inserted section prints after a numbered part, any other key would silently print at the end
+        if (replacesPartKey is not null)
+        {
+            if (anchorPartKey != replacesPartKey)
+                throw new DomainException("A replacement section's anchor must be the part it replaces.");
+        }
+        else if (anchorPartKey is null || !NumberedParts.Contains(anchorPartKey))
             throw new DomainException($"AnchorPartKey must be one of: {string.Join(", ", NumberedParts)}.");
-        if (replacesPartKey is not null && anchorPartKey != replacesPartKey)
-            throw new DomainException("A replacement section's anchor must be the part it replaces.");
     }
 }

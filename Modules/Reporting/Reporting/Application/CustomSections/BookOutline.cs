@@ -131,8 +131,10 @@ public static class BookOutlineBuilder
                 if (!printed.Contains(key))
                 {
                     // after the previous part and the sections that print right after it (its replacement and the ones anchored at it)
-                    var at = previous is null ? -1 : items.FindIndex(i => i.Kind == "system" && i.Key == previous);
-                    while (at >= 0 && at + 1 < items.Count && items[at + 1] is { Kind: "custom", SectionId: { } id } && anchors.GetValueOrDefault(id) == previous)
+                    // with no part before it (the intro), after the front matter (cover, summary)
+                    var at = items.FindLastIndex(i => i.Kind == "system" && (previous is null ? i.Key is BookPartKeys.Cover or BookPartKeys.Summary : i.Key == previous));
+                    var anchor = at >= 0 ? items[at].Key : null;
+                    while (at >= 0 && at + 1 < items.Count && items[at + 1] is { Kind: "custom", SectionId: { } id } && anchors.GetValueOrDefault(id) == anchor)
                         at++;
                     items.Insert(at + 1, new BookOutlineItem(key, "system", null, BookPartKeys.Titles[key], null, null, null, null,
                         hidden.Contains(key) ? "hidden" : "skipped", null, false, false, false));
