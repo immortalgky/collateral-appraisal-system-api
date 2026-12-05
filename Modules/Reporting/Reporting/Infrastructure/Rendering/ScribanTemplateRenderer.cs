@@ -28,6 +28,7 @@ internal sealed class ScribanTemplateRenderer(
     private const string SlotPrefix = "<!-- SLOT: ";
     private const string PartPrefix = "<!-- PART: ";
     private const string CaptionPrefix = "<!-- CAPTION: ";
+    private const string KeyPrefix = "<!-- KEY: ";
     private const string SlotSuffix = " -->";
 
     public async Task<IReadOnlyList<RenderSegment>> RenderAsync(
@@ -118,6 +119,9 @@ internal sealed class ScribanTemplateRenderer(
             return null;
         if (value is string s)
             return System.Net.WebUtility.HtmlEncode(s);
+        // markup the custom-section renderer already made safe (whitelist + encoded text): the one thing that is not encoded again
+        if (value is Reporting.Application.CustomSections.RawHtml raw)
+            return raw.Value;
         if (value is bool or char
             or sbyte or byte or short or ushort or int or uint or long or ulong
             or float or double or decimal
@@ -189,9 +193,26 @@ internal sealed class ScribanTemplateRenderer(
             if (!HasRenderableContent(html))
                 return;
 
+            var part = current;
+            if (partsMode && part is not null && ParseKey(html, part.Id) is { } meta)
+            {
+                part = part with { Meta = meta };
+
+                // A custom section that does not start a new page continues the part before it (one PDF, so the text really flows on):
+                // only onto a plain body part (not a captioned image group, not an attachment slot).
+                if (meta.Merge && segments.Count > 0 && segments[^1] is HtmlSegment { Part: { Kind: BookPartKind.Body, Caption: null } hostPart } host
+                    && hostPart.Meta is not null && host.Html.EndsWith(epilogue, StringComparison.Ordinal))
+                {
+                    segments[^1] = new HtmlSegment(
+                        host.Html[..^epilogue.Length] + html + epilogue,
+                        hostPart with { Merged = [.. hostPart.Merged ?? [], meta] });
+                    return;
+                }
+            }
+
             // The first chunk already opens the document; later ones need the shell re-applied.
             segments.Add(new HtmlSegment(
-                isFirstHtmlChunk ? html + epilogue : prelude + html + epilogue, current));
+                isFirstHtmlChunk ? html + epilogue : prelude + html + epilogue, part));
             isFirstHtmlChunk = false;
         }
 
@@ -254,11 +275,19 @@ internal sealed class ScribanTemplateRenderer(
                 }
             }
 
+            // An optional <!-- KEY: … --> after that (book only): the appendix / photo-topic group (stable key and heading) this slot's pages belong to.
+            BookPartMeta? slotMeta = null;
+            if (remaining.StartsWith(KeyPrefix, StringComparison.Ordinal) && remaining.IndexOf(SlotSuffix, StringComparison.Ordinal) is > 0 and var keyEnd)
+            {
+                slotMeta = ParseKey(remaining[..(keyEnd + SlotSuffix.Length)].ToString(), null);
+                remaining = remaining[(keyEnd + SlotSuffix.Length)..];
+            }
+
             var documentIds = attachmentsBySlot.TryGetValue(slotName, out var ids)
                 ? ids
                 : Array.Empty<Guid>();
 
-            segments.Add(new AttachmentSlotSegment(slotName, documentIds, string.IsNullOrEmpty(caption) ? null : caption));
+            segments.Add(new AttachmentSlotSegment(slotName, documentIds, string.IsNullOrEmpty(caption) ? null : caption, slotMeta));
         }
 
         // Always return at least one segment so the assembler has something to work with
@@ -266,6 +295,30 @@ internal sealed class ScribanTemplateRenderer(
             segments.Add(new HtmlSegment("<html><body></body></html>"));
 
         return segments.AsReadOnly();
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex KeyMarker = new(
+        @"<!-- KEY: (?<key>[^|<>]*)\|(?<no>[^|<>]*)\|(?<flags>[^|<>]*)\|(?<title>[^\r\n]*?) -->",
+        System.Text.RegularExpressions.RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+    /// <summary>The first <c>&lt;!-- KEY: … --&gt;</c> comment of a part's HTML (see <see cref="BookPartMeta"/>); null when the template wrote none.</summary>
+    internal static BookPartMeta? ParseKey(string html, string? partId)
+    {
+        var m = KeyMarker.Match(html);
+        if (!m.Success || m.Groups["key"].Value.Length == 0)
+            return null;
+
+        var flags = m.Groups["flags"].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        // the number is printed as "7" or "7." (the conclusion's own heading text); only its digits matter
+        var digits = new string(m.Groups["no"].Value.TakeWhile(char.IsDigit).ToArray());
+        return new BookPartMeta(
+            m.Groups["key"].Value,
+            int.TryParse(digits, out var n) ? n : null,
+            System.Net.WebUtility.HtmlDecode(m.Groups["title"].Value),
+            flags.Contains("merge"),
+            flags.FirstOrDefault(f => f.StartsWith("replaces=", StringComparison.Ordinal))?["replaces=".Length..],
+            partId,
+            Reporting.Application.CustomSections.BookBlanks.Labels(html, m.Groups["key"].Value) is { Count: > 0 } blanks ? blanks : null);
     }
 
     /// <summary>"raw", "front" or "body", optionally followed by an id: <c>body s1</c>. Anything else counts as raw

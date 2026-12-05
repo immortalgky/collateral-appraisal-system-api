@@ -136,6 +136,16 @@ internal static class CoverNarrative
 
     // ── shared ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// The intro's 1.4 ลักษณะทรัพย์สินที่ประเมินมูลค่า: what the property is and how big, the cover's lines without the address (that is section 2's); null when the cover has no block.
+    /// </summary>
+    public static string? Characteristics(AppraisalSummaryModel model)
+    {
+        var located = LocationLine(model);
+        var lines = model.CoverLines.Where(l => l != located).ToList();
+        return lines.Count == 0 ? null : string.Join("\n", lines);
+    }
+
     private static string? Address(AppraisalSummaryModel model) =>
         ThaiAddressFormatter.Stated(model.IsExternal ? model.CollateralLocation : model.CollateralAddress);
 

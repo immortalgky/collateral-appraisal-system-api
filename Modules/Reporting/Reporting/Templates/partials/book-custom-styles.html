@@ -1,0 +1,62 @@
+/* ═══ CUSTOM SECTIONS (หัวข้อที่ผู้ประเมินเขียนเอง): the body of a section the appraiser wrote in the report-book editor. Included in the <style> only when the book has one, so a book without custom sections is byte for byte what it was.
+   NOTE: keep this file free of the Scriban double-brace token (it executes even inside CSS). */
+.cs { font-size:10.5pt; line-height:1.75; color:#000; }
+.cs.m { margin-top:14px; }
+/* Thai tone marks rise above the line box: a block that can open a page keeps 2px of its own padding-top (the margin it replaces is cut at a page break). */
+.cs .cs-p { margin:0 0 6px; padding-top:2px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.cs .cs-h { margin:12px 0 4px; padding-top:2px; padding-left:0; }
+.cs .cs-h > span { min-width:0; overflow-wrap:anywhere; }
+.cs .cs-h2 { font-size:10.5pt; margin-top:8px; }
+.cs .cs-l { margin:0 0 6px; padding-left:22px; }
+.cs .cs-l li { padding-top:2px; overflow-wrap:anywhere; }
+.cs .cs-l li > p { margin:0; padding-top:0; }
+.cs table.cs-t { width:100%; margin:4px 0 8px 0; table-layout:auto; }
+.cs table.cs-t th, .cs table.cs-t td { text-align:left; padding-top:3px; overflow-wrap:anywhere; }
+.cs table.cs-t th { text-align:center; }
+.cs table.cs-t .cs-p { margin:0; padding-top:0; }
+/* borderless table: reads like the book's label : value rows (.vk) - same 10.5pt / 1.75 line-height, no borders, no header shading, tight padding, top-aligned */
+.cs table.cs-t.cs-t-plain { font-size:10.5pt; line-height:1.75; }
+.cs table.cs-t.cs-t-plain th, .cs table.cs-t.cs-t-plain td { border:0; background:none; padding:0 6px 0 0; text-align:left; vertical-align:top; }
+/* alignment / first-line-indent classes are written by the renderer from closed sets (a heading is a flex row, so it needs justify-content) */
+.cs .cs-a-left { text-align:left; } .cs .cs-a-center { text-align:center; } .cs .cs-a-right { text-align:right; } .cs .cs-a-justify { text-align:justify; }
+.cs .cs-h.cs-a-center { justify-content:center; } .cs .cs-h.cs-a-right { justify-content:flex-end; }
+.cs .cs-in1 { text-indent:1.25cm; } .cs .cs-in2 { text-indent:2.5cm; } .cs .cs-in3 { text-indent:3.75cm; } .cs .cs-in4 { text-indent:5cm; }   /* first-line indent (ย่อหน้า); no margin is involved, so the margin resets for list-item and table-cell paragraphs above do not touch it */
+.cs table.cs-t.cs-fixed { table-layout:fixed; }
+/* the short form's pieces for a hand-written part, copied from book-short-styles.html and scoped to .cs: checkbox (.bx), dotted line (the .fill / .tx border), grey section bar (.bar) */
+.cs .bx { display:inline-block; width:3.1mm; height:3.1mm; border:.8px solid #000; background:#fff; vertical-align:-.5mm; margin:0 .5mm; }
+.cs .bx.on { background:linear-gradient(to top right, transparent calc(50% - .7px), #000 calc(50% - .7px), #000 calc(50% + .7px), transparent calc(50% + .7px)), linear-gradient(to bottom right, transparent calc(50% - .7px), #000 calc(50% - .7px), #000 calc(50% + .7px), transparent calc(50% + .7px)); }
+.cs .cs-dot { border-bottom:1px dotted #000; }
+.cs .cs-h.cs-bar { background:#e4e4e4; font-weight:700; padding:2px 6px 0; margin:3px 0 2px; border-left:3px solid #666; break-after:avoid; }
+/* mixed orientation inside one custom section (a pageBreak that names an orientation): .landscape-page is the book's own (summary-styles / book-flow-styles); a portrait run inside a landscape section needs its mirror, with the body parts' 24mm / 15mm margins */
+@page portrait { size:A4 portrait; margin:24mm 15mm; }
+.portrait-page { page:portrait; break-before:page; }
+/* compact table: rows as tight as the book's own data tables (table.grid 8pt with 3px 5px padding; the cost-machine .cm-cost-table 6.5pt with 2px 3px padding) - 8pt, line-height 1.3, 2px 3px; a textStyle size on the text still wins (it sits on a span) */
+.cs table.cs-t.cs-compact { font-size:8pt; line-height:1.3; }
+.cs table.cs-t.cs-compact:not(.cs-t-plain) th, .cs table.cs-t.cs-compact:not(.cs-t-plain) td { padding:2px 3px; }
+.cs table.cs-t.cs-compact.cs-t-plain th, .cs table.cs-t.cs-compact.cs-t-plain td { padding:0 3px 0 0; }
+.cs .cs-pb { height:0; break-after:page; page-break-after:always; }
+.cs .cs-img { display:grid; gap:8px; margin:6px 0 8px; align-items:start; break-inside:avoid; }
+.cs .cs-img.c1 { grid-template-columns:1fr; }
+.cs .cs-img.c2 { grid-template-columns:1fr 1fr; }
+.cs .cs-img.c3 { grid-template-columns:1fr 1fr 1fr; }
+.cs .cs-fig { margin:0; min-width:0; display:flex; flex-direction:column; align-items:center; text-align:center; }
+.cs .cs-fig.cs-fig-w { justify-self:center; }   /* a resized image sits centred in its cell; its own height caps below still apply */
+/* an image aligned left / right inside its frame (an image-row slot or a cell); centre is the default above. The figure shrinks to the picture, so a width % or the height cap leaves the picture at that edge, and the caption follows */
+.cs .cs-fig.cs-fig-l { align-items:flex-start; justify-self:start; text-align:left; }
+.cs .cs-fig.cs-fig-r { align-items:flex-end; justify-self:end; text-align:right; }
+.cs .cs-fig.cs-fig-l img, .cs .cs-fig.cs-fig-r img { margin:0; }
+.cs .cs-fig.cs-fig-l figcaption { text-align:left; }
+.cs .cs-fig.cs-fig-r figcaption { text-align:right; }
+.cs .cs-fig img { display:block; margin:0 auto; max-width:100%; width:auto; height:auto; object-fit:contain; border:1px solid #ccc; }
+.cs .cs-img.c1 .cs-fig img { max-height:420px; }
+.cs .cs-img.c2 .cs-fig img { max-height:300px; }
+.cs .cs-img.c3 .cs-fig img { max-height:210px; }
+/* an image in a table cell: a block of its own, centred, its width (a percent) is the cell's content width, never wider than the cell; the row is never split across pages */
+.cs table.cs-t td img, .cs table.cs-t th img { max-width:100%; height:auto; }
+.cs table.cs-t .cs-fig-cell { margin:2px auto; max-width:100%; break-inside:avoid; }
+.cs table.cs-t .cs-fig-cell img { max-height:420px; }
+.cs table.cs-t .cs-fig-cell.cs-fig-w img { width:100%; }   /* a resized image fills its box: N% of the cell, aspect kept (object-fit) */
+.cs table.cs-t .cs-fig-cell.cs-fig-l { margin:2px auto 2px 0; }
+.cs table.cs-t .cs-fig-cell.cs-fig-r { margin:2px 0 2px auto; }
+.cs table.cs-t tr { break-inside:avoid; }
+.cs .cs-fig figcaption { align-self:stretch; text-align:center; font-size:9pt; color:#444; margin-top:2px; padding-top:2px; overflow-wrap:anywhere; break-before:avoid; }

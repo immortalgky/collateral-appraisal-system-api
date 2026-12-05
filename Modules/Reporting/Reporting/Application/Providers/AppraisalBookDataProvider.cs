@@ -1,4 +1,5 @@
 using Reporting.Contracts;
+using Reporting.Application.CustomSections;
 using Reporting.Application.Formatting;
 using Reporting.Application.Models;
 using Reporting.Application.Models.Sections;
@@ -55,6 +56,10 @@ public sealed class AppraisalBookDataProvider(
                                        WHERE pr.AppraisalId = @AppraisalId)
                           THEN 1 ELSE 0 END AS bit)                                AS ProjectExists,
                 a.AppraisalType                                                    AS AppraisalType,
+                (SELECT rb.ReportFormat FROM appraisal.AppraisalReportBooks rb
+                 WHERE rb.AppraisalId = @AppraisalId)                              AS ReportFormat,
+                (SELECT rb.HiddenPartKeys FROM appraisal.AppraisalReportBooks rb
+                 WHERE rb.AppraisalId = @AppraisalId)                              AS HiddenPartKeys,
             """ + AppraisalSummaryDataProvider.StandardFormFlagsSql + """
 
             -- Same load-bearing FROM as AppraisalSummaryDataProvider, and for the same two reasons.
@@ -108,6 +113,10 @@ public sealed class AppraisalBookDataProvider(
 
         model.IsExternal = isExternal;
         model.BodyType = bodyType;
+        // The appraiser's choice (AppraisalReportBooks.ReportFormat 'Full' | 'Short'; no row = full); the template swaps in a short partial wherever one exists.
+        var isShort = string.Equals(route.ReportFormat, "Short", StringComparison.OrdinalIgnoreCase);
+        model.BookFormat = isShort ? "short" : "full";
+        model.HiddenPartKeys = BookOutlineBuilder.SplitKeys(route.HiddenPartKeys);
 
         // The internal book prints the same วิธีการประเมิน / เหตุผลการเลือกวิธี the company letter does (section 5).
         if (!isExternal)
@@ -131,6 +140,9 @@ public sealed class AppraisalBookDataProvider(
         model.CondoSection        = await CondoSectionLoader.LoadAsync(connection, appraisalId, cancellationToken);
         model.ConstructionSection = await ConstructionSectionLoader.LoadAsync(connection, appraisalId, cancellationToken);
         model.MachineSection      = await MachineSectionLoader.LoadAsync(connection, appraisalId, cancellationToken);
+        // Short form: the option lists of the checkbox groups, loaded once, then every land / building / floor / condo gets its rows of boxes.
+        if (isShort)
+            ShortFormRows.Apply(model, await ShortFormRows.LoadOptionsAsync(connection, cancellationToken));
         // The block loader's 9-result batch only for an appraisal that has a project (the route query already knows): every other book skips it.
         model.BlockSection        = route.ProjectExists
             ? await BlockBookSectionLoader.LoadAsync(connection, appraisalId, dateTimeProvider.ToApplicationTime, cancellationToken)
@@ -179,8 +191,11 @@ public sealed class AppraisalBookDataProvider(
             connection, appraisalId, cancellationToken, g => ComparisonSubject.Values(model, g));
         model.SaleGridSections    = await SaleGridSectionLoader.LoadAllAsync(
             connection, appraisalId, dateTimeProvider.ToApplicationTime, g => ComparisonSubject.Values(model, g), cancellationToken);
-        model.ReportIntro         = await ReportIntroLoader.LoadAsync(connection, appraisalId, cancellationToken);
-        model.ReportIntro.SurveyAppraiser = ReportIntroLoader.SurveyAppraiser(isExternal, model.Appraiser);
+        model.ReportIntro         = await ReportIntroLoader.LoadAsync(
+            connection, appraisalId, CoverNarrative.Characteristics(model), ReportIntroLoader.SurveyAppraiser(isExternal, model.Appraiser), cancellationToken);
+        // The appraiser's own sections (report-book editor), placed and numbered by the template; the part keys let the assembler / outline know every part.
+        model.CustomSections = await CustomSectionLoader.LoadAsync(connection, appraisalId, withBody: true, cancellationToken);
+        model.EmitPartKeys = true;
         model.CostMachineSections = await CostMachineSectionLoader.LoadAllAsync(
             connection, appraisalId, dateTimeProvider.ApplicationNow.Year + 543, dateTimeProvider.ToApplicationTime, cancellationToken);
 
@@ -330,6 +345,8 @@ public sealed class AppraisalBookDataProvider(
         public string? AssignmentType { get; init; }
         public bool ProjectExists { get; init; }
         public string? AppraisalType { get; init; }
+        public string? ReportFormat { get; init; }
+        public string? HiddenPartKeys { get; init; }
         public bool HasCondo { get; init; }
         public bool HasMachine { get; init; }
         public bool HasLandBuilding { get; init; }

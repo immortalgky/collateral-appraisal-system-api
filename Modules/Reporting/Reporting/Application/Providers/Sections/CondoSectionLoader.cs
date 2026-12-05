@@ -482,6 +482,30 @@ internal static class CondoSectionLoader
 
         return new CondoSection
         {
+            // The raw codes behind the Thai text below: the short form prints every option of the group and ticks these.
+            Choices = new Dictionary<string, StoredChoice>
+            {
+                ["Environment"] = StoredChoice.Of(first.EnvironmentType, first.EnvironmentTypeOther),
+                ["UrbanPlanningColor"] = StoredChoice.Of(first.UrbanPlanningColor, first.UrbanPlanningColorOther),
+                ["TypeOfUrbanPlanning"] = StoredChoice.Of(first.UrbanPlanningType),
+                ["LandUse"] = StoredChoice.Of(first.LandUseType, first.LandUseTypeOther),
+                ["Transportation"] = StoredChoice.Of(first.TransportationAccessType, first.TransportationAccessTypeOther),
+                ["PublicUtility"] = StoredChoice.Of(first.PublicUtilityType, first.PublicUtilityTypeOther),
+                ["Pollution"] = StoredChoice.Of(first.PollutionType, first.PollutionTypeOther),
+                ["DocumentValidation"] = StoredChoice.Of(first.DocumentValidationResultType),
+                ["RoadSurface"] = StoredChoice.Of(first.RoadSurfaceType, first.RoadSurfaceTypeOther),
+                ["LandEntranceExit"] = StoredChoice.Of(first.LandEntranceExitType, first.LandEntranceExitTypeOther),
+                ["BuildingForm"] = StoredChoice.Of(first.BuildingFormType),
+                ["ConstructionMaterials"] = StoredChoice.Of(first.ConstructionMaterialType),
+                ["Roof"] = StoredChoice.Of(first.RoofType, first.RoofTypeOther),
+                ["Facilities"] = StoredChoice.Of(first.FacilityType, first.FacilityTypeOther),
+                ["RoomLayout"] = StoredChoice.Of(first.RoomLayoutType, first.RoomLayoutTypeOther),
+                ["BuildingCondition"] = StoredChoice.Of(first.BuildingConditionType, first.BuildingConditionTypeOther),
+                ["Decoration"] = StoredChoice.Of(first.DecorationType, first.DecorationTypeOther),
+                ["GroundFlooringMaterials"] = StoredChoice.Of(first.GroundFloorMaterialType, first.GroundFloorMaterialTypeOther),
+                ["UpperFlooringMaterials"] = StoredChoice.Of(first.UpperFloorMaterialType, first.UpperFloorMaterialTypeOther),
+                ["BathroomFlooringMaterials"] = StoredChoice.Of(first.BathroomFloorMaterialType, first.BathroomFloorMaterialTypeOther),
+            },
             Units                 = units,
             CondoName             = first.CondoName,
             BuildingNumber        = first.BuildingNumber,

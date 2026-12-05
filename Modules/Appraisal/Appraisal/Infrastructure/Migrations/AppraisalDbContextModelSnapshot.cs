@@ -1455,7 +1455,7 @@ namespace Appraisal.infrastructure.Migrations
                     b.ToTable("AppraisalPropertyCorrectionLogs", "appraisal");
                 });
 
-            modelBuilder.Entity("Appraisal.Domain.Appraisals.AppraisalReportIntro", b =>
+            modelBuilder.Entity("Appraisal.Domain.Appraisals.AppraisalReportBook", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier")
@@ -1463,10 +1463,6 @@ namespace Appraisal.infrastructure.Migrations
 
                     b.Property<Guid>("AppraisalId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Assignment")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -1478,9 +1474,16 @@ namespace Appraisal.infrastructure.Migrations
                     b.Property<string>("CreatedWorkstation")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("PropertyCharacteristics")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
+                    b.Property<string>("HiddenPartKeys")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("ReportFormat")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("Full");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -1492,16 +1495,86 @@ namespace Appraisal.infrastructure.Migrations
                     b.Property<string>("UpdatedWorkstation")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("ValuationPurpose")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AppraisalId")
                         .IsUnique();
 
-                    b.ToTable("AppraisalReportIntros", "appraisal");
+                    b.ToTable("AppraisalReportBooks", "appraisal");
+                });
+
+            modelBuilder.Entity("Appraisal.Domain.Appraisals.AppraisalReportSection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<string>("AnchorPartKey")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid>("AppraisalReportBookId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("CreatedWorkstation")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Orientation")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("Portrait");
+
+                    b.Property<string>("ReplacesPartKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("StartNewPage")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("UpdatedWorkstation")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppraisalReportBookId");
+
+                    b.HasIndex("AppraisalReportBookId", "ReplacesPartKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AppraisalReportSections_Book_ReplacesPartKey")
+                        .HasFilter("[ReplacesPartKey] IS NOT NULL");
+
+                    b.ToTable("AppraisalReportSections", "appraisal");
                 });
 
             modelBuilder.Entity("Appraisal.Domain.Appraisals.AppraisalReview", b =>
@@ -11577,6 +11650,15 @@ namespace Appraisal.infrastructure.Migrations
                     b.Navigation("VesselDetail");
                 });
 
+            modelBuilder.Entity("Appraisal.Domain.Appraisals.AppraisalReportSection", b =>
+                {
+                    b.HasOne("Appraisal.Domain.Appraisals.AppraisalReportBook", null)
+                        .WithMany("Sections")
+                        .HasForeignKey("AppraisalReportBookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Appraisal.Domain.Appraisals.AssignmentEmail", b =>
                 {
                     b.OwnsMany("Appraisal.Domain.Appraisals.AssignmentEmailAttachment", "Attachments", b1 =>
@@ -13671,6 +13753,11 @@ namespace Appraisal.infrastructure.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("PaymentHistory");
+                });
+
+            modelBuilder.Entity("Appraisal.Domain.Appraisals.AppraisalReportBook", b =>
+                {
+                    b.Navigation("Sections");
                 });
 
             modelBuilder.Entity("Appraisal.Domain.Appraisals.Hypothesis.CostItems.HypothesisCostItem", b =>

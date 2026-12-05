@@ -1,5 +1,5 @@
 {{~ # Partial: the conclusion section (value box, certification, signers). Caller sets concl_no ('7.' or '4.'), concl_id ('s7' ...), concl_machine (true for the machine book: machine FMV labels; the machine list is printed by section-costmachine). ~}}
-{{ part_kind = 'body'; part_id = concl_id; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = concl_id; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'conclusion' concl_no (concl_construction ? 'สรุปผลการตรวจงวดงานก่อสร้าง' : 'สรุปการประเมินมูลค่าทรัพย์สิน') }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>{{ concl_no }}</span><span>{{ if concl_construction }}สรุปผลการตรวจงวดงานก่อสร้าง{{ else }}สรุปการประเมินมูลค่าทรัพย์สิน{{ end }}</span></div>
 {{ final_value = model.is_external ? model.collateral_value : model.total_appraisal_value }}
