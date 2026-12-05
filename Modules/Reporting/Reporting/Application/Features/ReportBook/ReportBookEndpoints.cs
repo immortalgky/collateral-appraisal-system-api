@@ -106,6 +106,10 @@ public sealed class ReportBookEndpoints : ICarterModule
     // a stable key: a system part ("location"), "custom:{guid}" or an appendix group ("appendix-group:{guid}")
     private static readonly System.Text.RegularExpressions.Regex PartKey = new("^[a-z0-9:-]{1,80}$", System.Text.RegularExpressions.RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S7039:Content Security Policy should be strict",
+        Justification =
+            "The policy is already locked down: sandbox (no scripts, forms, popups or same-origin access), default-src 'none', and only data: images and fonts. " +
+            "'unsafe-inline' is limited to style-src because the book's own html carries inline styles (page layout, TipTap colours and sizes); the page runs no script and loads nothing from anywhere.")]
     internal static async Task<IResult> GetPartHtmlAsync(
         Guid appraisalId,
         string key,

@@ -57,7 +57,10 @@ internal static class BookBlanks
 
     /// <summary>The visible text of an element's inner html: tags dropped, entities decoded, spaces collapsed (the spans of a heading read "2.1 title").</summary>
     private static string Text(string inner) =>
-        Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(inner.Replace("</span><span>", " "), "<[^>]+>", "")), @"\s+", " ").Trim();
+        Spaces.Replace(WebUtility.HtmlDecode(Tags.Replace(inner.Replace("</span><span>", " "), "")), " ").Trim();
+
+    private static readonly Regex Tags = new("<[^>]+>", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex Spaces = new(@"\s+", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     private static readonly Regex FirstCellText = new(@"<t[dh][^>]*>(?<t>.*?)</t[dh]>", RegexOptions.Compiled | RegexOptions.Singleline, TimeSpan.FromSeconds(1));
 

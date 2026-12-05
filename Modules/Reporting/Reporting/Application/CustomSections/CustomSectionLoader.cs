@@ -29,6 +29,10 @@ internal static class CustomSectionLoader
     }
 
     /// <param name="withBody">false = the structure only (no content column read, no photo lookup): what the outline's cheap path needs.</param>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2077:Formatting SQL queries is security-sensitive",
+        Justification =
+            "The only interpolated fragment is the select of the content column: one of two string literals chosen by the withBody flag, never user input. " +
+            "The appraisal id is bound as @AppraisalId.")]
     public static async Task<IReadOnlyList<CustomSection>> LoadAsync(IDbConnection connection, Guid appraisalId, bool withBody, CancellationToken ct = default)
     {
         var sql = $"""

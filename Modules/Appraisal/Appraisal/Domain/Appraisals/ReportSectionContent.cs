@@ -195,8 +195,8 @@ public static class ReportSectionContent
         if (!s.EndsWith("pt", StringComparison.Ordinal)) return false;
         var n = s[..^2];
         return n.Length is > 0 and <= 4
-            && double.TryParse(n, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var v)
-            && v is >= 6 and <= 36 && v * 2 == Math.Floor(v * 2)
+            && decimal.TryParse(n, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var v)
+            && v is >= 6 and <= 36 && v % 0.5m == 0
             && v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) == n;
     }
 

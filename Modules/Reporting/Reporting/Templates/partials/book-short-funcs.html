@@ -9,7 +9,9 @@ end -}}
   sf_t = ''
   if text != null; sf_t = '' + text; end
   if (sf_t | string.strip) == ''; sf_t = '&nbsp;'; end
-  ret '<span class="fill' + (grow ? ' grow' : '') + '"' + (w ? ' style="min-width:' + w + 'mm"' : '') + '>' + sf_t + '</span>'
+  sf_st = ''
+  if w; sf_w = 'min-width:' + w + 'mm'; sf_st = ' style="' + sf_w + '"'; end
+  ret '<span class="fill' + (grow ? ' grow' : '') + '"' + sf_st + '>' + sf_t + '</span>'
 end -}}
 {{~ # The option(s) selected in a group, joined by ", " and printed as one value (code 99 = "อื่นๆ " + its text); an optional remark follows after " — ". Nothing selected = an empty dotted line. ~}}
 {{- func sf_opts(g, remark = null)

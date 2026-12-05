@@ -34,6 +34,7 @@ internal static class BookPartPreview
     // and the book's css reaches into it from them (.vm hides the method's section-bar and sets its table size, .bk and .cs set the text size and the editor content's styles): so the
     // piece also carries the classes of those context elements, and its descendants match the same rules wherever it is put. Where it stays, the rules are simply met twice.
     private static readonly Regex DivTag = new(@"<div\b[^>]*>|</div>", RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex ClassWord = new("\\bclass=\"(?<c>[^\"]*)\"", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Regex ClassAttribute = new("\\sclass=\"(?<c>[^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly string[] ContextClasses = ["bk", "vm", "cs", "sub-an", "cmp-model"];   // .vm, .sub-an and .cmp-model are the containers whose css hides a method's section-bar / method-banner
 
@@ -116,7 +117,7 @@ internal static class BookPartPreview
         if (end < 0)
             return html;
         var tag = html[tagStart..end];
-        var cls = Regex.Match(tag, "\\bclass=\"(?<c>[^\"]*)\"");
+        var cls = ClassWord.Match(tag);
         var marked = cls.Success
             ? tag[..cls.Groups["c"].Index] + cls.Groups["c"].Value + " bk-blank" + tag[(cls.Groups["c"].Index + cls.Groups["c"].Length)..]
             : tag + " class=\"bk-blank\"";

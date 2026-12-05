@@ -24,7 +24,7 @@
 .cs table.cs-t.cs-fixed { table-layout:fixed; }
 /* the short form's pieces for a hand-written part, copied from book-short-styles.html and scoped to .cs: checkbox (.bx), dotted line (the .fill / .tx border), grey section bar (.bar) */
 .cs .bx { display:inline-block; width:3.1mm; height:3.1mm; border:.8px solid #000; background:#fff; vertical-align:-.5mm; margin:0 .5mm; }
-.cs .bx.on { background:linear-gradient(to top right, transparent calc(50% - .7px), #000 calc(50% - .7px), #000 calc(50% + .7px), transparent calc(50% + .7px)), linear-gradient(to bottom right, transparent calc(50% - .7px), #000 calc(50% - .7px), #000 calc(50% + .7px), transparent calc(50% + .7px)); }
+.cs .bx.on { background-color:#fff; background-image:linear-gradient(to top right, transparent calc(50% - .7px), #000 calc(50% - .7px), #000 calc(50% + .7px), transparent calc(50% + .7px)), linear-gradient(to bottom right, transparent calc(50% - .7px), #000 calc(50% - .7px), #000 calc(50% + .7px), transparent calc(50% + .7px)); }
 .cs .cs-dot { border-bottom:1px dotted #000; }
 .cs .cs-h.cs-bar { background:#e4e4e4; font-weight:700; padding:2px 6px 0; margin:3px 0 2px; border-left:3px solid #666; break-after:avoid; }
 /* mixed orientation inside one custom section (a pageBreak that names an orientation): .landscape-page is the book's own (summary-styles / book-flow-styles); a portrait run inside a landscape section needs its mirror, with the body parts' 24mm / 15mm margins */

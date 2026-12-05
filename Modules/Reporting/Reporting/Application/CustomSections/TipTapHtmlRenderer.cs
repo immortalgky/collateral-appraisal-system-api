@@ -84,30 +84,31 @@ internal static class TipTapHtmlRenderer
             var sb = new StringBuilder();
             var landscapeNow = landscape;
             var wrapped = false;
-            bool? pending = null;   // an orientation break waiting for the next block (breaks in a row collapse into the last one)
+            var hasPending = false;        // an orientation break waiting for the next block (breaks in a row collapse into the last one)
+            var pendingLandscape = false;
             foreach (var block in blocks)
             {
                 if (Type(block) == "pageBreak")
                 {
                     if (BreakOrientation(block) is { } want)
-                        pending = want;
-                    else if (pending is null)
+                        (hasPending, pendingLandscape) = (true, want);
+                    else if (!hasPending)
                         Block(block, Parent.Doc, 1, photoSources, landscapeNow ? LandscapeContentPx : PortraitContentPx, sb);   // a plain break right after an orientation break would add a blank page
                     continue;
                 }
-                if (pending is { } next)
+                if (hasPending)
                 {
-                    if (next != landscapeNow)
+                    if (pendingLandscape != landscapeNow)
                     {
                         if (wrapped)
                             sb.Append("</div>");
-                        sb.Append(next ? "<div class=\"landscape-page\">" : "<div class=\"portrait-page\" data-orientation=\"portrait\">");
+                        sb.Append(pendingLandscape ? "<div class=\"landscape-page\">" : "<div class=\"portrait-page\" data-orientation=\"portrait\">");
                         wrapped = true;
-                        landscapeNow = next;
+                        landscapeNow = pendingLandscape;
                     }
                     else
                         sb.Append("<div class=\"cs-pb\"></div>");
-                    pending = null;
+                    hasPending = false;
                 }
                 Block(block, Parent.Doc, 1, photoSources, landscapeNow ? LandscapeContentPx : PortraitContentPx, sb);
             }
@@ -370,8 +371,8 @@ internal static class TipTapHtmlRenderer
         if (!s.EndsWith("pt", StringComparison.Ordinal)) return false;
         var n = s[..^2];
         return n.Length is > 0 and <= 4
-            && double.TryParse(n, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var v)
-            && v is >= 6 and <= 36 && v * 2 == Math.Floor(v * 2)
+            && decimal.TryParse(n, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var v)
+            && v is >= 6 and <= 36 && v % 0.5m == 0
             && v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) == n;
     }
 
