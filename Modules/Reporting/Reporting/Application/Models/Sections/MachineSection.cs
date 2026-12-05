@@ -91,6 +91,15 @@ public sealed class MachineSection
     public string? MarketDemand { get; init; }
 
     /// <summary>
+    /// ระดับความต้องการของตลาด — MachineryAppraisalSummaries.MarketDemandLevel (01 สูง, 02 ปานกลาง, 03 ต่ำ, 99 อื่นๆ) and
+    /// MarketDemandLevelOther (the text of 99). The short form prints it as a row of boxes (<see cref="ShortRows"/>).
+    /// </summary>
+    public StoredChoice MarketDemandLevel { get; init; } = StoredChoice.None;
+
+    /// <summary>The short form's row of boxes for the level (key "MarketDemandLevel"); empty unless the book is a short form.</summary>
+    public IReadOnlyDictionary<string, CheckGroup> ShortRows { get; set; } = new Dictionary<string, CheckGroup>();
+
+    /// <summary>
     /// ผู้ถือกรรมสิทธิ์ — Source: MachineryAppraisalSummaries.Proprietor (nvarchar 500).
     /// The juristic registrant / legal title holder, printed above <see cref="OwnerName"/>
     /// in the §2.2 rights block.
@@ -210,6 +219,12 @@ public sealed class MachineRow
     /// การใช้งาน — Source: MachineryAppraisalDetails.ConditionUse (nvarchar 100).
     /// </summary>
     public string? ConditionUse { get; init; }
+
+    /// <summary>The raw ConditionUse code behind the Thai text above: the short form prints every option of the group and ticks it.</summary>
+    public IReadOnlyDictionary<string, StoredChoice> Choices { get; init; } = new Dictionary<string, StoredChoice>();
+
+    /// <summary>The short form's rows of boxes (see <see cref="Reporting.Application.Providers.Sections.ShortFormRows"/>); empty unless the book is a short form.</summary>
+    public IReadOnlyDictionary<string, CheckGroup> ShortRows { get; set; } = new Dictionary<string, CheckGroup>();
 
     /// <summary>
     /// สภาพเครื่องจักร — Source: MachineryAppraisalDetails.MachineCondition (nvarchar 100).

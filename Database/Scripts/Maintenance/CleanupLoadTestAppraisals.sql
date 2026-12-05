@@ -275,7 +275,7 @@ DELETE x FROM appraisal.AppraisalDecisions        x JOIN #TargetAppr t ON t.Appr
 DELETE x FROM appraisal.ValuationAnalyses         x JOIN #TargetAppr t ON t.AppraisalId = x.AppraisalId;
 DELETE x FROM appraisal.AppraisalEvaluations      x JOIN #TargetAppr t ON t.AppraisalId = x.AppraisalId;
 DELETE x FROM appraisal.MachineryAppraisalSummaries x JOIN #TargetAppr t ON t.AppraisalId = x.AppraisalId;
-DELETE x FROM appraisal.AppraisalReportIntros       x JOIN #TargetAppr t ON t.AppraisalId = x.AppraisalId;
+DELETE x FROM appraisal.AppraisalReportBooks       x JOIN #TargetAppr t ON t.AppraisalId = x.AppraisalId;
 DELETE x FROM appraisal.AssetSummary              x JOIN #TargetAppr t ON t.AppraisalId = x.AppraisalId;
 DELETE x FROM appraisal.AssetSummaryGroup         x JOIN #TargetAppr t ON t.AppraisalId = x.AppraisalId;
 DELETE x FROM appraisal.AppraisalComparables      x JOIN #TargetAppr t ON t.AppraisalId = x.AppraisalId;  -- cascades ComparableAdjustments

@@ -4,7 +4,7 @@
 {{ ls = null }}{{ if model.all_lands.size > 0 }}{{ ls = model.all_lands[0] }}{{ end }}
 {{ multi_land = model.all_lands.size > 1; multi_grp = model.property_groups.size > 1 }}
 
-{{ part_kind = 'body'; part_id = 's2'; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = 's2'; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'location' 2 'ทำเลที่ตั้งทรัพย์สิน' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>2.</span><span>ทำเลที่ตั้งทรัพย์สิน</span></div>
 <div class="bk-h2"><span>2.1</span><span>ที่ตั้งทรัพย์สินที่ประเมิน</span></div>
@@ -18,7 +18,7 @@
 {{ include 'partials/book-land-location' }}
 </div>
 
-{{ part_kind = 'body'; part_id = 's3'; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = 's3'; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'title' 3 'เอกสารสิทธิ์' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>3.</span><span>เอกสารสิทธิ์</span></div>
 {{ nums = [] }}{{ owners = [] }}{{ obls_m = [] }}{{ obls_o = [] }}
@@ -33,7 +33,7 @@
 {{ include 'partials/book-title-docs' }}
 </div>
 
-{{ part_kind = 'body'; part_id = 's4'; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = 's4'; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'property' 4 'รายละเอียดอาคารที่ตรวจ' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>4.</span><span>รายละเอียดอาคารที่ตรวจ</span></div>
 <div class="vk">
@@ -67,7 +67,7 @@
 {{ dev_items = model.all_development_items; dev_photos = model.all_development_photos; include 'partials/book-development' }}
 </div>
 
-{{ part_kind = 'body'; part_id = 's5'; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = 's5'; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'progress' 5 'ความคืบหน้างานก่อสร้าง' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>5.</span><span>ความคืบหน้างานก่อสร้าง</span></div>
 {{ for b in cons.buildings }}

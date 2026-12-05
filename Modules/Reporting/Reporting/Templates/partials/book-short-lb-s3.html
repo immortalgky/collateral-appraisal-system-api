@@ -1,0 +1,78 @@
+{{~ # Partial: ทรัพย์สินที่ประเมินมูลค่า of the land + building book as the SHORT FORM (ฉบับย่อ). Replaces book-lb-s3: per property group the land(s) (shape, position, fill, boundaries, legal limits), then the building table and one block per building (book-short-building-block) and the development items. Same images, same building table and not-appraised note as the full book. The lease block (book-lb-leases) still follows in the full style. ~}}
+<div class="sf">
+{{ sf_n = 0; land_pic = false; bld_pic = false; bld_k = 0 }}
+{{ for grp in model.property_groups }}
+{{ if grp.lands.size > 0 }}
+{{ sf_n = sf_n + 1 }}
+{{ sf_bar ((multi_grp && grp.group_number > 0 ? (glabel grp) + ' · ' : '') + 'รายละเอียดที่ดิน' + (multi_grp ? ' (' + (tnums grp.lands) + ')' : '')) }}
+{{ if !land_pic }}{{ land_pic = true }}{{ sf_img 'LAND_PLAN' }}{{ end }}
+{{ land_k = 0 }}
+{{ for ls in grp.lands }}
+{{ land_k = land_k + 1 }}
+{{ if grp.lands.size > 1 }}{{ sf_lhead ls land_k }}{{ end }}
+{{ sfr = ls.short_rows }}
+{{ sf_row 'รูปแปลงที่ดิน' (sf_opts sfr['LandShape']) }}
+{{ sf_row 'ตำแหน่งแปลงที่ดิน' (sf_opts sfr['PlotLocation']) }}
+{{ sf_row 'สภาพที่ดิน' ((sf_opts sfr['Landfill']) + (ls.land_fill_percent > 0 && ls.land_fill_percent < 100 ? '<div class="ln">' + (sf_fld 'ถมบางส่วนประมาณ' (fx ls.land_fill_percent) '%' 14) + '</div>' : '')) }}
+{{ sf_row 'ระดับดิน' (sf_fld '' (fx ls.soil_level) 'ม. เทียบกับถนน' 18) }}
+{{ if (ls.pond_area ?? 0) > 0 || (ls.pond_depth ?? 0) > 0 }}{{ sf_row2 'เนื้อที่บ่อน้ำ' (sf_fld '' (fx ls.pond_area) 'ตารางวา' 16) 'ความลึกบ่อน้ำ' (sf_fld '' (fx ls.pond_depth) 'เมตร' 16) }}{{ end }}
+{{ if ls.land_description_text && (ls.land_description_text | string.strip) != '' }}{{ sf_row 'ลักษณะทางกายภาพ' (sf_tx ls.land_description_text) }}{{ end }}
+{{ sf_bar 'อาณาเขต' }}
+{{ for dir in ['ทิศเหนือ', 'ทิศใต้', 'ทิศตะวันออก', 'ทิศตะวันตก'] }}
+{{ bd = null }}{{ for b in ls.boundaries }}{{ if b.direction == dir }}{{ bd = b }}{{ end }}{{ end }}
+{{ sf_row dir ((sf_fld 'ยาวประมาณ' (bd ? (f2 bd.distance) : null) 'เมตร' 16) + (sf_fld 'ติดต่อกับ' (bd ? bd.adjacent : null) null null true)) }}
+{{ end }}
+{{ sf_bar 'ข้อจำกัดของหลักประกัน' }}
+{{ sf_row 'แนวเวนคืน' (sf_yn 'ไม่อยู่ในแนวเวนคืน' (ls.is_in_expropriation_line == false) 'อยู่ในแนวเวนคืน' (ls.is_in_expropriation_line == true)) }}
+{{ sf_row 'แนวเขตป่าไม้' (sf_yn 'ไม่อยู่' (ls.is_forest_boundary == false) 'อยู่' (ls.is_forest_boundary == true)) }}
+{{ if ls.other_legal_limitations && (ls.other_legal_limitations | string.strip) != '' }}{{ sf_row 'ข้อจำกัดอื่นๆ ที่พบ' (sf_tx ls.other_legal_limitations) }}{{ end }}
+{{ end }}
+{{ end }}
+{{ if grp.real_buildings.size > 0 }}
+{{ appr = []; excl = []; notes = []; dev_appr = [] }}{{ for b in grp.real_buildings }}{{ if b.is_appraisable == false }}{{ excl = excl | array.add b }}{{ notes = notes | array.add (excl_line b) }}{{ else }}{{ appr = appr | array.add b }}{{ end }}{{ end }}
+{{ for it in grp.development_items }}{{ if it.is_appraisable == false }}{{ notes = notes | array.add (excl_dev_line it) }}{{ else }}{{ dev_appr = dev_appr | array.add it }}{{ end }}{{ end }}
+<div{{ if sf_n > 0 }} class="bld"{{ end }}>
+{{ sf_n = sf_n + 1 }}
+{{ sf_bar ((multi_grp && grp.group_number > 0 ? (glabel grp) + ' · ' : '') + 'อาคารสิ่งปลูกสร้าง') }}
+{{ if !bld_pic }}{{ bld_pic = true }}{{ sf_img 'BUILDING_LAYOUT' }}{{ end }}
+{{ if appr.size > 0 || dev_appr.size > 0 }}
+<div class="note">{{ if appr.size > 0 }}อาคารสิ่งปลูกสร้าง จำนวน {{ appr.size }} รายการ{{ if dev_appr.size > 0 }} และส่วนพัฒนาอื่นๆ บนที่ดิน{{ end }}{{ else }}ส่วนพัฒนาอื่นๆ บนที่ดิน{{ end }} ดังนี้</div>
+{{ has_lic = false }}{{ for b in appr }}{{ if b.license_number != null && (b.license_number | string.strip) != "" }}{{ has_lic = true }}{{ end }}{{ end }}
+<table class="vt">
+  <thead><tr><th style="width:10mm;">ลำดับ</th><th style="width:17mm;">บ้านเลขที่</th><th>รายการสิ่งปลูกสร้าง</th><th style="width:24mm;">พื้นที่ใช้สอย<br/>(ตร.ม.)</th><th style="width:28mm;">ตั้งอยู่บน<br/>โฉนดเลขที่</th>{{ if has_lic }}<th style="width:28mm;">หนังสือแสดง<br/>กรรมสิทธิ์</th>{{ end }}<th style="width:{{ has_lic ? 30 : 38 }}mm;">ผู้ถือกรรมสิทธิ์</th></tr></thead>
+  <tbody>
+    {{ tot_area = 0; row_k = bld_k }}
+    {{ for b in appr }}
+    {{ tot_area = tot_area + (b.usable_area ?? 0) }}{{ row_k = row_k + 1 }}
+    <tr>
+      <td class="c">{{ row_k }}</td>
+      <td class="c">{{ nz b.house_number }}</td>
+      <td class="c">{{ nz b.building_type_text }}{{ if b.number_of_floors }} {{ fx b.number_of_floors }} ชั้น{{ end }}{{ if b.under_construction_text }} {{ b.under_construction_text }}{{ end }}</td>
+      <td class="r">{{ nz (f2 b.usable_area) }}</td>
+      <td class="c">{{ nz b.built_on_title_number }}</td>
+      {{ if has_lic }}<td class="c">{{ if b.license_number != null && (b.license_number | string.strip) != "" }}ใบอนุญาตก่อสร้าง {{ b.license_number }}{{ if b.license_expiration }} (หมดอายุ {{ thai.date b.license_expiration }}){{ end }}{{ end }}</td>{{ end }}
+      <td class="c" style="overflow-wrap:anywhere;">{{ b.owner_text }}</td>
+    </tr>
+    {{ end }}
+    {{ if dev_appr.size > 0 }}
+    <tr class="sub"><td colspan="{{ has_lic ? 7 : 6 }}">ส่วนพัฒนาอื่นๆ บนที่ดิน</td></tr>
+    {{ for it in dev_appr }}{{ row_k = row_k + 1 }}
+    {{ ttl = it.building_type_text ? (it.building_type_text | string.strip) : '' }}
+    <tr><td class="c">{{ row_k }}</td><td></td><td class="c">{{ nz (ttl != '' ? ttl : it.area_description) }}</td><td class="r">{{ f2 it.area }}</td><td></td>{{ if has_lic }}<td></td>{{ end }}<td class="c">-</td></tr>
+    {{ end }}
+    {{ end }}
+    <tr class="tot"><td colspan="3" class="r">รวมสิ่งปลูกสร้าง ทรัพย์สินที่ประเมินมูลค่า</td><td class="r">{{ f2 tot_area }}</td><td></td>{{ if has_lic }}<td></td>{{ end }}<td></td></tr>
+  </tbody>
+</table>
+{{ end }}
+{{ excl_note notes }}
+{{ sf_bi = 0 }}
+{{ for b in (appr | array.add_range excl) }}
+{{ sf_bi = sf_bi + 1 }}{{ if b.is_appraisable != false }}{{ bld_k = bld_k + 1 }}{{ end }}
+{{ include 'partials/book-short-building-block' }}
+{{ end }}
+</div>
+{{ end }}
+{{ dev_items = grp.development_items; dev_photos = grp.development_photos; include 'partials/book-short-development' }}
+{{ end }}
+</div>
