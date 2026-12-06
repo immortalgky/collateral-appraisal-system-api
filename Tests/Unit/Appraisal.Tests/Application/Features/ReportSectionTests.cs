@@ -161,6 +161,21 @@ public class ReportSectionTests
         Assert.Equal(50, book.Sections.Count);
     }
 
+    [Fact]
+    public void At_the_cap_a_body_that_can_never_be_saved_is_refused_for_its_own_reason_first()
+    {
+        var book = AppraisalReportBook.Create(Guid.NewGuid());
+        book.AddSection("law", Doc, null, "law");
+        for (var i = 1; i < AppraisalReportBook.MaxSections; i++)
+            book.AddSection($"s{i}", Doc, "intro", null);
+        book.HidePart("title");
+
+        Assert.Throws<DomainException>(() => book.AddSection("t", Doc, "summary", null));
+        Assert.Equal("DUPLICATE_REPLACEMENT", Assert.Throws<ConflictException>(() => book.AddSection("t", Doc, null, "law")).Code);
+        Assert.Equal("PART_HIDDEN", Assert.Throws<ConflictException>(() => book.AddSection("t", Doc, null, "title")).Code);
+        Assert.Equal("TOO_MANY_SECTIONS", Assert.Throws<ConflictException>(() => book.AddSection("t", Doc, "intro", null)).Code);
+    }
+
     // ---- hiding a part ---------------------------------------------------------------------------------
 
     [Fact]

@@ -80,8 +80,6 @@ public class AppraisalReportBook : Entity<Guid>
     public AppraisalReportSection AddSection(string title, string contentJson, string? anchorPartKey,
         string? replacesPartKey, bool startNewPage = true, string orientation = AppraisalReportSection.Portrait)
     {
-        if (_sections.Count >= MaxSections)
-            throw new ConflictException($"A book holds at most {MaxSections} custom sections: delete one before adding another.", "TOO_MANY_SECTIONS");
         EnsureSingleReplacement(replacesPartKey, exceptId: null);
         EnsureNotHidden(replacesPartKey);
         var anchor = anchorPartKey ?? replacesPartKey;
@@ -89,6 +87,9 @@ public class AppraisalReportBook : Entity<Guid>
 
         var section = AppraisalReportSection.Create(Id, title, contentJson, anchorPartKey, replacesPartKey,
             startNewPage, orientation, next);
+        // last, so a body that can never be saved is refused for that reason first
+        if (_sections.Count >= MaxSections)
+            throw new ConflictException($"A book holds at most {MaxSections} custom sections: delete one before adding another.", "TOO_MANY_SECTIONS");
         _sections.Add(section);
         return section;
     }
