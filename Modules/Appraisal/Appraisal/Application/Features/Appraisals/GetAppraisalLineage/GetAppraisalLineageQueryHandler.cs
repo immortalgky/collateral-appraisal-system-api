@@ -76,7 +76,7 @@ public class GetAppraisalLineageQueryHandler(
         SELECT TOP (@Take)
                a.Id, a.PrevAppraisalId, a.PrevAppraisalNumber, a.IsDeleted, d.Depth,
                a.AppraisalNumber, a.Status, a.AppraisalType, a.Purpose, a.InspectionNumber, a.CreatedAt,
-               v.AppraisalDate, v.AppraisalValue, a.CancelReason
+               v.AppraisalDate, v.AppraisalValue, a.CancelReason, a.CompletedAt
         FROM down d
         JOIN appraisal.Appraisals a ON a.Id = d.Id
         LEFT JOIN appraisal.vw_AppraisalCopyTemplate v ON v.AppraisalId = d.Id
@@ -149,7 +149,8 @@ public class GetAppraisalLineageQueryHandler(
             ValueWithheld: withheld,
             IsLegacyBook: false,
             CreatedAt: row.CreatedAt,
-            CancelReason: row.CancelReason);
+            CancelReason: row.CancelReason,
+            CompletedAt: row.CompletedAt);
     }
 
     private async Task<List<AppraisalLineageNodeDto>> AddLegacyBookAsync(
@@ -176,7 +177,8 @@ public class GetAppraisalLineageQueryHandler(
             ValueWithheld: false,
             IsLegacyBook: true,
             CreatedAt: null,
-            CancelReason: null);
+            CancelReason: null,
+            CompletedAt: null);
 
         // The book has no appraisal id, so no node can name it as ParentId. The contract instead: when a Legacy
         // Book node is present, it is the parent of every node whose ParentId is null. Normally that is just the
@@ -199,7 +201,8 @@ public class GetAppraisalLineageQueryHandler(
         DateTime? CreatedAt,
         DateTime? AppraisalDate,
         decimal? AppraisalValue,
-        string? CancelReason);
+        string? CancelReason,
+        DateTime? CompletedAt);
 
     private sealed record LegacyValuationRow(DateTime? ValuationDate, decimal? ValuationPriceInBaht);
 }
