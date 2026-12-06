@@ -35,7 +35,7 @@ public class AddReportSectionEndpoint : ICarterModule
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithSummary("Add a custom section to the appraisal book")
-            .WithDescription("Inserts a section after AnchorPartKey (a numbered section: intro, location, title, property, law, analysis, valuation, conclusion or comparison; 400 for any other key), or replaces a part (ReplacesPartKey: any numbered section, cover, summary, appendix or attach; one replacement per part, 409 DUPLICATE_REPLACEMENT). An empty Title is a page with no heading and no number (not allowed when replacing a numbered section). Not allowed once the appraisal is approved (409 APPRAISAL_CLOSED).")
+            .WithDescription("Inserts a section after AnchorPartKey (a numbered section: intro, location, title, property, law, analysis, valuation, conclusion or comparison; 400 for any other key), or replaces a part (ReplacesPartKey: any numbered section, cover, summary, appendix or attach; one replacement per part, 409 DUPLICATE_REPLACEMENT). An empty Title is a page with no heading and no number (not allowed when replacing a numbered section). At most 50 sections per book (409 TOO_MANY_SECTIONS). Not allowed once the appraisal is approved (409 APPRAISAL_CLOSED).")
             .AddEndpointFilter<RejectClosedAppraisalWriteFilter>()
             .WithTags("Appraisal")
             .RequireAuthorization();

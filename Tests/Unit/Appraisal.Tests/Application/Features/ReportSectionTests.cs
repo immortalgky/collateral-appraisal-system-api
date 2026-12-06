@@ -144,6 +144,23 @@ public class ReportSectionTests
         Assert.Contains("part it replaces", ex.Message);
     }
 
+    [Fact]
+    public void A_book_holds_at_most_50_sections_and_the_51st_is_refused_with_TOO_MANY_SECTIONS()
+    {
+        var book = AppraisalReportBook.Create(Guid.NewGuid());
+        for (var i = 0; i < AppraisalReportBook.MaxSections; i++)
+            book.AddSection($"s{i}", Doc, "intro", null);
+        Assert.Equal(50, book.Sections.Count);
+
+        var ex = Assert.Throws<ConflictException>(() => book.AddSection("one more", Doc, "law", null));
+        Assert.Equal("TOO_MANY_SECTIONS", ex.Code);
+        Assert.Throws<ConflictException>(() => book.AddSection("replacement", Doc, null, "law"));   // a replacement counts too
+
+        book.RemoveSection(book.Sections[0].Id);
+        book.AddSection("room again", Doc, "intro", null);
+        Assert.Equal(50, book.Sections.Count);
+    }
+
     // ---- hiding a part ---------------------------------------------------------------------------------
 
     [Fact]

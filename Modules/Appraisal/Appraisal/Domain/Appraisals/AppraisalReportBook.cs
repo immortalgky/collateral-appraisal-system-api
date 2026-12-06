@@ -13,6 +13,9 @@ public class AppraisalReportBook : Entity<Guid>
 
     public const int MaxHiddenPartKeysLength = 400;
 
+    /// <summary>The most custom sections one book holds.</summary>
+    public const int MaxSections = 50;
+
     /// <summary>The parts the book leaves out, comma separated in print order (one nullable column); null = none. Use <see cref="HiddenParts"/>.</summary>
     public string? HiddenPartKeys { get; private set; }
 
@@ -77,6 +80,8 @@ public class AppraisalReportBook : Entity<Guid>
     public AppraisalReportSection AddSection(string title, string contentJson, string? anchorPartKey,
         string? replacesPartKey, bool startNewPage = true, string orientation = AppraisalReportSection.Portrait)
     {
+        if (_sections.Count >= MaxSections)
+            throw new ConflictException($"A book holds at most {MaxSections} custom sections: delete one before adding another.", "TOO_MANY_SECTIONS");
         EnsureSingleReplacement(replacesPartKey, exceptId: null);
         EnsureNotHidden(replacesPartKey);
         var anchor = anchorPartKey ?? replacesPartKey;
