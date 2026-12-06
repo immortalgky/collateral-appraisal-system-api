@@ -208,6 +208,24 @@ public class BookCoverNarrativeTests
         CoverNarrative.Build(BlockModel(false, address: null)).Should().HaveCount(2);
     }
 
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    public void The_intro_characteristics_of_a_block_book_leave_out_the_project_address_and_keep_the_rest(bool condo, int lines)
+    {
+        var m = BlockModel(condo);
+        m.CoverLines = CoverNarrative.Build(m);
+
+        var text = CoverNarrative.Characteristics(m);
+
+        text.Should().NotContain("ตั้งอยู่");
+        text!.Split('\n').Should().HaveCount(lines);
+        // no address on the cover: nothing is dropped
+        var bare = BlockModel(condo, address: null);
+        bare.CoverLines = CoverNarrative.Build(bare);
+        CoverNarrative.Characteristics(bare)!.Split('\n').Should().HaveCount(lines);
+    }
+
     [Fact]
     public void A_project_with_no_appraised_unit_falls_back_to_the_model_unit_counts_and_then_to_the_old_lines()
     {

@@ -1,0 +1,87 @@
+{{~ # Partial: helpers of the SHORT FORM (ฉบับย่อ). Included by book-funcs, so every numbered flow has them; prints nothing. sf_on = the appraiser chose the short form; sf_parts = the section partials that HAVE a short variant (book-short-<name>): a type that is not listed keeps its full partial, so a mixed book works part by part and a new type is added by writing its short partial and listing it here. sf_part picks the partial to include. ~}}
+{{~ # Option groups print ONLY what was selected (FSD ch.10: "Display the <field>"): the rows are built in C# (CheckboxRows): g = a CheckGroup (items: label / on / is_other / other_text); sf_opts joins the items that are on. ~}}
+{{- sf_on = model.book_format == 'short'; sf_parts = ['lb-s1', 'lb-s2', 'lb-s3', 'lb-leases', 'condo-s1', 'condo-s1-added', 'condo-s2', 'condo-s3', 'machine-s1', 'machine-s3'] -}}
+{{- func sf_part
+  if sf_on && (sf_parts | array.contains $0); ret 'partials/book-short-' + $0; end
+  ret 'partials/book-' + $0
+end -}}
+{{- func sf_fill(text = null, w = null, grow = false)
+  sf_t = ''
+  if text != null; sf_t = '' + text; end
+  if (sf_t | string.strip) == ''; sf_t = '&nbsp;'; end
+  sf_st = ''
+  if w; sf_w = 'min-width:' + w + 'mm'; sf_st = ' style="' + sf_w + '"'; end
+  ret '<span class="fill' + (grow ? ' grow' : '') + '"' + sf_st + '>' + sf_t + '</span>'
+end -}}
+{{~ # The option(s) selected in a group, joined by ", " and printed as one value (code 99 = "อื่นๆ " + its text); an optional remark follows after " — ". Nothing selected = an empty dotted line. ~}}
+{{- func sf_opts(g, remark = null)
+  sf_l = []
+  if g != null
+    for sf_o in g.items
+      if sf_o.on
+        if sf_o.is_other
+          sf_l = sf_l | array.add ((('' + sf_o.other_text) | string.strip) == '' ? 'อื่นๆ' : 'อื่นๆ ' + sf_o.other_text)
+        else
+          sf_l = sf_l | array.add sf_o.label
+        end
+      end
+    end
+  end
+  sf_t = sf_l | array.join ', '
+  if remark != null && (('' + remark) | string.strip) != ''; sf_t = (sf_t == '' ? '' + remark : sf_t + ' — ' + remark); end
+  ret sf_fld '' sf_t null null true
+end -}}
+{{~ # A yes / no answer: the label chosen (a when aon, b when bon), then " — " and the remark when one is stored; neither chosen = an empty dotted line. ~}}
+{{- func sf_yn(a, aon, b, bon, remark = null)
+  ret sf_opts ({ items: [{ on: aon, label: a }, { on: bon, label: b }] }) remark
+end -}}
+{{~ # An inline value: optional label before, dotted value, optional unit after. grow = the dotted line takes the rest of the row. ~}}
+{{- func sf_fld(label, value = null, unit = null, w = null, grow = false)
+  sf_h = '<span class="f">'
+  if (value == null || (('' + value) | string.strip) == ''); sf_h = (blank label) + sf_h; end
+  if label != null && label != ''; sf_h = sf_h + '<span class="fl">' + label + '</span>'; end
+  sf_h = sf_h + (sf_fill value w grow)
+  if unit; sf_h = sf_h + '<span class="fu">' + unit + '</span>'; end
+  ret sf_h + '</span>'
+end -}}
+{{- func sf_tx(text = null)
+  ret '<div class="tx">' + ((text == null || (('' + text) | string.strip) == '') ? '&nbsp;' : text) + '</div>'
+end -}}
+{{~ # sf_blank: a row's content that holds nothing: every dotted line empty (needs at least one line or empty text block); sf_rowb = the BLANK comment (under keys only) naming the row when it is. ~}}
+{{- func sf_count(s, pat); ret ((s | string.size) - ((s | string.replace pat '') | string.size)) // (pat | string.size); end -}}
+{{- func sf_blank(c)
+  if c == null; ret false; end
+  sf_s = '' + c
+  sf_n = sf_count sf_s '<span class="fill'
+  ret (sf_n + (sf_count sf_s 'class="tx">&nbsp;</div>')) > 0 && sf_n == (sf_count sf_s '>&nbsp;</span>')
+end -}}
+{{- func sf_rowb(label, content)
+  if !model.emit_part_keys || !(sf_blank content); ret ''; end
+  ret blank label
+end -}}
+{{~ # applies = false: the row answers an earlier yes / no row (the pollution type under "ปัญหาด้านมลพิษ", the demand level under "ความต้องการของตลาด") and is not printed at all when that answer is not yes, even if a value is stored: the parent answer wins. ~}}
+{{- func sf_row(label, content, cls = '', applies = true)
+  if !applies; ret ''; end
+  ret (sf_rowb label content) + '<div class="row ' + cls + '"><div class="l">' + label + '</div><div class="v">' + content + '</div></div>'
+end -}}
+{{~ # Two short rows side by side, each with its own bold label: one row grid whose first value starts at the same x as sf_row's (label 28%); the second label is as wide as its text and the two values share the rest. ~}}
+{{- func sf_row2(l1, c1, l2, c2)
+  ret (sf_rowb l1 c1) + (sf_rowb l2 c2) + '<div class="row r2"><div class="l">' + l1 + '</div><div class="v">' + c1 + '</div><div class="l">' + l2 + '</div><div class="v">' + c2 + '</div></div>'
+end -}}
+{{- func sf_bar
+  ret '<div class="bar">' + $0 + '</div>'
+end -}}
+{{~ # The same image the full book prints for these appendix slots; nothing when there is none. ~}}
+{{- func sf_img(c1, c2 = null, c3 = null)
+  sf_pic = appx_img c1 c2 c3
+  if sf_pic && sf_pic.img_src
+    ret '<div class="img"><img alt="" src="' + sf_pic.img_src + '"/>' + (sf_pic.caption ? '<div class="cap">' + sf_pic.caption + '</div>' : '') + '</div>'
+  end
+  ret ''
+end -}}
+{{~ # ที่ดินรายการที่ N (+ กลุ่มที่ and the deed numbers), the heading of one land when the book has several. ~}}
+{{- func sf_lhead(ls, k)
+  sf_tag = ''
+  if multi_grp && ls.group_number > 0; sf_tag = 'กลุ่มที่ ' + ls.group_number + ' · '; end
+  ret '<div class="vkh"><span class="u">ที่ดินรายการที่ ' + k + '</span><span>' + sf_tag + (tnums [ls]) + '</span></div>'
+end -}}

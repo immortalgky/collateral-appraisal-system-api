@@ -77,6 +77,8 @@ internal static class MachineSectionLoader
                 mas.Performance              AS Efficiency,
                 mas.MarketDemandAvailable    AS MarketDemandAvailable,
                 mas.MarketDemand             AS MarketDemand,
+                mas.MarketDemandLevel        AS MarketDemandLevel,
+                mas.MarketDemandLevelOther   AS MarketDemandLevelOther,
                 mas.Proprietor               AS Proprietor,
                 mas.Owner                    AS OwnerName,
                 mas.MachineAddress           AS MachineLocation,
@@ -175,6 +177,7 @@ internal static class MachineSectionLoader
                 Capacity          = r.Capacity,
                 MachineParts      = r.MachineParts,
                 ConditionUse      = ParameterCodeFormatter.Translate(r.ConditionUse, conditionUse),
+                Choices           = new Dictionary<string, StoredChoice> { ["ConditionUse"] = StoredChoice.Of(r.ConditionUse) },
                 MachineCondition  = r.MachineCondition,
                 Remark            = r.Remark,
                 Other             = r.Other,
@@ -197,6 +200,7 @@ internal static class MachineSectionLoader
             Efficiency                = summary?.Efficiency,
             MarketDemandAvailable     = summary?.MarketDemandAvailable,
             MarketDemand              = summary?.MarketDemand,
+            MarketDemandLevel         = StoredChoice.Of(summary?.MarketDemandLevel, summary?.MarketDemandLevelOther),
             Proprietor                = summary?.Proprietor,
             OwnerName                 = summary?.OwnerName,
             MachineLocation           = summary?.MachineLocation,
@@ -225,6 +229,8 @@ internal static class MachineSectionLoader
         public string? Efficiency { get; init; }
         public bool? MarketDemandAvailable { get; init; }
         public string? MarketDemand { get; init; }
+        public string? MarketDemandLevel { get; init; }
+        public string? MarketDemandLevelOther { get; init; }
         public string? Proprietor { get; init; }
         public string? OwnerName { get; init; }
         public string? MachineLocation { get; init; }

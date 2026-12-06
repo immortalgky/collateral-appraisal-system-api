@@ -1,3 +1,4 @@
+using Reporting.Application.CustomSections;
 using Reporting.Application.Models.Sections;
 using Shared.DDD;
 
@@ -408,6 +409,15 @@ public sealed class AppraisalSummaryModel
     /// <summary>Internal body variant: "standard" | "construction" | "block". Null for external.</summary>
     public string? BodyType { get; set; }
 
+    /// <summary>The appraiser's choice of book format: "short" (ฉบับย่อ: checkbox pages for sections 2-4 where a short partial exists) or "full" / null (ฉบับเต็ม). Set by AppraisalBookDataProvider from Appraisals.ReportFormat.</summary>
+    public string? BookFormat { get; set; }
+
+    /// <summary>Stable keys of the parts the appraiser hid (appraisal.AppraisalReportBooks.HiddenPartKeys): not printed, no number, not in the contents. Honoured by the numbered books (standard / condo / machine) only.</summary>
+    public IReadOnlyList<string> HiddenPartKeys { get; set; } = [];
+
+    /// <summary>Appraisal-wide boxes of the short form (key = name), e.g. "LandDocumentValidation": the result of the title check across every land. Empty unless the book is a short form.</summary>
+    public IReadOnlyDictionary<string, CheckGroup> ShortRows { get; set; } = new Dictionary<string, CheckGroup>();
+
     // ── External cover / company-letter fields (set only on the external book branch) ──
     // Populated by ExternalBookBuilder; null for every internal/standalone form.
 
@@ -566,6 +576,15 @@ public sealed class AppraisalSummaryModel
 
     /// <summary>Machine details section (§2.1.2.7). Null when not included in this report.</summary>
     public MachineSection? MachineSection { get; set; }
+
+    /// <summary>The report book's custom sections (appraisal.AppraisalReportSections) in print order, bodies rendered. Empty = the book prints exactly as it did before custom sections existed.</summary>
+    public IReadOnlyList<CustomSection> CustomSections { get; set; } = [];
+
+    /// <summary>
+    /// The book provider sets this: the template then writes a <c>&lt;!-- KEY: … --&gt;</c> comment after every part marker, so the assembler / outline know each
+    /// part by its stable key. A comment only (no visual change); false (the default) leaves the HTML byte for byte as it was.
+    /// </summary>
+    public bool EmitPartKeys { get; set; }
 
     /// <summary>The report intro page (1.1, 1.2, 1.4 texts); never null: nothing saved is a section of nulls, printed as dashes.</summary>
     public ReportIntroSection ReportIntro { get; set; } = new();

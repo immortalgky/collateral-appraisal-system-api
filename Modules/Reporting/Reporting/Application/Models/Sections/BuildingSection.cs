@@ -22,6 +22,12 @@ public sealed class BuildingSection
     /// <summary>Group label — PropertyGroups.GroupName (null when ungrouped).</summary>
     public string? GroupName { get; init; }
 
+    /// <summary>What was stored for each parameter group the short form prints as boxes (key = group name). Filled by the loader; read only by the short-form pages.</summary>
+    public IReadOnlyDictionary<string, StoredChoice> Choices { get; init; } = new Dictionary<string, StoredChoice>();
+
+    /// <summary>The boxes of each group (key = group name), built per render by <see cref="Providers.Sections.ShortFormRows"/> when the book is a short form; empty otherwise.</summary>
+    public IReadOnlyDictionary<string, CheckGroup> ShortRows { get; set; } = new Dictionary<string, CheckGroup>();
+
     /// <summary>Building photo as a file:// URI (thumbnail, else first by sequence); null prints nothing.</summary>
     public string? PhotoSrc { get; init; }
 
@@ -146,6 +152,12 @@ public sealed class BuildingSection
     /// ขนาด กว้าง × ยาว (เมตร) — Source: BuildingAppraisalDetails.BuildingWidth / BuildingLength, printed "W x L".
     /// </summary>
     public string? SizeText { get; init; }
+
+    /// <summary>กว้าง (เมตร) — BuildingAppraisalDetails.BuildingWidth; the short form prints width and length apart.</summary>
+    public decimal? BuildingWidth { get; init; }
+
+    /// <summary>ยาว (เมตร) — BuildingAppraisalDetails.BuildingLength.</summary>
+    public decimal? BuildingLength { get; init; }
 
     /// <summary>การแบ่งพื้นที่ใช้ประโยชน์ — Source: BuildingAppraisalDetails.SpaceDivision (free text).</summary>
     public string? SpaceDivision { get; init; }
@@ -352,6 +364,12 @@ public sealed class BuildingFloorRow
 
     /// <summary>วัสดุปูพื้น — FloorSurfaceType resolved to Thai (group 'FloorSurface').</summary>
     public string? FloorSurface { get; init; }
+
+    /// <summary>The stored FloorType / FloorStructure / FloorSurface codes (key = group name) for the short form's boxes.</summary>
+    public IReadOnlyDictionary<string, StoredChoice> Choices { get; init; } = new Dictionary<string, StoredChoice>();
+
+    /// <summary>The boxes of those three groups, built per render when the book is a short form; empty otherwise.</summary>
+    public IReadOnlyDictionary<string, CheckGroup> ShortRows { get; set; } = new Dictionary<string, CheckGroup>();
 }
 
 /// <summary>One ส่วนพัฒนา line. <see cref="Area"/> is in square metres, the unit of the cost table's พื้นที่ column.</summary>

@@ -1,0 +1,38 @@
+{{~ # Partial: the machinery of section 3 / 4 as the SHORT FORM (ฉบับย่อ), unnumbered like the other short pages. Replaces book-machine-s3 (general description, rights, one card per machine) with the same stored values; the machine's สภาพการใช้งาน and the market-demand level print the option stored, as text. Vehicles and vessels are machinery rows too, so they print here. Caller sets ms = model.machine_section. ~}}
+<div class="sf">
+{{ sf_bar 'ลักษณะทั่วไปของเครื่องจักร' }}
+{{ if ms.summary_text }}<div class="tx note">{{ ms.summary_text }}</div>{{ else }}{{ sf_row 'ใช้ในอุตสาหกรรม' (sf_tx ms.in_industrial) 'm' }}{{ end }}
+{{ sf_row 'จำนวนเครื่องจักรและอุปกรณ์ ที่สำรวจได้' (sf_fld 'จำนวน' ms.surveyed_count 'เครื่อง' 14) 'm' }}
+{{ sf_row 'จำนวนเครื่องจักรและอุปกรณ์ ที่ทำการประเมิน' (sf_fld 'จำนวน' ms.evaluated_count 'เครื่อง' 14) 'm' }}
+{{ sf_row 'ณ วันที่ทำการสำรวจเครื่องจักรและอุปกรณ์' ('<div>' + (sf_fld 'ได้ทำการติดตั้งเสร็จและใช้งานแล้ว จำนวน' ms.installed_in_use_count 'เครื่อง' 14) + '</div><div>' + (sf_fld 'ประเมินมูลค่าซาก จำนวน' ms.wreckage_count 'เครื่อง' 14) + '</div>') 'm' }}
+{{ sf_row 'จำนวนเครื่องจักรที่ประเมินมูลค่าตามเอกสาร' (sf_fld 'จำนวน' ms.appraised_by_document_count 'เครื่อง' 14) 'm' }}
+{{ sf_row 'เครื่องจักรยังไม่ได้ติดตั้ง' (sf_fld 'จำนวน' ms.not_installed_count 'เครื่อง' 14) 'm' }}
+<div class="note">({{ model.is_external ? 'บริษัทฯ' : 'ธนาคารฯ' }}ประเมินมูลค่าตามเอกสาร ซึ่งได้รับเอกสารจากผู้ว่าจ้างเป็นสำคัญ)</div>
+{{ sf_row 'สภาพการบำรุงรักษาเครื่องจักรพร้อมอุปกรณ์' (sf_fld '' ms.maintenance_condition null null true) 'm' }}
+{{ sf_row 'สภาพภายนอกของเครื่องจักรพร้อมอุปกรณ์' (sf_fld '' ms.exterior_condition null null true) 'm' }}
+{{ sf_row 'ประสิทธิภาพการใช้งาน' (sf_fld '' ms.efficiency null null true) 'm' }}
+{{ sf_row 'ความต้องการของตลาด' (sf_yn 'มี' (ms.market_demand_available == true) 'ไม่มี' (ms.market_demand_available == false)) 'm' }}
+{{ sf_row 'ระดับความต้องการของตลาด' (sf_opts ms.short_rows['MarketDemandLevel']) 'm' (ms.market_demand_available == true) }}
+{{ sf_row 'สภาพความต้องการของตลาด' (sf_tx ms.market_demand) 'm' (ms.market_demand_available == true) }}
+{{ sf_bar 'สิทธิและเงื่อนไขข้อจำกัดทางกฎหมาย' }}
+{{ sf_row 'ผู้ถือกรรมสิทธิ์' (sf_tx ms.proprietor) }}
+{{ sf_row 'ผู้ครอบครองเครื่องจักร' (sf_tx ms.owner_name) }}
+{{ sf_row 'ภาระผูกพันการจำนอง' (sf_tx ms.obligation) }}
+{{ sf_row 'อื่นๆ' (sf_tx ms.other) }}
+{{ sf_bar 'รายละเอียดเครื่องจักรรายรายการ' }}
+{{ for m in ms.machines }}
+<div class="keep">
+<div class="mh"><span>ลำดับ {{ m.sequence }}</span><span>จำนวน {{ m.quantity }}</span><span>{{ m.machine_name }}</span></div>
+{{ sf_row2 'หมายเลขทะเบียน' (sf_fld '' m.registration_number null null true) 'ตำแหน่งที่ตั้ง' (sf_fld '' m.location null null true) }}
+{{ sf_row 'สภาพการใช้งาน' (sf_opts m.short_rows['ConditionUse']) }}
+{{ sf_row2 'ยี่ห้อ' (sf_fld '' m.brand null null true) 'แบบ' (sf_fld '' m.type null null true) }}
+{{ sf_row2 'รุ่น' (sf_fld '' (m.model ? m.model + (m.year_of_manufacture ? ' , ปี ' + m.year_of_manufacture : '') : null) null null true) 'ขนาดเครื่อง' (sf_fld '' m.machine_dimensions null null true) }}
+{{ sf_row2 'พลังงานที่ใช้' (sf_fld '' m.energy_use null null true) 'ใช้ในการ' (sf_fld '' m.usage_purpose null null true) }}
+{{ sf_row2 'ขนาดความสามารถ' (sf_fld '' m.capacity null null true) 'ประเทศผู้ผลิต' (sf_fld '' m.manufacturer null null true) }}
+{{ sf_row 'อื่นๆ' (sf_tx m.other) }}
+{{ sf_row 'ส่วนประกอบของเครื่องจักร' (sf_tx m.machine_parts) }}
+{{ sf_row 'หมายเหตุ' (sf_tx m.remark) }}
+{{ sf_row 'ความเห็นผู้ประเมิน' (sf_tx m.appraiser_opinion) }}
+</div>
+{{ end }}
+</div>

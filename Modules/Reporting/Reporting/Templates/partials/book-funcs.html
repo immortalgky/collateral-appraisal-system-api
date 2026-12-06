@@ -3,22 +3,34 @@
 {{~ # Rule for a field: the system does not store it -> the whole row is red with a dash (vkm). Stored but empty -> normal colour with a dash (vk / nz). ~}}
 {{~ # Marks a numbered flow: method pages skip the lease block they print in the legacy layout (leases are in section 3 here). ~}}
 {{- book_flow = true -}}
+{{~ # pkey: the KEY comment that names the part just opened by book-part (stable key | number | flags | title) for the outline and the page map; empty unless the book provider asked for keys (model.emit_part_keys), so a book rendered without them is unchanged. ~}}
+{{- func pkey(key, no, title, flags = '')
+  if !model.emit_part_keys; ret ''; end
+  ret '<!-- KEY: ' + key + '|' + no + '|' + flags + '|' + title + ' -->'
+end -}}
 {{- func nz; if $0 != null && $0 != ""; ret $0; end; ret "-"; end -}}
 {{- func f0; if $0 == null; ret null; end; ret ($0 | math.format "#,##0"); end -}}
 {{- func f2; if $0 == null; ret null; end; ret ($0 | math.format "#,##0.00"); end -}}
 {{- func fx; if $0 == null; ret null; end; ret ($0 | math.format "#,##0.##"); end -}}
+{{~ # blank: the BLANK comment that names a labelled field printed as "-" (the outline lists these per part); empty unless the book provider asked for keys, so a book rendered without them is unchanged. ~}}
+{{- func blank(label)
+  if !model.emit_part_keys || label == null || label == ''; ret ''; end
+  ret '<!-- BLANK: ' + label + ' -->'
+end -}}
 {{- func vk(label, value = null, unit = null)
-  if value == null || value == ""; value = "-"; unit = null; end
+  vk_bl = ''
+  if value == null || value == "" || value == "-"; value = "-"; unit = null; vk_bl = blank label; end
   if unit != null && unit != ""
-    ret '<span class="l">' + label + '</span><span class="c">:</span><span class="v"><span class="u"><span>' + value + '</span><span>' + unit + '</span></span></span>'
+    ret vk_bl + '<span class="l">' + label + '</span><span class="c">:</span><span class="v"><span class="u"><span>' + value + '</span><span>' + unit + '</span></span></span>'
   end
-  ret '<span class="l">' + label + '</span><span class="c">:</span><span class="v">' + value + '</span>'
+  ret vk_bl + '<span class="l">' + label + '</span><span class="c">:</span><span class="v">' + value + '</span>'
 end -}}
 {{- func vkm(label, unit = null)
+  vk_bl = blank label
   if unit != null && unit != ""
-    ret '<span class="l miss">' + label + '</span><span class="c miss">:</span><span class="v miss"><span class="u"><span class="na">-</span><span>' + unit + '</span></span></span>'
+    ret vk_bl + '<span class="l miss">' + label + '</span><span class="c miss">:</span><span class="v miss"><span class="u"><span class="na">-</span><span>' + unit + '</span></span></span>'
   end
-  ret '<span class="l miss">' + label + '</span><span class="c miss">:</span><span class="v miss"><span class="na">-</span></span>'
+  ret vk_bl + '<span class="l miss">' + label + '</span><span class="c miss">:</span><span class="v miss"><span class="na">-</span></span>'
 end -}}
 {{~ # A yes/no answer prints only the chosen option as plain text: cb is the text when on, else empty (vk then prints "-" when neither side is on). ~}}
 {{- func cb(on, text)
@@ -186,3 +198,4 @@ end -}}
   for b in grp.buildings; if b.cost_rows.size > 0; ret true; end; end
   ret false
 end -}}
+{{- include 'partials/book-short-funcs' -}}

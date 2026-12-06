@@ -1,0 +1,40 @@
+{{~ # Partial: หนังสือกรรมสิทธิ์ห้องชุด of the condo book as the SHORT FORM (ฉบับย่อ). Replaces book-condo-s2 (caller sets n2, condo_t1 / condo_t2 as for the full partial): the narrative paragraph is the office row and the result boxes. ~}}
+<div class="sf">
+{{ cdr = cd.short_rows }}
+{{ sf_bar condo_t1 }}
+{{ sf_row 'สำนักงานที่ดินที่ตรวจสอบ' (sf_fld '' cd.land_office null null true) }}
+{{ sf_row 'ผลการตรวจสอบ' (sf_opts cdr['DocumentValidation']) }}
+<div class="gap"></div>
+<table class="vt">
+  <thead><tr><th style="width:9mm;">ลำดับ</th><th>ห้องชุด<br/>เลขที่</th><th style="width:10mm;">ชั้นที่</th><th style="width:11mm;">อาคาร<br/>เลขที่</th><th style="width:19mm;">ทะเบียน<br/>อาคารชุด</th><th style="width:17mm;">พื้นที่ห้อง<br/>(ตร.ม.)</th><th style="width:15mm;">ระเบียง<br/>(ตร.ม.)</th><th style="width:15mm;">รวม<br/>(ตร.ม.)</th><th>ผู้ถือกรรมสิทธิ์</th></tr></thead>
+  <tbody>
+    {{ for u in cd.units }}
+    <tr>
+      <td class="c">{{ u.sequence }}</td><td class="c">{{ u.room_number }}</td><td class="c">{{ u.floor_number }}</td>
+      <td class="c">{{ cd.building_number }}</td><td class="c">{{ cd.registration_number }}</td>
+      <td class="r">{{ nz (f2 u.interior_area) }}</td><td class="r">{{ nz (f2 u.balcony_area) }}</td><td class="r">{{ nz (f2 u.total_area) }}</td>
+      <td class="c">{{ u.owner_text }}</td>
+    </tr>
+    {{ end }}
+  </tbody>
+</table>
+<div class="gap"></div>
+{{ sf_row 'ปลูกสร้างบนโฉนดที่ดินเลขที่' (sf_fld '' cd.built_on_title_number null 40) }}
+{{ sf_row 'ที่ตั้งเอกสารสิทธิ์' (sf_fld '' (cd.sub_district || cd.district || cd.province ? (cd.sub_district ?? '') + ' ' + (cd.district ?? '') + ' ' + (cd.province ?? '') : null) null null true) }}
+{{ sf_row 'ภาระผูกพัน' (sf_fld '' cd.obligation_mortgage_text null null true) }}
+{{ sf_row 'ภาระผูกพันอื่นๆ' (sf_fld '' cd.obligation_others_text null null true) }}
+{{ sf_row 'การให้เช่า' (sf_yn 'ไม่มี' (cd.is_rented_out == false) 'มีการให้เช่า' (cd.is_rented_out == true)) }}
+{{ sf_bar ('การรอนสิทธิ' + condo_t2) }}
+{{ sf_row 'แนวเวนคืน' (sf_yn 'ไม่อยู่ในแนวเวนคืน' (cd.is_in_expropriation_line == false) 'อยู่ในแนวเวนคืน' (cd.is_in_expropriation_line == true)) }}
+{{ sf_row 'แนวเขตป่าไม้' (sf_yn 'ไม่อยู่' (cd.is_forest_boundary == false) 'อยู่' (cd.is_forest_boundary == true)) }}
+{{ if cd.other_legal_limitations && (cd.other_legal_limitations | string.strip) != '' }}{{ sf_row 'ข้อจำกัดอื่นๆ ที่พบ' (sf_tx cd.other_legal_limitations) }}{{ end }}
+{{ if cd.valuation }}
+{{ sf_bar 'ราคาประเมินราชการห้องชุด' }}
+<table class="vt">
+  <thead><tr><th>รายการ</th><th style="width:28mm;">พื้นที่ (ตร.ม.)</th><th style="width:28mm;">บาท/ตร.ม.</th><th style="width:42mm;">ราคาประเมินราชการ (บาท)</th></tr></thead>
+  <tbody>
+    <tr><td>ห้องชุด (พื้นที่ใช้สอย)</td><td class="r">{{ nz (f2 cd.usable_area) }}</td><td class="r">{{ nz (f0 cd.valuation.registration_price_per_sqm) }}</td><td class="r">{{ nz (f0 cd.valuation.registration_amount) }}</td></tr>
+  </tbody>
+</table>
+{{ end }}
+</div>

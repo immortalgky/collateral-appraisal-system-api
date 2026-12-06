@@ -9,6 +9,12 @@ namespace Reporting.Application.Models.Sections;
 /// </summary>
 public sealed class CondoSection
 {
+    /// <summary>What was stored for each parameter group the short form prints as boxes (key = group name). Filled by the loader; read only by the short-form pages.</summary>
+    public IReadOnlyDictionary<string, StoredChoice> Choices { get; init; } = new Dictionary<string, StoredChoice>();
+
+    /// <summary>The boxes of each group (key = group name), built per render by <see cref="Providers.Sections.ShortFormRows"/> when the book is a short form; empty otherwise.</summary>
+    public IReadOnlyDictionary<string, CheckGroup> ShortRows { get; set; } = new Dictionary<string, CheckGroup>();
+
     // ── Unit rows (รายการห้องชุด) ──────────────────────────────────────────────────
 
     /// <summary>
