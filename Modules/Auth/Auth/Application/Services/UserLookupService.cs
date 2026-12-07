@@ -154,12 +154,15 @@ public class UserLookupService(
 
         if (user is null) return null;
 
-        // Left-join Officer on AoCode (AoCode == OfficerCode)
+        // Left-join Officer on EmployeeId (AspNetUsers.EmployeeId == Officers.OfficerId)
         Officer? officer = null;
-        if (user.AoCode != null)
+        if (!string.IsNullOrWhiteSpace(user.EmployeeId))
+        {
+            var officerId = user.EmployeeId.Trim(); // SQL ignores trailing spaces, but keep the parameter clean
             officer = await db.Set<Officer>()
-                .Where(o => o.OfficerCode == user.AoCode)
+                .Where(o => o.OfficerId == officerId)
                 .FirstOrDefaultAsync(ct);
+        }
 
         // Left-join CostCenter on Officer.CostCenterCode.
         // There is a known 8-digit vs 3-digit mismatch; a null result here is expected.
@@ -176,7 +179,7 @@ public class UserLookupService(
             Name: $"{user.FirstName} {user.LastName}".Trim(),
             Email: user.Email,
             ContactNo: user.PhoneNumber,
-            AoCode: user.AoCode,
+            AoCode: officer?.OfficerCode,
             CostCenterCode: officer?.CostCenterCode,
             CostCenterDescription: costCenterDesc,
             Department: user.Department);

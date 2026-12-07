@@ -43,8 +43,7 @@ public class CreateUserCommandHandler(
             Permissions: [],
             Roles: command.Roles,
             AuthSource: command.AuthSource,
-            // Bank-internal attributes — only carry them for bank users (no company).
-            AoCode: command.CompanyId is null ? command.AoCode : null,
+            // Bank-internal attribute — only carry it for bank users (no company).
             EmployeeId: command.CompanyId is null ? command.EmployeeId : null,
             IsTemporaryAccess: command.IsTemporaryAccess);
 

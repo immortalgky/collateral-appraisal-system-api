@@ -17,7 +17,7 @@ SELECT f.Id,
                COALESCE(N' - ' + NULLIF(LTRIM(RTRIM(CONCAT(NULLIF(ru.FirstName, N''), N' ', NULLIF(ru.LastName, N'')))), N''), N''))
        END                      AS RmName,
        ru.Department            AS RequestorDepartment,   -- filter
-       ru.AoCode                AS RequestorAoCode,        -- filter
+       rof.OfficerCode           AS RequestorAoCode,        -- filter (Officers.OfficerCode via EmployeeId = OfficerId)
        v.Status                 AS AppraisalStatus,        -- filter
        f.FeePaymentType,                                   -- filter (fee type)
        COALESCE(NULLIF(v.CompanyNameLocal, N''), v.CompanyName)            AS AppraisalCompany,       -- filter
@@ -28,4 +28,5 @@ SELECT f.Id,
 FROM appraisal.vw_AppraisalFeeList f
          INNER JOIN appraisal.AppraisalAssignments aa ON aa.Id = f.AssignmentId
          INNER JOIN appraisal.vw_AppraisalList v ON v.Id = f.AppraisalId
-         LEFT JOIN auth.AspNetUsers ru ON ru.UserName = v.RequestedBy;
+         LEFT JOIN auth.AspNetUsers ru ON ru.UserName = v.RequestedBy
+         LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '');

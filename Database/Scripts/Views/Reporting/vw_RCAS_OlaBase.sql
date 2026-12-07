@@ -43,7 +43,7 @@ SELECT v.Id,
        sc.StaffCode             AS InternalAppraisalStaffCode,
        ur.Role,
        v.RequestedBy            AS RequestorCode,
-       ru.AoCode                AS RequestorAoCode,       -- for the RCAS003/011 "AO code" filter
+       rof.OfficerCode           AS RequestorAoCode,       -- for the RCAS003/011 "AO code" filter
        ru.Department            AS RequestorDepartment,   -- for the RCAS011 "Department Code" filter
        v.ExternalAppraiserId    AS ExternalStaffCode,     -- for the RCAS003 "External Appraisal Staff" filter
        v.ExternalAppraiserName  AS ExternalStaffName,
@@ -58,7 +58,9 @@ FROM appraisal.vw_AppraisalList v
                                               ELSE v.AssigneeUserId END) sc
          LEFT JOIN auth.AspNetUsers su ON su.NormalizedUserName = UPPER(sc.StaffCode)
          -- Requestor org attributes (AO code, department) for the RCAS003/011 filters.
+         -- AO code = Officers.OfficerCode, resolved via AspNetUsers.EmployeeId = Officers.OfficerId.
          LEFT JOIN auth.AspNetUsers ru ON ru.UserName = v.RequestedBy
+         LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '')
          -- A user may hold more than one role, so aggregate rather than picking one.
          -- Show the role DESCRIPTION (human-readable); fall back to Name when it is blank.
          OUTER APPLY (SELECT Role = STRING_AGG(COALESCE(NULLIF(r.Description, N''), r.Name), N', ')
