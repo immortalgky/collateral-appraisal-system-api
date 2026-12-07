@@ -40,7 +40,7 @@ SELECT aa.Id                                                          AS Assignm
         WHERE h.AppraisalFeeId = af.Id
           AND h.Source <> 'BankAbsorb')                               AS LastPaymentDate,
        -- Cost Center of the REQUESTOR (the appraisal book's RequestedBy):
-       -- AspNetUsers.AoCode -> Officers.OfficerCode -> CostCenterCode -> CostCenters.Description.
+       -- AspNetUsers.EmployeeId -> Officers.OfficerId -> CostCenterCode -> CostCenters.Description.
        -- Mirrors reporting.vw_RCAS009_FeeSummary's CostCenter resolution; falls back to the raw
        -- code when the CostCenters lookup finds no description (known code-width mismatch).
        COALESCE(rcc.Description, rof.CostCenterCode)                  AS CostCenter
@@ -54,7 +54,7 @@ FROM appraisal.AppraisalAssignments aa
                     FROM appraisal.AppraisalProperties ap2) ap
                    ON ap.AppraisalId = a.Id AND ap.rn = 1
          LEFT JOIN auth.AspNetUsers ru ON ru.UserName = a.RequestedBy
-         LEFT JOIN auth.Officers rof ON rof.OfficerCode = ru.AoCode
+         LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '')
          LEFT JOIN auth.CostCenters rcc ON rcc.Code = rof.CostCenterCode
 WHERE aa.AssignmentStatus IN ('Verified', 'Completed')
   AND af.BankAbsorbAmount > 0

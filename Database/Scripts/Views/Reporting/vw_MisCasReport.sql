@@ -318,7 +318,7 @@ SELECT
     ISNULL(rb.RoundNo, 0)                                       AS RoundNo,              -- 7
     r.RequestorName                                             AS Informer,             -- 8
     r.Requestor                                                 AS EmCode,               -- 9
-    ru.AoCode                                                   AS OfficerCode,          -- 10
+    rof.OfficerCode                                             AS OfficerCode,          -- 10
     ru.PhoneNumber                                              AS EmPhone,              -- 11
     rof.CostCenterCode                                          AS CostCenterCode,       -- 12
     dep.DivisionCode                                            AS Division,             -- 13
@@ -405,7 +405,7 @@ LEFT JOIN Construction con ON con.AppraisalId = b.AppraisalId
 LEFT JOIN Earliest e ON e.AppraisalId = b.AppraisalId
 LEFT JOIN GovPrice gp ON gp.AppraisalId = b.AppraisalId
 LEFT JOIN auth.AspNetUsers ru ON ru.UserName = r.Requestor
-LEFT JOIN auth.Officers rof ON rof.OfficerCode = ru.AoCode
+LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '')
 LEFT JOIN auth.Departments dep ON dep.Code = rof.DepartmentCode
 LEFT JOIN parameter.Dealers dl ON dl.DealerCode = rd.DealerCode
 OUTER APPLY (SELECT TOP 1 f.FeeNotes, f.TotalFeeBeforeVAT, f.VATAmount, f.TotalFeeAfterVAT
