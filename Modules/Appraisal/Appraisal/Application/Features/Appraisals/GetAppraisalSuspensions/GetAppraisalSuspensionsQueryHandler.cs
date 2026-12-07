@@ -1,3 +1,4 @@
+using Appraisal.Application.Features.Appraisals.Shared;
 using Dapper;
 using Shared.Pagination;
 
@@ -38,7 +39,7 @@ public class GetAppraisalSuspensionsQueryHandler(ISqlConnectionFactory connectio
                                      OUTER APPLY (SELECT TOP 1 Name
                                                   FROM request.RequestCustomers
                                                   WHERE RequestId = ap.RequestId
-                                                  ORDER BY Id) c
+                                                  ORDER BY CASE WHEN @Pattern IS NOT NULL AND Name LIKE @Pattern ESCAPE '\' THEN 0 ELSE 1 END, Id) c
                                      OUTER APPLY (SELECT TOP 1 ActionAt
                                                   FROM appraisal.AppraisalSuspensionLogs
                                                   WHERE AppraisalId = ap.Id
@@ -55,7 +56,8 @@ public class GetAppraisalSuspensionsQueryHandler(ISqlConnectionFactory connectio
         var pageNumber = Math.Max(query.Pagination.PageNumber, 0);
         var pageSize = Math.Clamp(query.Pagination.PageSize, 1, MaxPageSize);
         var search = query.Search?.Trim();
-        var hasSearch = !string.IsNullOrEmpty(search);
+        // A term shorter than the minimum counts as no search (the FE enforces the same).
+        var hasSearch = search is { Length: >= AppraisalSearchPredicate.MinTermLength };
 
         // All / Active without a search would list nearly every Completed appraisal.
         if (!hasSearch && query.Status != SuspensionFilter.Suspended)

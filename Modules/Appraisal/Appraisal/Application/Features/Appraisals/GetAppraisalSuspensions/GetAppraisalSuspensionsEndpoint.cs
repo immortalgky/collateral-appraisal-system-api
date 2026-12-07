@@ -25,7 +25,7 @@ public class GetAppraisalSuspensionsEndpoint : ICarterModule
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithSummary("Completed appraisals for the Appraisal Suspension screen (paged)")
             .WithDescription(
-                "search: substring of the appraisal number or of any customer name on the request. " +
+                "search: substring of the appraisal number or of any customer name on the request (min 3 characters). " +
                 "status: All (default) | Active | Suspended. " +
                 "Without search, only status=Suspended returns rows.")
             .WithTags("Appraisal Suspension")
