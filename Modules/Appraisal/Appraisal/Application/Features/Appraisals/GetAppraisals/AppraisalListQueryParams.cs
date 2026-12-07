@@ -65,6 +65,13 @@ public sealed record AppraisalListQueryParams
     [FromQuery(Name = "appraisalDateFrom")] public DateTime? AppraisalDateFrom { get; init; }
     [FromQuery(Name = "appraisalDateTo")] public DateTime? AppraisalDateTo { get; init; }
 
+    /// <summary>
+    /// With <c>search</c>: order by the highest-priority field each row matched, then by sortBy inside
+    /// each group, and fill <c>matchGroup</c> / <c>matchGroupCount</c> / <c>matchGroupContinued</c>.
+    /// Absent or false: unchanged.
+    /// </summary>
+    [FromQuery(Name = "groupByMatch")] public bool? GroupByMatch { get; init; }
+
     // Sorting
     [FromQuery(Name = "sortBy")] public string? SortBy { get; init; }
     [FromQuery(Name = "sortDir")] public string? SortDir { get; init; }
@@ -107,5 +114,6 @@ public sealed record AppraisalListQueryParams
             RequestedAtTo = RequestedAtTo,
             AppraisalDateFrom = AppraisalDateFrom,
             AppraisalDateTo = AppraisalDateTo,
+            GroupByMatch = GroupByMatch == true,
         };
 }

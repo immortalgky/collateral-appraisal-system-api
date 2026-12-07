@@ -145,6 +145,23 @@ public record AppraisalDto
     public IReadOnlyList<SearchMatch>? MatchedOn { get; init; }
 
     public string? PrevAppraisalNumber { get; init; }
+
+    /// <summary>
+    /// Only with <c>groupByMatch=true</c> on an all-fields search, else null. The group this row is
+    /// listed under: the key of the highest-priority field that matched (the <c>matchedOn</c> field
+    /// keys, with every address field folded into <c>address</c>). See
+    /// <see cref="AppraisalSearchPredicate.GroupOrder"/> for the priority order.
+    /// </summary>
+    public string? MatchGroup { get; init; }
+
+    /// <summary>Appraisals in <see cref="MatchGroup"/> across the whole result, not just this page. Null unless grouped.</summary>
+    public int? MatchGroupCount { get; init; }
+
+    /// <summary>
+    /// True when this group's first row is on an earlier page, so the page opens mid-group. Reliable
+    /// for the first group on the page, which is the only one that can be a continuation. Null unless grouped.
+    /// </summary>
+    public bool? MatchGroupContinued { get; init; }
 }
 
 /// <summary>

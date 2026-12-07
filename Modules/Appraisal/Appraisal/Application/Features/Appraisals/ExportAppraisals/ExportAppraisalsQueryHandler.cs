@@ -67,12 +67,22 @@ public class ExportAppraisalsQueryHandler(
         // ViewFrom, not the view name: a free-text search joins in front of the view and needs
         // FORCE ORDER to stay there. This handler builds its own statement, so it appends the hint
         // itself rather than going through DapperPaginationExtensions.
-        var sql = $"SELECT TOP({MaxExportRows}) v.* FROM {filter.ViewFrom}{filter.WhereClause}"
-                  + $" ORDER BY {orderBy}{filter.SearchQueryHint}";
+        // Grouped by match: the same group order as the list, then the user's sort inside each group,
+        // and the group travels with the row as a "Matched On" column. Pri is the derived table's
+        // column, so it is selected next to v.* and read back into ExportRow.
+        var grouped = filter.GroupedByMatch;
+        var sql = grouped
+            ? $"SELECT TOP({MaxExportRows}) v.*, s.Pri AS MatchPri FROM {filter.ViewFrom}{filter.WhereClause}"
+              + $" ORDER BY s.Pri, {orderBy}{filter.SearchQueryHint}"
+            : $"SELECT TOP({MaxExportRows}) v.* FROM {filter.ViewFrom}{filter.WhereClause}"
+              + $" ORDER BY {orderBy}{filter.SearchQueryHint}";
 
         using var connection = connectionFactory.GetOpenConnection();
-        var rows = await connection.QueryAsync<AppraisalDto>(sql, filter.Parameters);
-        var rowList = rows.ToList();
+        var rows = await connection.QueryAsync<ExportRow>(sql, filter.Parameters);
+        var rowList = rows
+            .Select(r => grouped ? r with { MatchGroup = AppraisalSearchPredicate.GroupKeyOf(r.MatchPri) } : r)
+            .Cast<AppraisalDto>()
+            .ToList();
 
         byte[] fileBytes;
         string contentType;
@@ -81,13 +91,13 @@ public class ExportAppraisalsQueryHandler(
 
         if (string.Equals(query.Format, "csv", StringComparison.OrdinalIgnoreCase))
         {
-            fileBytes = GenerateCsv(rowList);
+            fileBytes = GenerateCsv(rowList, grouped);
             contentType = "text/csv";
             fileName = $"appraisals-{timestamp}.csv";
         }
         else
         {
-            fileBytes = GenerateExcel(rowList);
+            fileBytes = GenerateExcel(rowList, grouped);
             contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
             fileName = $"appraisals-{timestamp}.xlsx";
         }
@@ -95,18 +105,13 @@ public class ExportAppraisalsQueryHandler(
         return new ExportAppraisalsResult(fileBytes, contentType, fileName);
     }
 
-    private static byte[] GenerateExcel(List<AppraisalDto> rows)
+    private static byte[] GenerateExcel(List<AppraisalDto> rows, bool grouped)
     {
         using var workbook = new XLWorkbook();
         var ws = workbook.Worksheets.Add("Appraisals");
 
         // Headers
-        var headers = new[]
-        {
-            "Appraisal Number", "Request Number", "Customer", "Status", "Type", "Priority",
-            "Province", "District", "SLA Status", "SLA Due Date", "Assignment Type",
-            "Company", "Created At", "Facility Limit", "Property Count"
-        };
+        var headers = BaseHeaders.Concat(grouped ? [MatchedOnHeader] : []).ToArray();
         for (var i = 0; i < headers.Length; i++)
             ws.Cell(1, i + 1).Value = headers[i];
 
@@ -134,6 +139,7 @@ public class ExportAppraisalsQueryHandler(
             ws.Cell(row, 13).SetValue(item.CreatedAt);
             ws.Cell(row, 14).SetValue(item.FacilityLimit ?? 0);
             ws.Cell(row, 15).Value = item.PropertyCount;
+            if (grouped) ws.Cell(row, 16).Value = MatchLabel(item.MatchGroup);
             row++;
         }
 
@@ -144,11 +150,10 @@ public class ExportAppraisalsQueryHandler(
         return ms.ToArray();
     }
 
-    private static byte[] GenerateCsv(List<AppraisalDto> rows)
+    private static byte[] GenerateCsv(List<AppraisalDto> rows, bool grouped)
     {
         var sb = new StringBuilder();
-        sb.AppendLine(
-            "Appraisal Number,Request Number,Customer,Status,Type,Priority,Province,District,SLA Status,SLA Due Date,Assignment Type,Company,Created At,Facility Limit,Property Count");
+        sb.AppendLine(string.Join(",", BaseHeaders.Concat(grouped ? [MatchedOnHeader] : [])));
 
         foreach (var item in rows)
         {
@@ -158,11 +163,58 @@ public class ExportAppraisalsQueryHandler(
                 $"\"{Esc(item.Province)}\",\"{Esc(item.District)}\",\"{item.SLAStatus}\"," +
                 $"\"{item.SLADueDate:yyyy-MM-dd}\",\"{item.AssignmentType}\"," +
                 $"\"{Esc(CompanyLabel(item))}\",\"{item.CreatedAt:yyyy-MM-dd HH:mm}\"," +
-                $"{item.FacilityLimit ?? 0},{item.PropertyCount}");
+                $"{item.FacilityLimit ?? 0},{item.PropertyCount}" +
+                (grouped ? $",\"{Esc(MatchLabel(item.MatchGroup))}\"" : ""));
         }
 
         // UTF-8 BOM ensures Excel opens the file with correct encoding
         return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+    }
+
+    private static readonly string[] BaseHeaders =
+    [
+        "Appraisal Number", "Request Number", "Customer", "Status", "Type", "Priority",
+        "Province", "District", "SLA Status", "SLA Due Date", "Assignment Type",
+        "Company", "Created At", "Facility Limit", "Property Count"
+    ];
+
+    private const string MatchedOnHeader = "Matched On";
+
+    /// <summary>
+    /// Readable name of a match group, in the export's own (English) header language. Keyed by the
+    /// group key the list returns as <c>matchGroup</c>.
+    /// </summary>
+    private static readonly Dictionary<string, string> MatchLabels = new()
+    {
+        ["appraisalNumber"] = "Appraisal Number",
+        ["requestNumber"] = "Request Number",
+        ["loanApplicationNumber"] = "Loan Application Number",
+        ["prevAppraisalNumber"] = "Previous Appraisal Number",
+        ["externalCaseKey"] = "External Case Key",
+        ["customerName"] = "Customer Name",
+        ["contactNumber"] = "Contact Number",
+        ["contactPersonName"] = "Contact Person Name",
+        ["contactPersonPhone"] = "Contact Person Phone",
+        ["requestorName"] = "Requestor Name",
+        ["titleNumber"] = "Title Number",
+        ["landParcelNumber"] = "Land Parcel Number",
+        ["roomNumber"] = "Room Number",
+        ["licensePlateNumber"] = "License Plate Number",
+        ["ownerName"] = "Owner Name",
+        ["projectName"] = "Project Name",
+        ["condoName"] = "Condo Name",
+        [AppraisalSearchPredicate.AddressGroup] = "Address"
+    };
+
+    internal static readonly IReadOnlyDictionary<string, string> Labels = MatchLabels;
+
+    internal static string MatchLabel(string? group) =>
+        group is null ? "" : MatchLabels.GetValueOrDefault(group, group);
+
+    /// <summary>An export row: the list row plus the group priority the grouped statement selects.</summary>
+    private sealed record ExportRow : AppraisalDto
+    {
+        public int MatchPri { get; init; }
     }
 
     private static string Esc(string? value) => (value ?? "").Replace("\"", "\"\"");
