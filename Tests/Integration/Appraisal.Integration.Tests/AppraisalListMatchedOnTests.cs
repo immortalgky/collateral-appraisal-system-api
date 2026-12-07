@@ -80,7 +80,11 @@ public class AppraisalListMatchedOnTests(IntegrationTestFixture fixture)
         var rows = await ListAsync($"search={Uri.EscapeDataString(originalNumber)}");
 
         var original = rows.Single(r => r.Id == originalId);
-        Assert.Equal([new Match("appraisalNumber", originalNumber)], original.MatchedOn);
+        // The seeded request number is "REQ-<appraisalNumber>": requestNumber matches mid-word now, so
+        // it is a second reason alongside the appraisal number.
+        Assert.Equal(
+            [new Match("appraisalNumber", originalNumber), new Match("requestNumber", $"REQ-{originalNumber}")],
+            original.MatchedOn!.OrderBy(m => m.Field, StringComparer.Ordinal).ToList());
         var followUp = rows.Single(r => r.Id == followUpId);
         Assert.Equal([new Match("prevAppraisalNumber", originalNumber)], followUp.MatchedOn);
     }

@@ -46,6 +46,7 @@ internal static class AppraisalFilterBuilder
         // The free-text predicate is NOT a condition: it is a derived table the caller joins from
         // the front. See AppraisalFilterSql.ViewFrom.
         var searchSource = "";
+        var groupedByMatch = false;
 
         // External (company) callers are always scoped to their own company; the caller-supplied
         // AssigneeCompanyId on the filter is ignored to prevent cross-company peeking.
@@ -75,7 +76,9 @@ internal static class AppraisalFilterBuilder
             // appraisal.Appraisals.
             if (!string.IsNullOrWhiteSpace(filter.Search))
             {
-                var search = AppraisalSearchPredicate.BuildIdSource(filter.Search, address: addressMatch);
+                var search = filter.GroupByMatch
+                    ? AppraisalSearchPredicate.BuildGroupedIdSource(filter.Search, addressMatch)
+                    : AppraisalSearchPredicate.BuildIdSource(filter.Search, address: addressMatch);
                 if (search is null)
                 {
                     // Shorter than the minimum useful term. Match nothing rather than everything —
@@ -87,6 +90,7 @@ internal static class AppraisalFilterBuilder
                     searchSource = search.Value.Sql;
                     parameters.AddDynamicParams(search.Value.Parameters);
                     hasFreeTextSearch = true;
+                    groupedByMatch = filter.GroupByMatch;
                 }
             }
 
@@ -247,7 +251,8 @@ internal static class AppraisalFilterBuilder
         return new AppraisalFilterSql(whereClause, parameters, requiresView)
         {
             HasFreeTextSearch = hasFreeTextSearch,
-            SearchSource = searchSource
+            SearchSource = searchSource,
+            GroupedByMatch = groupedByMatch
         };
     }
 
@@ -289,7 +294,7 @@ internal static class AppraisalFilterBuilder
         // appraisal with no due date — SQL Server would put those NULLs FIRST on ASC — and only then the
         // date in the requested direction. Same in both directions. Also covers RemainingHours, which was
         // translated to SLADueDate above. Status is unambiguous in every caller's FROM (the search
-        // derived table exposes only AppraisalId), exactly like the filters' unqualified Status.
+        // derived table exposes AppraisalId and, when grouped by match, Pri; neither the view nor the base table may gain a column called Pri), exactly like the filters' unqualified Status.
         // AppraisalDate is NULL until a valuation date exists, so it gets the same NULLs-last rule (no closed-status part).
         var nullsLast = column.Equals("SLADueDate", StringComparison.OrdinalIgnoreCase)
             ? $"CASE WHEN Status IN {AppraisalSla.ClosedStatusesSql} THEN 1 ELSE 0 END, "
@@ -298,7 +303,7 @@ internal static class AppraisalFilterBuilder
                 ? "CASE WHEN AppraisalDate IS NULL THEN 1 ELSE 0 END, "
                 : "";
 
-        // Unqualified on purpose: `s` in the search FROM exposes only AppraisalId, so Id resolves
+        // Unqualified on purpose: `s` in the search FROM exposes AppraisalId and, when grouped, Pri (neither vw_AppraisalList nor appraisal.Appraisals may get a column named Pri), so Id resolves
         // to the view (or the base table) in every statement that uses this clause.
         return $"{nullsLast}{column} {direction}{secondary}, Id ASC";
     }
@@ -423,7 +428,8 @@ internal sealed record AppraisalFilterSql(
     /// <summary>
     /// True when a free-text search is in play, i.e. <see cref="SearchSource"/> is non-empty.
     /// Callers use it to pick the query hint: the union expands to a 17-way UNION of
-    /// <c>LIKE @SearchPattern</c> arms, and from an unknown parameter the optimizer cannot tell the
+    /// <c>LIKE @SearchPattern</c> arms (three of them, customerName / requestNumber / appraisalNumber,
+    /// are substring and scan anyway), and from an unknown parameter the optimizer cannot tell the
     /// pattern is a prefix — so it plans for a possible leading wildcard and scans. Compiled per
     /// execution it sees the real value and seeks. Measured on 105k appraisals: count 219 -> 103 ms,
     /// paged 226 -> 149 ms. FORCE ORDER travels with it — see <see cref="ViewFrom"/>.
@@ -443,6 +449,13 @@ internal sealed record AppraisalFilterSql(
     public string SearchSource { get; init; } = "";
 
     /// <summary>
+    /// True when <see cref="SearchSource"/> also exposes <c>Pri</c> (the match group's priority, see
+    /// <see cref="AppraisalSearchPredicate.BuildGroupedIdSource"/>) and the caller asked for the
+    /// result grouped by it. Only ever true together with <see cref="HasFreeTextSearch"/>.
+    /// </summary>
+    public bool GroupedByMatch { get; init; }
+
+    /// <summary>
     /// FROM fragment for the view, always aliased <c>v</c>, with the search joined in front of it
     /// when there is one.
     ///
@@ -454,7 +467,7 @@ internal sealed record AppraisalFilterSql(
     /// tried instead and is not usable: it fails outright with Msg 8622 when the sort is
     /// CustomerName, because the view's OUTER APPLYs cannot all be hashed.
     ///
-    /// The derived table exposes only <c>AppraisalId</c>, so every unqualified column in
+    /// The derived table exposes <c>AppraisalId</c> and, when grouped by match, <c>Pri</c> (neither the view nor appraisal.Appraisals may get a column named Pri), so every unqualified column in
     /// <see cref="WhereClause"/> and in BuildOrderBy's output still resolves to the view.
     /// </summary>
     public string ViewFrom =>

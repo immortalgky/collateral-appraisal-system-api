@@ -137,13 +137,15 @@ public class QuickSearchEndpointTests(IntegrationTestFixture fixture)
     [InlineData("")]
     [InlineData("a")]
     [InlineData("69")]
+    [InlineData("*ab")]
+    [InlineData("***")]
     public async Task Rejects_a_term_too_short_to_be_selective(string term)
     {
         // "69" is a prefix of every appraisal number in the system: accepting it would return the
         // whole table dressed up as a search result.
         using var client = fixture.IntegrationTestWebApplicationFactory.CreateClient();
 
-        var response = await client.GetAsync($"/search?q={term}");
+        var response = await client.GetAsync($"/search?q={Uri.EscapeDataString(term)}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -225,18 +227,21 @@ public class QuickSearchEndpointTests(IntegrationTestFixture fixture)
     }
 
     [Fact]
-    public async Task Matches_by_prefix_rather_than_substring_by_default()
+    public async Task Customer_name_and_request_number_match_mid_word_while_other_fields_stay_prefix()
     {
         var (appraisalId, _, token) = await SeedAsync("QSPFX");
         using var client = fixture.IntegrationTestWebApplicationFactory.CreateClient();
 
-        // "Customer <token>" — searching the token alone is a mid-string match, which the default
-        // prefix pattern must not find. This is what keeps the filtered indexes seekable.
-        var prefix = await SearchAsync(client, token);
-        var substring = await SearchAsync(client, $"*{token}");
+        // Seeded as customer "Customer <token>", request "REQ-<token>" and requestor "Requestor <token>".
+        // customerName and requestNumber are substring (like their list filters), so the token alone
+        // finds the customer; the requestor name keeps the prefix pattern that lets its index seek.
+        var result = await SearchAsync(client, token);
 
-        Assert.DoesNotContain(prefix.Groups.SelectMany(g => g.Appraisals), a => a.AppraisalId == appraisalId);
-        Assert.Contains(substring.Groups.SelectMany(g => g.Appraisals), a => a.AppraisalId == appraisalId);
+        var fields = result.Groups.SelectMany(g => g.Appraisals).Where(a => a.AppraisalId == appraisalId)
+            .SelectMany(a => a.MatchedOn).Select(m => m.Field).ToList();
+        Assert.Contains("customerName", fields);
+        Assert.Contains("requestNumber", fields);
+        Assert.DoesNotContain("requestorName", fields);
     }
 
     [Fact]

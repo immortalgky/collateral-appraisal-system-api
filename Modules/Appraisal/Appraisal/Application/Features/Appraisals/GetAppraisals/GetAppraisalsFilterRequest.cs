@@ -68,4 +68,10 @@ public record GetAppraisalsFilterRequest(
     /// <summary>Range on the view's AppraisalDate (valuation date); needs the view.</summary>
     public DateTime? AppraisalDateFrom { get; init; }
     public DateTime? AppraisalDateTo { get; init; }
+
+    /// <summary>
+    /// Group the all-fields <see cref="Search"/> result by the highest-priority field that matched.
+    /// Ignored unless <see cref="Search"/> is a non-empty term; false leaves the list exactly as it was.
+    /// </summary>
+    public bool GroupByMatch { get; init; }
 }

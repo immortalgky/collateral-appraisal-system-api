@@ -18,7 +18,7 @@ public class QuickSearchEndpoint : ICarterModule
                 async (string? q, string? scope, int? limit, ISender sender, CancellationToken cancellationToken) =>
                 {
                     var term = q?.Trim() ?? "";
-                    if (term.Length < AppraisalSearchPredicate.MinTermLength)
+                    if (AppraisalSearchPredicate.EffectiveLength(term) < AppraisalSearchPredicate.MinTermLength)
                         return Results.Problem(
                             title: "Search term too short",
                             detail: $"Search query must be at least {AppraisalSearchPredicate.MinTermLength} characters.",
