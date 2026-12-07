@@ -119,6 +119,34 @@ public class ProjectCorrectionAuditTests(IntegrationTestFixture fixture) : Integ
     }
 
     [Fact]
+    public async Task Model_correction_that_renames_the_model_logs_only_the_rename()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (appraisalId, towerId) = await SeedAsync(completed: true, ct);
+        Guid modelId;
+        using (var scope = CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppraisalDbContext>();
+            var project = await db.Projects.Include(p => p.Towers).Include(p => p.Models).FirstAsync(p => p.AppraisalId == appraisalId, ct);
+            var model = project.AddModel(towerId, "Type A");
+            model.AddAreaDetail(ProjectModelAreaDetail.Create(1, "Bedroom", 12m));
+            model.AddAreaDetail(ProjectModelAreaDetail.Create(1, "Balcony", 4m)); // same sort key, other content
+            model.AddAreaDetail(ProjectModelAreaDetail.Create(1, "Bath", 6m));
+            model.AddSurface(1, 1, "01");
+            model.AddSurface(1, 2, "02");
+            await db.SaveChangesAsync(ct);
+            modelId = model.Id;
+        }
+
+        // The model save re-creates its area rows with new ids; unchanged rows must not read as removed + added.
+        var result = await CorrectAsync(appraisalId, ProjectCorrectionTargets.Model, modelId,
+            $$"""{ "projectTowerId": "{{towerId}}", "modelName": "Type B", "areaDetails": [ { "sequence": 1, "areaDescription": "Bath", "areaSize": 6 }, { "sequence": 1, "areaDescription": "Bedroom", "areaSize": 12 }, { "sequence": 1, "areaDescription": "Balcony", "areaSize": 4 } ], "surfaces": [ { "fromFloorNumber": 1, "toFloorNumber": 2, "floorType": "02" }, { "fromFloorNumber": 1, "toFloorNumber": 1, "floorType": "01" } ] }""",
+            ct);
+
+        Assert.Equal(["Model.ModelName"], result.ChangedFields);
+    }
+
+    [Fact]
     public async Task Unit_price_correction_stores_the_flags_and_keys_the_audit_by_unit()
     {
         var ct = TestContext.Current.CancellationToken;

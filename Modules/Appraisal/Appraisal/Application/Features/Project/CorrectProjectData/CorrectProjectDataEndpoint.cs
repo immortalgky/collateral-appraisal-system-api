@@ -1,3 +1,5 @@
+using Appraisal.Application.Features.Appraisals.CorrectPropertyData;
+
 namespace Appraisal.Application.Features.Project.CorrectProjectData;
 
 public class CorrectProjectDataEndpoint : ICarterModule
@@ -17,7 +19,7 @@ public class CorrectProjectDataEndpoint : ICarterModule
                         CancellationToken ct) =>
                     Send(sender, new CorrectProjectDataCommand(appraisalId, target, null, request.Reason, request.Data), ct))
             .WithName("CorrectProjectData")
-            .Produces<CorrectProjectDataResult>()
+            .Produces<CorrectPropertyDataResult>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -33,7 +35,7 @@ public class CorrectProjectDataEndpoint : ICarterModule
                         CancellationToken ct) =>
                     Send(sender, new CorrectProjectDataCommand(appraisalId, target, targetId, request.Reason, request.Data), ct))
             .WithName("CorrectProjectRowData")
-            .Produces<CorrectProjectDataResult>()
+            .Produces<CorrectPropertyDataResult>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -59,7 +61,7 @@ public class CorrectProjectDataEndpoint : ICarterModule
                 })
             .WithName("CorrectProjectUnitPriceImport")
             .Accepts<IFormFile>("multipart/form-data")
-            .Produces<CorrectProjectDataResult>()
+            .Produces<CorrectPropertyDataResult>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)

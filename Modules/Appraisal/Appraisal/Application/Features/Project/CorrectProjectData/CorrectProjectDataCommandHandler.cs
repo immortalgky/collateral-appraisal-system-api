@@ -41,12 +41,14 @@ public class CorrectProjectDataCommandHandler(
         await target.Apply(new ProjectCorrectionInput(
             command, project, jsonOptions.Value.SerializerOptions, mediator, cancellationToken));
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        // Flush so the after-snapshot reads stored rows. The log row below is saved by TransactionalBehavior's
+        // SaveChanges before it commits (the command is ITransactionalCommand<IAppraisalUnitOfWork>).
+        await appraisalRepository.SaveChangesAsync(cancellationToken);
 
         var after = await ProjectSnapshot.TakeAsync(
             dbContext, project.Id, command.Target, command.TargetId, cancellationToken);
 
-        var changes = SnapshotDiff.Compare(before, after);
+        var changes = SnapshotDiff.Compare(before, after, project: true);
         if (changes.Count == 0)
             throw new BadRequestException("No field values changed.", null, "NO_CHANGES");
 
