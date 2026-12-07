@@ -18,6 +18,10 @@
 -- address fields. The export views therefore accept rank 3 only for a unit ticket, which is a key
 -- we minted and handed over rather than one we guessed at.
 --
+-- Keys are POST-OVERRIDE: the override (appraisal.ProjectUnitOverrides, 0..1 row per unit) replaces
+-- the book value, each column on its own: rank 0 is the effective CondoRegistrationNumber and rank 1 the
+-- effective RoomNumber, as in the LOS lookup. LandArea stays the book value on purpose: AS400 (vw_CollateralResultExport) and Regulatory send the appraised figures (decision Q34, 2026-12-07); only LOS carries the overridden area.
+--
 -- The empty-string guard is load-bearing. A blank key would match every unit whose column is blank
 -- and price a collateral from an unrelated room.
 CREATE OR ALTER VIEW appraisal.vw_ProjectUnitKeys
@@ -29,9 +33,11 @@ SELECT
     s.KeyRank,
     LTRIM(RTRIM(p.value)) AS UnitKey
 FROM appraisal.ProjectUnits u
-CROSS APPLY (VALUES (0, u.CondoRegistrationNumber),
-                    (1, u.RoomNumber),
-                    (2, u.HouseNumber),
-                    (3, u.PlotNumber)) AS s(KeyRank, Raw)
+-- At most one row per unit (unique index on ProjectUnitId), so this cannot duplicate keys.
+LEFT JOIN appraisal.ProjectUnitOverrides o ON o.ProjectUnitId = u.Id
+CROSS APPLY (VALUES (0, COALESCE(o.CondoRegistrationNumber, u.CondoRegistrationNumber)),
+                    (1, COALESCE(o.RoomNumber, u.RoomNumber)),
+                    (2, COALESCE(o.HouseNumber, u.HouseNumber)),
+                    (3, COALESCE(o.PlotNumber, u.PlotNumber))) AS s(KeyRank, Raw)
 CROSS APPLY STRING_SPLIT(ISNULL(s.Raw, ''), ',') p
 WHERE LTRIM(RTRIM(p.value)) <> '';

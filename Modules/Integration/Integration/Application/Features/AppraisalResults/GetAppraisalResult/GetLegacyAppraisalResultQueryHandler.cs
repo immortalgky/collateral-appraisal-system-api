@@ -293,7 +293,7 @@ internal static class LegacyResultMapper
             // Block method = the selected approach of the unit's model (defaults to Market when none).
             MethodOfAppraisal = MapMethod(unit.ModelApproachType),
             // Project-level descriptors.
-            BuildingDetails = Str(project.ProjectName),
+            BuildingDetails = Str(unit.ProjectName ?? project.ProjectName),
             Developer = Str(project.Developer),
             TitleNo = Str(project.BuiltOnTitleDeedNumber),
             LandOffice = Str(project.LandOfficeName),

@@ -506,7 +506,7 @@ public static class AuthModule
             : TimeSpan.FromMinutes(policy.LockoutMinutes);
     }
 
-    private static AuthorizationBuilder AddPolicies(this AuthorizationBuilder authorizationBuilder, bool allowDevBypass)
+    internal static AuthorizationBuilder AddPolicies(this AuthorizationBuilder authorizationBuilder, bool allowDevBypass)
     {
         authorizationBuilder
             .AddClientPermissionPolicy("CanReadAuth", ["auth:read"])
@@ -547,6 +547,9 @@ public static class AuthModule
             // Service Quality Evaluation policies
             .AddUserPermissionPolicy("ServiceQualityEvaluationView", "REPORT_EVALUATION_VIEW")
             .AddUserPermissionPolicy("ServiceQualityEvaluationEdit", "REPORT_EVALUATION_EDIT")
+            // Block Unit Maintenance (overrides + sale status on the appraisal book)
+            .AddUserPermissionPolicy("BlockUnitMaintenanceView", "BLOCK_UNIT_MAINT_VIEW")
+            .AddUserPermissionPolicy("BlockUnitMaintenanceEdit", "BLOCK_UNIT_MAINT_EDIT")
             // Failed message view / manage
             .AddUserPermissionPolicy("FailedMessageView", "FAILED_MESSAGE_VIEW")
             .AddUserPermissionPolicy("FailedMessageManage", "FAILED_MESSAGE_MANAGE")
