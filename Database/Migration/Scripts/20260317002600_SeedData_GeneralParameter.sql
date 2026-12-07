@@ -3943,7 +3943,7 @@ GO
 INSERT INTO parameter.Parameters ([group], [country], [language], [code], [description], [isactive], [seqno])
 VALUES
     (N'ProjectType', N'TH', N'EN', N'01', N'Condominium', 1, 1),
-    (N'ProjectType', N'TH', N'TH', N'01', N'คอนโด', 1, 1),
+    (N'ProjectType', N'TH', N'TH', N'01', N'อาคารชุด', 1, 1),
     (N'ProjectType', N'TH', N'EN', N'02', N'Land and Building', 1, 2),
     (N'ProjectType', N'TH', N'TH', N'02', N'ที่ดินและสิ่งปลูกสร้าง', 1, 2),
     (N'ProjectType', N'TH', N'EN', N'03', N'Land and Building (Construction)', 1, 3),
@@ -3960,7 +3960,7 @@ VALUES
     (N'PropertyType', N'TH', N'EN', N'LB', N'Land and Building', 1, 2),
     (N'PropertyType', N'TH', N'TH', N'LB', N'ที่ดินและสิ่งปลูกสร้าง', 1, 2),
     (N'PropertyType', N'TH', N'EN', N'U', N'Condominium', 1, 3),
-    (N'PropertyType', N'TH', N'TH', N'U', N'คอนโด', 1, 3),
+    (N'PropertyType', N'TH', N'TH', N'U', N'อาคารชุด', 1, 3),
     (N'PropertyType', N'TH', N'EN', N'L', N'Land', 1, 4),
     (N'PropertyType', N'TH', N'TH', N'L', N'ที่ดินเปล่า', 1, 4),
     (N'PropertyType', N'TH', N'EN', N'MAC', N'Machinery', 1, 5),
@@ -3976,7 +3976,7 @@ VALUES
     (N'PropertyType', N'TH', N'EN', N'LSB', N'Lease Agreement (Building)', 1, 10),
     (N'PropertyType', N'TH', N'TH', N'LSB', N'สิทธิการเช่าสิ่งปลูกสร้าง', 1, 10),
     (N'PropertyType', N'TH', N'EN', N'LSU', N'Lease Agreement Condo', 1, 11),
-    (N'PropertyType', N'TH', N'TH', N'LSU', N'สิทธิการเช่าคอนโด', 1, 11);
+    (N'PropertyType', N'TH', N'TH', N'LSU', N'สิทธิการเช่าอาคารชุด', 1, 11);
 GO
 
 -- ----------------------------------------
