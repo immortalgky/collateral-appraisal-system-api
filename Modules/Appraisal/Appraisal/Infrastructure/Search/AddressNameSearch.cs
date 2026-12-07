@@ -48,7 +48,7 @@ public class AddressNameSearch(ISqlConnectionFactory connectionFactory, IMemoryC
     public async Task<AddressNameMatch> MatchAsync(string? term, CancellationToken cancellationToken = default)
     {
         var trimmed = term?.Trim();
-        if (string.IsNullOrEmpty(trimmed) || trimmed.Length < AppraisalSearchPredicate.MinTermLength)
+        if (string.IsNullOrEmpty(trimmed) || AppraisalSearchPredicate.EffectiveLength(trimmed) < AppraisalSearchPredicate.MinTermLength)
             return AddressNameMatch.None;
 
         var pattern = LikePattern.Build(trimmed);

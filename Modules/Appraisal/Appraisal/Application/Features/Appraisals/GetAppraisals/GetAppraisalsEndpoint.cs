@@ -42,6 +42,8 @@ public class GetAppraisalsEndpoint : ICarterModule
                 + "Single-column search: customerName, appraisalNumber and requestNumber each match one "
                 + "column instead of the three `search` ORs together — appraisalNumber is the cheapest, "
                 + "since it is the only one of the three on the base table. "
+                + "groupByMatch=true (with search) lists rows by the highest-priority field they matched, "
+                + "then by sortBy inside each group, and fills matchGroup / matchGroupCount / matchGroupContinued. "
                 + "subDistrict is an exact match on the 6-digit TIS-1099 geocode (not a name), and like "
                 + "province/district it tests only the appraisal's FIRST land property. "
                 + "LIKE metacharacters (% _ [ \\) are treated as literal text in every text filter.")

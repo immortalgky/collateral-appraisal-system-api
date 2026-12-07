@@ -51,6 +51,45 @@ internal static class AppraisalSearchPredicate
     private const int RankProperty = 30;
 
     /// <summary>
+    /// The groups of "group by match", highest priority first. The position is the priority (1-based,
+    /// see <see cref="GroupPriority"/>). Explicit rather than derived from the arm array, whose order
+    /// is incidental (condoName is declared after the address arms) and from <c>Rank</c>, which only
+    /// separates three bands. The keys are the <c>matchedOn</c> field keys; all six address arms
+    /// share the last one.
+    /// </summary>
+    public static readonly IReadOnlyList<string> GroupOrder =
+    [
+        "appraisalNumber", "requestNumber", "loanApplicationNumber", "prevAppraisalNumber", "externalCaseKey",
+        "customerName", "contactNumber", "contactPersonName", "contactPersonPhone", "requestorName",
+        "titleNumber", "landParcelNumber", "roomNumber", "licensePlateNumber", "ownerName", "projectName",
+        "condoName", AddressGroup
+    ];
+
+    public const string AddressGroup = "address";
+
+    private static readonly HashSet<string> AddressFields = new(StringComparer.Ordinal)
+    {
+        "province", "district", "subDistrict", "dopaProvince", "dopaDistrict", "dopaSubDistrict"
+    };
+
+    /// <summary>The group key a matched field falls in: the field itself, or <c>address</c> for the six address arms.</summary>
+    public static string GroupKey(string field) => AddressFields.Contains(field) ? AddressGroup : field;
+
+    /// <summary>1-based position of the field's group in <see cref="GroupOrder"/>.</summary>
+    /// <exception cref="ArgumentException">The field belongs to no group, so a new arm cannot silently rank 0.</exception>
+    public static int GroupPriority(string field) =>
+        PriorityByKey.TryGetValue(GroupKey(field), out var p)
+            ? p
+            : throw new ArgumentException($"Search field '{field}' has no match group.", nameof(field));
+
+    private static readonly IReadOnlyDictionary<string, int> PriorityByKey =
+        GroupOrder.Select((key, i) => (key, i)).ToDictionary(x => x.key, x => x.i + 1);
+
+    /// <summary>The group key for a 1-based priority, or null when out of range.</summary>
+    public static string? GroupKeyOf(int priority) =>
+        priority >= 1 && priority <= GroupOrder.Count ? GroupOrder[priority - 1] : null;
+
+    /// <summary>
     /// Whether a scope can reach the address arms at all. Callers use this to skip the
     /// <see cref="IAddressNameSearch"/> round trip whose answer the scope filter would discard —
     /// this change exists to cut per-keystroke cost, so paying for a probe that cannot matter
@@ -77,6 +116,12 @@ internal static class AppraisalSearchPredicate
     /// Every arm. <c>{P}</c> is replaced by the parameter name so the same text can be reused with
     /// a different pattern; <c>@Cap</c> bounds each arm.
     ///
+    /// Placeholders: <c>{P}</c> prefix/glob (<c>@SearchPattern</c>); <c>{PS}</c> substring
+    /// (<c>@SubstringPattern</c>), used only by customerName; <c>{PN}</c> (<c>@NumberPattern</c>,
+    /// digit-folded), used by appraisalNumber and requestNumber. These three match mid-word so that
+    /// "All fields" finds everything the customer name / request number / appraisal number filters
+    /// find. They scan instead of seeking; the other arms keep the seekable prefix.
+    ///
     /// All of these join back through <c>RequestId</c>, which every table here is indexed on, and
     /// filter <b>both</b> <c>a.IsDeleted = 0</c> and <c>r.IsDeleted = 0</c>. Both are needed: an
     /// appraisal can be soft-deleted on its own, and a soft-deleted request whose appraisal row is
@@ -95,7 +140,7 @@ internal static class AppraisalSearchPredicate
             SELECT {TOP}a.Id AS AppraisalId, {R} AS Rnk, 'requestNumber' AS Fld, r.RequestNumber AS Val
             FROM request.Requests r
             JOIN appraisal.Appraisals a ON a.RequestId = r.Id AND a.IsDeleted = 0
-            WHERE r.IsDeleted = 0 AND r.RequestNumber LIKE {P} ESCAPE '\'
+            WHERE r.IsDeleted = 0 AND r.RequestNumber LIKE {PN} ESCAPE '\'
             """),
         new("documents", RankDocument, "loanApplicationNumber", """
             SELECT {TOP}a.Id AS AppraisalId, {R} AS Rnk, 'loanApplicationNumber' AS Fld, d.LoanApplicationNumber AS Val
@@ -111,11 +156,19 @@ internal static class AppraisalSearchPredicate
             JOIN appraisal.Appraisals a ON a.RequestId = d.RequestId AND a.IsDeleted = 0
             WHERE d.PrevAppraisalNumber LIKE {P} ESCAPE '\'
             """),
+        // The key is read through a derived table, not filtered on r directly. IX_Request_ExternalCaseKey
+        // is filtered (IS NOT NULL) and does not carry IsDeleted, so with `r.IsDeleted = 0 AND
+        // r.ExternalCaseKey LIKE …` on the same alias the optimizer prices a bookmark lookup per
+        // match against an estimate it cannot make small, and scans request.Requests instead:
+        // 5,565 logical reads for ANY prefix on 105k rows where 89 carry a key at all. Seeking the
+        // key first and checking IsDeleted on the way back is 3 reads. The IS NOT NULL is what lets
+        // the filtered index qualify under a parameterised pattern.
         new("documents", RankDocument, "externalCaseKey", """
-            SELECT {TOP}a.Id AS AppraisalId, {R} AS Rnk, 'externalCaseKey' AS Fld, r.ExternalCaseKey AS Val
-            FROM request.Requests r
+            SELECT {TOP}a.Id AS AppraisalId, {R} AS Rnk, 'externalCaseKey' AS Fld, k.ExternalCaseKey AS Val
+            FROM (SELECT Id, ExternalCaseKey FROM request.Requests
+                  WHERE ExternalCaseKey IS NOT NULL AND ExternalCaseKey LIKE {P} ESCAPE '\') k
+            JOIN request.Requests r ON r.Id = k.Id AND r.IsDeleted = 0
             JOIN appraisal.Appraisals a ON a.RequestId = r.Id AND a.IsDeleted = 0
-            WHERE r.IsDeleted = 0 AND r.ExternalCaseKey LIKE {P} ESCAPE '\'
             """),
 
         // ── People ──────────────────────────────────────────────────────────────────────────
@@ -126,7 +179,7 @@ internal static class AppraisalSearchPredicate
             FROM request.RequestCustomers c
             JOIN request.Requests r ON r.Id = c.RequestId AND r.IsDeleted = 0
             JOIN appraisal.Appraisals a ON a.RequestId = c.RequestId AND a.IsDeleted = 0
-            WHERE c.Name LIKE {P} ESCAPE '\'
+            WHERE c.Name LIKE {PS} ESCAPE '\'
             """),
         new("customers", RankCustomer, "contactNumber", """
             SELECT {TOP}a.Id AS AppraisalId, {R} AS Rnk, 'contactNumber' AS Fld, c.ContactNumber AS Val
@@ -329,11 +382,16 @@ internal static class AppraisalSearchPredicate
     /// "none", which drops all six address arms — so a caller that does not resolve gets exactly
     /// the pre-address behaviour rather than a silent half-search.
     /// </param>
+    /// <param name="groupPriority">
+    /// Emit <see cref="GroupPriority"/> as each arm's <c>Rnk</c> instead of its band, so
+    /// <c>MIN(Rnk)</c> per appraisal is the group it belongs to.
+    /// </param>
     public static (string Sql, DynamicParameters Parameters)? Build(
-        string? term, string scope = "all", int? armCap = null, AddressNameMatch address = default)
+        string? term, string scope = "all", int? armCap = null, AddressNameMatch address = default,
+        bool groupPriority = false)
     {
         var trimmed = term?.Trim();
-        if (string.IsNullOrEmpty(trimmed) || trimmed.Length < MinTermLength) return null;
+        if (string.IsNullOrEmpty(trimmed) || EffectiveLength(trimmed) < MinTermLength) return null;
 
         var arms = AllArms
             .Where(a => scope.Equals("all", StringComparison.OrdinalIgnoreCase)
@@ -353,33 +411,57 @@ internal static class AppraisalSearchPredicate
             arms.Select(a => a.Sql
                 .Replace("{TOP}", top)
                 .Replace("{PN}", "@NumberPattern")
+                .Replace("{PS}", "@SubstringPattern")
                 .Replace("{P}", "@SearchPattern")
-                .Replace("{R}", a.Rank.ToString())));
+                .Replace("{R}", (groupPriority ? GroupPriority(a.Field) : a.Rank).ToString())));
 
         var parameters = new DynamicParameters();
         if (armCap.HasValue) parameters.Add("Cap", armCap.Value);
         // Prefix by default (term%), substring only when the user types '*'. This is what lets the
-        // filtered indexes on RequestTitles and RequestCustomers seek instead of scan.
+        // filtered indexes on RequestTitles and RequestCustomers seek instead of scan. Exceptions:
+        // customerName, requestNumber and appraisalNumber are always substring (SubstringPattern,
+        // NumberPattern), matching their single-field filters.
         parameters.Add("SearchPattern", LikePattern.Build(trimmed));
+        parameters.Add("SubstringPattern", SubstringPattern(trimmed));
         parameters.Add("NumberPattern", NumberPattern(trimmed));
         return (sql, parameters);
     }
 
     /// <summary>
-    /// Appraisal numbers are <c>{yy}{running:D6}</c>, so people type the tail ("105454") or the
-    /// running number. A term of digits only is therefore a substring match on that column (a
-    /// leading wildcard, so it scans — ~105k rows); anything else keeps the prefix/glob rules.
-    /// Any Unicode decimal digit (Thai ๐-๙, full-width) is normalised to ASCII first.
+    /// Length of the term without its <c>*</c> wildcards, which is what has to reach
+    /// <see cref="MinTermLength"/>: "***" and "*ab" would otherwise build a pattern that matches
+    /// every row. The single-field filters apply the same rule (<c>StripWidenMarker</c>).
+    /// </summary>
+    internal static int EffectiveLength(string term) => term.Replace("*", "").Trim().Length;
+
+    /// <summary>
+    /// Substring pattern (<c>%term%</c>) for free text (customerName), never digit-folded: a customer
+    /// "หจก. ๑๒๓ ก่อสร้าง" must be found by "๑๒๓". It mirrors the single-field filter
+    /// (<c>AppraisalFilterBuilder</c>: <c>LIKE '%' + escaped + '%'</c>) for terms without <c>*</c>
+    /// and for a leading <c>*</c>. Elsewhere in the term a <c>*</c> is the wildcard the other arms use,
+    /// where the filter searches it literally, so such terms can match more than the filter does,
+    /// and a term under <see cref="MinTermLength"/> without its stars matches nothing (see
+    /// <see cref="EffectiveLength"/>). Only <c>% _ [ \</c> are escaped.
+    /// </summary>
+    internal static string SubstringPattern(string trimmed) =>
+        $"%{LikePattern.Escape(trimmed).Replace('*', '%')}%";
+
+    /// <summary>
+    /// <see cref="SubstringPattern"/> for the appraisal and request numbers, which are ASCII: a
+    /// digits-only term has its Unicode digits (Thai ๐-๙, full-width) folded to ASCII first.
     /// </summary>
     internal static string NumberPattern(string trimmed)
     {
-        var ascii = string.Create(trimmed.Length, trimmed, static (span, t) =>
+        var ascii = FoldDigits(trimmed);
+        return ascii.All(char.IsAsciiDigit) ? $"%{ascii}%" : SubstringPattern(trimmed);
+    }
+
+    private static string FoldDigits(string trimmed) =>
+        string.Create(trimmed.Length, trimmed, static (span, t) =>
         {
             for (var i = 0; i < t.Length; i++)
                 span[i] = char.IsDigit(t[i]) ? (char)('0' + (int)char.GetNumericValue(t[i])) : t[i];
         });
-        return ascii.All(char.IsAsciiDigit) ? $"%{ascii}%" : LikePattern.Build(trimmed);
-    }
 
     /// <summary>
     /// The matching appraisal ids as a derived table, for the caller to place <b>first</b> in its
@@ -407,5 +489,20 @@ internal static class AppraisalSearchPredicate
         if (built is null) return null;
         var (sql, parameters) = built.Value;
         return ($"(SELECT DISTINCT m.AppraisalId FROM (\n{sql}\n) m)", parameters);
+    }
+
+    /// <summary>
+    /// <see cref="BuildIdSource"/> for "group by match": one row per appraisal carrying
+    /// <c>Pri</c>, the <see cref="GroupPriority"/> of its best-matching field. Same placement rules
+    /// (first in the FROM, FORCE ORDER at the call site). The GROUP BY replaces the DISTINCT, so it
+    /// costs the same dedupe, not an extra pass.
+    /// </summary>
+    public static (string Sql, DynamicParameters Parameters)? BuildGroupedIdSource(
+        string? term, AddressNameMatch address = default)
+    {
+        var built = Build(term, "all", armCap: null, address, groupPriority: true);
+        if (built is null) return null;
+        var (sql, parameters) = built.Value;
+        return ($"(SELECT m.AppraisalId, MIN(m.Rnk) AS Pri FROM (\n{sql}\n) m GROUP BY m.AppraisalId)", parameters);
     }
 }
