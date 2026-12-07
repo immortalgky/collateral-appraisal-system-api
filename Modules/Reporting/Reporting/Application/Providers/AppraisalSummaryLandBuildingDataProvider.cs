@@ -1484,7 +1484,7 @@ public sealed class AppraisalSummaryLandBuildingDataProvider(
                 LandDescriptions = landParts,
                 LandDeductionLines = landDeductionLines,
                 LandNetAreaText = landNetAreaText,
-                LandRemarks = LandRemarkLines([.. landRowsByGroup[g.GroupId]], titles, remarkUnderBuilding),
+                LandRemarks = LandRemarkLines([.. landRowsByGroup[g.GroupId]], remarkUnderBuilding),
                 BuildingClauses = buildingClauses,
                 DevelopmentDescriptions = developmentDescriptions,
                 TotalSquareWa = totalSquareWa == 0m ? null : totalSquareWa,
@@ -2246,13 +2246,11 @@ public sealed class AppraisalSummaryLandBuildingDataProvider(
     /// <summary>
     /// The remark of each land property in a group that has one, in group order (SequenceInGroup).
     /// <paramref name="landRows"/> is RS19, one row per land property — fanned into several when a duplicate
-    /// parameter row matches, hence the grouping. A group with more than one land property names the deed(s) each
-    /// remark belongs to, since the remarks are otherwise unattributable. A remark already printed under its
+    /// parameter row matches, hence the grouping. A remark already printed under its
     /// property's building (<paramref name="printedUnderBuilding"/>) is not repeated here.
     /// </summary>
     internal static List<SummaryRemark> LandRemarkLines(
         IReadOnlyList<GroupLandFillRow> landRows,
-        IReadOnlyList<GroupTitleRow> titles,
         IReadOnlySet<(Guid Property, string Remark)> printedUnderBuilding)
     {
         var properties = landRows
@@ -2262,28 +2260,11 @@ public sealed class AppraisalSummaryLandBuildingDataProvider(
             .OrderBy(p => p.Sequence)
             .ThenBy(p => p.Property)
             .ToList();
-        // Named by what the group holds, not by which remarks survive: every land property in the group counts.
-        var named = landRows.Select(r => r.AppraisalPropertyId).Distinct().Count() > 1;
 
         return properties
             .Where(p => !printedUnderBuilding.Contains((p.Property, PlaceholderText.Stated(p.Raw)!)))
-            .Select(p => SummaryRemark.From(
-                p.Raw, named ? DeedScope(titles.Where(t => t.AppraisalPropertyId == p.Property)) : null)!)
+            .Select(p => SummaryRemark.From(p.Raw)!)
             .ToList();
-    }
-
-    /// <summary>
-    /// "โฉนดที่ดิน 12346, 12347" — the property's deed numbers, each run led by the document's own noun
-    /// (<see cref="TitleDeedLabel.Noun"/>, the same wording source as the title list). Null when no title has a number.
-    /// </summary>
-    private static string? DeedScope(IEnumerable<GroupTitleRow> titles)
-    {
-        var segments = titles
-            .Where(t => !string.IsNullOrWhiteSpace(t.TitleNumber))
-            .GroupBy(t => TitleDeedLabel.Noun(t.TitleType))
-            .Select(g => $"{g.Key} {string.Join(", ", g.Select(t => t.TitleNumber!.Trim()))}")
-            .ToList();
-        return segments.Count > 0 ? string.Join(", ", segments) : null;
     }
 
     /// <summary>

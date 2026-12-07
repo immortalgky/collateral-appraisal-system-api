@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using Reporting.Application.CustomSections;
+using Reporting.Application.Models;
 using Reporting.Contracts;
 
 namespace Reporting.Application.Services;
@@ -16,6 +18,16 @@ public sealed class ReportGenerationService(
     ILogger<ReportGenerationService> logger)
 {
     public async Task<byte[]> GenerateAsync(
+        string reportTypeKey,
+        string entityId,
+        CancellationToken cancellationToken) =>
+        (await GenerateWithOutlineAsync(reportTypeKey, entityId, cancellationToken)).Pdf;
+
+    /// <summary>
+    /// <see cref="GenerateAsync"/> plus, for the appraisal book, its outline (the keyed parts with the pages the assembler laid out; no GeneratedAt yet — the
+    /// caller stamps it) and the fingerprint of the custom sections it was made from. Every other report returns none.
+    /// </summary>
+    public async Task<(byte[] Pdf, StoredBookOutline? Outline)> GenerateWithOutlineAsync(
         string reportTypeKey,
         string entityId,
         CancellationToken cancellationToken)
@@ -67,7 +79,7 @@ public sealed class ReportGenerationService(
                 "Composite report {ReportTypeKey} generated from [{ChildKeys}]: {Bytes} bytes",
                 reportTypeKey, string.Join(", ", childKeys), merged.Length);
 
-            return merged;
+            return (merged, null);
         }
 
         // [1] Resolve data
@@ -81,13 +93,63 @@ public sealed class ReportGenerationService(
         var segments = await renderer.RenderAsync(templateHtml, model, cancellationToken);
 
         // [4] Assemble segments (HTML→PDF per fragment, merge attachment PDFs)
-        var pdfBytes = await assembler.AssembleAsync(segments, cancellationToken);
+        var assembled = await assembler.AssembleWithLayoutAsync(segments, cancellationToken);
 
         logger.LogInformation(
             "Report {ReportTypeKey} generated: {Bytes} bytes",
-            reportTypeKey, pdfBytes.Length);
+            reportTypeKey, assembled.Pdf.Length);
 
-        return pdfBytes;
+        StoredBookOutline? outline = null;
+        if (model is AppraisalSummaryModel { EmitPartKeys: true } book)
+            outline = new StoredBookOutline(
+                BookOutlineBuilder.Fingerprint(book.BookFormat, book.CustomSections, book.AppendixSection?.StateHash, book.HiddenPartKeys),
+                BookOutlineBuilder.Build(assembled.Parts, book.BodyType, book.BookFormat, book.CustomSections, assembled.TotalPages, hiddenParts: book.HiddenPartKeys));
+
+        return (assembled.Pdf, outline);
+    }
+
+    /// <summary>
+    /// The appraisal book's outline without a PDF: the book is rendered to HTML (data + template, no browser) and its keyed parts are read from the
+    /// markers. Page columns are empty; the caller merges them in from a stored preview when that still fits.
+    /// </summary>
+    public async Task<StoredBookOutline> BuildOutlineStructureAsync(string appraisalId, CancellationToken cancellationToken)
+    {
+        var registration = registry.TryGet("appraisal-book")
+            ?? throw new NotFoundException("reportTypeKey", "appraisal-book");
+        var model = await registration.Provider.GetModelAsync(appraisalId, cancellationToken)
+            as AppraisalSummaryModel ?? throw new InvalidOperationException("The appraisal book provider did not return a book model.");
+        var templateHtml = await templateStore.GetTemplateAsync(registration.TemplateId, cancellationToken);
+        var segments = await renderer.RenderAsync(templateHtml, model, cancellationToken);
+
+        return new StoredBookOutline(
+            BookOutlineBuilder.Fingerprint(model.BookFormat, model.CustomSections, model.AppendixSection?.StateHash, model.HiddenPartKeys),
+            BookOutlineBuilder.Build(BookOutlineBuilder.PlacementsOf(segments), model.BodyType, model.BookFormat, model.CustomSections, hiddenParts: model.HiddenPartKeys));
+    }
+
+    /// <summary>
+    /// One part of the appraisal book as a standalone html page for the editor's live preview: rendered from current data like <see cref="BuildOutlineStructureAsync"/>
+    /// (no PDF), fonts and logo inlined, images embedded, blanks highlighted (see <see cref="BookPartPreview"/>). Null when the book does not print a part with this key.
+    /// <paramref name="seed"/>: the starting point of a hand-written section instead: no highlight, no images, no fonts, and the part is rendered as if no section replaced it and it were not hidden (so a replaced or hidden part still has its system text to start from).
+    /// </summary>
+    public async Task<string?> RenderBookPartHtmlAsync(
+        string appraisalId, string key, CancellationToken cancellationToken, bool seed = false)
+    {
+        var registration = registry.TryGet("appraisal-book")
+            ?? throw new NotFoundException("reportTypeKey", "appraisal-book");
+        var model = await registration.Provider.GetModelAsync(appraisalId, cancellationToken)
+            as AppraisalSummaryModel ?? throw new InvalidOperationException("The appraisal book provider did not return a book model.");
+        // the seed is the system's own text, whatever the book does with the part now: the section that replaces it and the hiding of it are left out of this render
+        if (seed)
+        {
+            model.CustomSections = [.. model.CustomSections.Where(s => s.ReplacesKey != key)];
+            model.HiddenPartKeys = [.. model.HiddenPartKeys.Where(k => k != key)];
+        }
+        var templateHtml = await templateStore.GetTemplateAsync(registration.TemplateId, cancellationToken);
+        var segments = await renderer.RenderAsync(templateHtml, model, cancellationToken);
+
+        if (BookPartPreview.Extract(segments, key, seed) is not { } html)
+            return null;
+        return seed ? html : BookPartPreview.InlineImages(InlineFontsAndLogo(html), logger);
     }
 
     /// <summary>

@@ -16,24 +16,24 @@ internal static class PricingNarrative
     private static readonly IReadOnlyDictionary<string, (string Thai, string English)> Approaches =
         new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Market"]   = ("วิธีเปรียบเทียบตลาด", "Market Approach"),
-            ["Cost"]     = ("วิธีต้นทุน", "Cost Approach"),
-            ["Income"]   = ("วิธีรายได้", "Income Approach"),
-            ["Residual"] = ("วิธีสมมติฐาน", "Residual Approach"),
+            ["Market"]   = ("วิธีเปรียบเทียบราคาตลาด", "Market Approach"),
+            ["Cost"]     = ("วิธีคิดจากต้นทุน", "Cost Approach"),
+            ["Income"]   = ("วิธีพิจารณาจากรายได้", "Income Approach"),
+            ["Residual"] = ("วิธีคำนวณมูลค่าคงเหลือสุทธิ", "Residual Approach"),
         };
 
     // Method: how the part is valued ("ประเมินมูลค่า{part}ด้วย{method}").
     private static readonly IReadOnlyDictionary<string, string> Methods =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["WQS"]              = "วิธีเปรียบเทียบตลาดแบบถ่วงน้ำหนักคะแนน (WQS)",
-            ["SaleGrid"]         = "วิธีเปรียบเทียบตลาดแบบปรับปรุงราคา (Sale Adjustment Grid)",
-            ["DirectComparison"] = "วิธีเปรียบเทียบตลาดโดยตรง (Direct Comparison)",
-            ["BuildingCost"]     = "วิธีต้นทุนทดแทนหักค่าเสื่อมราคา",
-            ["MachineryCost"]    = "วิธีต้นทุนทดแทนหักค่าเสื่อมราคา",
+            ["WQS"]              = "วิธีเปรียบเทียบราคาตลาดแบบถ่วงน้ำหนักคะแนน (WQS)",
+            ["SaleGrid"]         = "วิธีเปรียบเทียบราคาตลาดแบบปรับปรุงราคา (Sale Adjustment Grid)",
+            ["DirectComparison"] = "วิธีเปรียบเทียบราคาตลาดโดยตรง (Direct Comparison)",
+            ["BuildingCost"]     = "วิธีคิดจากต้นทุนทดแทนหักค่าเสื่อมราคา",
+            ["MachineryCost"]    = "วิธีคิดจากต้นทุนทดแทนหักค่าเสื่อมราคา",
             ["ProfitRent"]       = "วิธีกำไรส่วนเกินจากค่าเช่า (Profit Rent)",
             ["Leasehold"]        = "วิธีประเมินมูลค่าสิทธิการเช่า (Leasehold)",
-            ["Income"]           = "วิธีวิเคราะห์รายได้ (Income)",
+            ["Income"]           = "วิธีพิจารณาจากรายได้ (Income)",
             ["Hypothesis"]       = "วิธีสมมติฐานการพัฒนา (Hypothesis)",
         };
 
@@ -52,7 +52,7 @@ internal static class PricingNarrative
     private const string WholeProperty = "ทรัพย์สิน";
 
     /// <summary>
-    /// The approach(es) the valuation used, with their English names ("วิธีต้นทุน (Cost Approach) และวิธีเปรียบเทียบตลาด (Market Approach)"):
+    /// The approach(es) the valuation used, with their English names ("วิธีคิดจากต้นทุน (Cost Approach) และวิธีเปรียบเทียบราคาตลาด (Market Approach)"):
     /// the used rows (not the reference ones), each approach once, in first-seen order. Null when no approach was used.
     /// </summary>
     public static string? SelectedApproaches(IReadOnlyList<ApproachValueRow> rows) =>

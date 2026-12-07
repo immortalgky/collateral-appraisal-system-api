@@ -43,14 +43,15 @@ public class GetReappraisalCandidatesQueryHandler(ISqlConnectionFactory connecti
                 c.IsBlockUnit,
                 un.MatchedUnits AS UnitMatchedUnits,
                 un.TowerName    AS UnitTowerName,
-                un.Floor        AS UnitFloor,
+                un.FloorNumber  AS UnitFloorNumber,
+                un.FloorLevel   AS UnitFloorLevel,
                 un.RoomNumber   AS UnitRoomNumber,
                 un.HouseNumber  AS UnitHouseNumber,
                 un.PlotNumber   AS UnitPlotNumber
             FROM collateral.vw_ReappraisalCandidates c
             OUTER APPLY (
                 -- The project unit a block-project row matched (collateral.vw_ReappraisalCandidateUnits).
-                SELECT TOP 1 cu.MatchedUnits, u.TowerName, u.Floor, u.RoomNumber, u.HouseNumber, u.PlotNumber
+                SELECT TOP 1 cu.MatchedUnits, u.TowerName, u.FloorNumber, u.FloorLevel, u.RoomNumber, u.HouseNumber, u.PlotNumber
                 FROM collateral.vw_ReappraisalCandidateUnits cu
                 LEFT JOIN appraisal.ProjectUnits u ON u.Id = cu.ProjectUnitId
                 WHERE cu.CandidateId = c.Id
@@ -208,7 +209,8 @@ public class GetReappraisalCandidatesQueryHandler(ISqlConnectionFactory connecti
             c.IsBlockUnit,
             un.MatchedUnits    AS UnitMatchedUnits,
             un.TowerName       AS UnitTowerName,
-            un.Floor           AS UnitFloor,
+            un.FloorNumber     AS UnitFloorNumber,
+            un.FloorLevel      AS UnitFloorLevel,
             un.RoomNumber      AS UnitRoomNumber,
             un.HouseNumber     AS UnitHouseNumber,
             un.PlotNumber      AS UnitPlotNumber

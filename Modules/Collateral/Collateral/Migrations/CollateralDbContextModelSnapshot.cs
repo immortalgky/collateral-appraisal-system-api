@@ -990,8 +990,12 @@ namespace Collateral.Migrations
                     b.Property<string>("CreatedWorkstation")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int?>("Floor")
+                    b.Property<int?>("FloorLevel")
                         .HasColumnType("int");
+
+                    b.Property<string>("FloorNumber")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<string>("HostCollateralId")
                         .HasMaxLength(19)

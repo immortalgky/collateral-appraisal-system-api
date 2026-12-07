@@ -106,6 +106,7 @@ public class RequestPropertyDtoValidator : AbstractValidator<RequestPropertyDto>
     {
         RuleFor(x => x.PropertyType).MaximumLength(10);
         RuleFor(x => x.BuildingType).MaximumLength(10);
+        RuleFor(x => x.BuildingTypeOther).MaximumLength(100);
     }
 }
 

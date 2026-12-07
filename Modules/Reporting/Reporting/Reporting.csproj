@@ -26,6 +26,9 @@
         <PackageReference Include="PuppeteerSharp"/>
         <PackageReference Include="PdfSharp"/>
         <PackageReference Include="ClosedXML"/>
+        <PackageReference Include="SkiaSharp"/>
+        <!-- SkiaSharp ships native assets for Windows and macOS only; Linux (CI runs the tests on ubuntu-latest) needs this one -->
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies"/>
     </ItemGroup>
 
     <!-- Templates: copy to output directory so they are accessible at runtime -->

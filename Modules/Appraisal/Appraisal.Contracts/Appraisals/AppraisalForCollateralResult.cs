@@ -101,7 +101,8 @@ public record ProjectUnitForCollateral(
     decimal? UsableArea,
     decimal? SellingPrice,
     // Condo-side
-    int? Floor,
+    string? FloorNumber,
+    int? FloorLevel,
     string? TowerName,
     string? CondoRegistrationNumber,
     string? RoomNumber,

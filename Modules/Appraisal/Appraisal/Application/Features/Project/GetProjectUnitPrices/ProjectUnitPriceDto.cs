@@ -2,7 +2,7 @@ namespace Appraisal.Application.Features.Project.GetProjectUnitPrices;
 
 /// <summary>
 /// Unified unit-price DTO covering both Condo and LandAndBuilding fields.
-/// Condo-only: Floor, TowerName, CondoRegistrationNumber, RoomNumber, IsPoolView, IsSouth, PriceIncrementPerFloor.
+/// Condo-only: FloorNumber, FloorLevel, TowerName, CondoRegistrationNumber, RoomNumber, IsPoolView, IsSouth, PriceIncrementPerFloor.
 /// LB-only: PlotNumber, HouseNumber, NumberOfFloors, LandArea, IsNearGarden, LandIncreaseDecreaseAmount.
 /// </summary>
 public record ProjectUnitPriceDto(
@@ -15,7 +15,8 @@ public record ProjectUnitPriceDto(
     decimal? UsableArea,
     decimal? SellingPrice,
     // Condo-only unit fields
-    int? Floor,
+    string? FloorNumber,
+    int? FloorLevel,
     string? TowerName,
     string? CondoRegistrationNumber,
     string? RoomNumber,

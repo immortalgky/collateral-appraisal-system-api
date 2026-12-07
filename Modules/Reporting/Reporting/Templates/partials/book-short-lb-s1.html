@@ -1,0 +1,44 @@
+{{~ # Partial: ทำเลที่ตั้งทรัพย์สิน of the land + building book as the SHORT FORM (ฉบับย่อ): grey bars, every option of the stored groups as a box, the stored codes ticked (rows built by CheckboxRows). Replaces book-lb-s1 (which includes book-land-location); same inputs (multi_land, multi_grp, mx_mac, ms) and the same address / map / coordinates the full book prints. One block per land, headed by its deed numbers when the book has several. ~}}
+<div class="sf">
+{{ sf_bar 'ที่ตั้งทรัพย์สินที่ประเมิน' }}
+{{ sf_img 'BRIEF_MAP' 'DETAILED_MAP' 'EARTH_MAP' }}
+{{ addr = '' }}
+{{ if model.collateral_address }}{{ addr = model.collateral_address }}{{ else if model.collateral_location }}{{ addr = model.collateral_location }}{{ end }}
+{{ if addr == '' }}{{ for ls in model.all_lands }}{{ addr = addr == '' ? (place ls) : addr + "\n" + (place ls) }}{{ end }}{{ end }}
+{{ sf_row 'ที่ตั้ง' (sf_tx addr) }}
+{{ if mx_mac }}{{ sf_row 'สถานที่ตั้งเครื่องจักร' (sf_tx ms.machine_location) }}{{ end }}
+{{ for ls in model.all_lands }}{{ sf_row ('พิกัด' + (lsuf ls (for.index + 1))) (sf_fld '' (gps ls.latitude ls.longitude) null 60) }}{{ end }}
+{{ for ls in model.all_lands }}{{ sf_row ('ระยะห่างจากถนนสายหลัก' + (lsuf ls (for.index + 1))) (sf_fld '' (fx ls.distance_from_main_road) 'เมตร' 22) }}{{ end }}
+{{ for ls in model.all_lands }}
+{{ if multi_land }}{{ sf_lhead ls (for.index + 1) }}{{ end }}
+{{ sfr = ls.short_rows }}
+{{ sf_bar 'สภาพแวดล้อมและการใช้ประโยชน์' }}
+{{ sf_row 'ทรัพย์สินอยู่ในพื้นที่' (sf_opts sfr['Location']) }}
+{{ sf_row 'สภาพแวดล้อม' (sf_opts sfr['Environment']) }}
+{{ sf_row 'ผังเมือง (สี)' (sf_opts sfr['UrbanPlanningColor']) }}
+{{ sf_row 'ผังเมือง (ประเภท)' (sf_opts sfr['TypeOfUrbanPlanning']) }}
+{{ sf_row 'ความเจริญของพื้นที่' (sf_opts sfr['AnticipationOfProsperity']) }}
+{{ sf_row 'ความเหมาะสมต่อการพัฒนา' (sf_opts sfr['DevelopmentSuitability']) }}
+{{ sf_row 'การใช้ประโยชน์ที่ดิน' (sf_opts sfr['LandUse']) }}
+{{ sf_bar 'การคมนาคมและสิทธิการใช้ทาง' }}
+{{ sf_row 'ถนนผ่านหน้าทรัพย์สิน' (sf_fld '' ls.road_pass_in_front_of_land null null true) }}
+{{ sf_row 'ลักษณะผิวจราจร' (sf_opts sfr['RoadSurface']) }}
+{{ sf_row2 'จำนวนช่องจราจร' (sf_fld '' ls.number_of_lanes 'ช่องจราจร' 14) 'ผิวจราจรกว้าง' (sf_fld '' (f2 ls.carriageway_width) 'เมตร' 14) }}
+{{ sf_row2 'เขตทางกว้าง' (sf_fld '' (f2 ls.right_of_way_width) 'เมตร' 14) 'หน้าที่ดินติดถนนกว้าง' (sf_fld '' (f2 ls.road_frontage) 'เมตร' 14) }}
+{{ sf_row 'จำนวนด้านที่ติดถนน' (sf_fld '' ls.number_of_sides_facing_road 'ด้าน' 14) }}
+{{ sf_row 'สิทธิทางเข้าออก' (sf_opts sfr['LandEntranceExit']) }}
+{{ sf_row 'การเข้าถึงที่ดิน' (sf_opts sfr['LandAccessibility'] ls.land_accessibility_remark) }}
+{{ sf_row 'การเดินทาง' (sf_opts sfr['Transportation']) }}
+{{ sf_bar 'ระบบสาธารณูปโภคผ่านหน้าทรัพย์สิน' }}
+{{ sf_row 'สาธารณูปโภค' (sf_opts sfr['PublicUtility']) }}
+{{ sf_bar 'ปัญหาสภาพแวดล้อมบริเวณใกล้เคียงที่มีผลกระทบต่อทรัพย์สิน' }}
+{{ sf_row 'ปัญหาน้ำท่วมขัง' (sf_yn 'ไม่มี' (ls.has_flood_problem == false) 'มี' (ls.has_flood_problem == true) ls.flood_problem_remark) }}
+{{ sf_row 'ปัญหาด้านมลพิษ' (sf_yn 'ไม่มี' (ls.has_pollution_problem == false) 'มี' (ls.has_pollution_problem == true) ls.pollution_problem_remark) }}
+{{ sf_row 'ประเภทมลพิษ' (sf_opts sfr['Pollution']) '' (ls.has_pollution_problem == true) }}
+{{ sf_row 'ปัญหาอื่นๆ' (sf_yn 'ไม่มี' (ls.has_other_environment_problem == false) 'มี' (ls.has_other_environment_problem == true) ls.other_environment_problem_remark) }}
+{{ sf_bar 'การตรวจสอบตำแหน่งที่ตั้งทรัพย์สิน' }}
+{{ sf_row 'ตำแหน่งที่ดิน' (sf_yn 'ถูกต้อง' (ls.is_land_location_verified == true) 'ไม่ถูกต้อง' (ls.is_land_location_verified == false) (ls.is_land_location_verified == false ? ls.land_location_remark : null)) }}
+{{ sf_row 'ตรวจสอบจาก' (sf_opts sfr['CheckBy']) }}
+{{ sf_row 'หมุดหลักเขต' (sf_opts sfr['BoundaryMarker']) }}
+{{ end }}
+</div>

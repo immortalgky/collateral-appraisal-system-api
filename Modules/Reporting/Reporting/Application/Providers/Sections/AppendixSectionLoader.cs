@@ -103,6 +103,7 @@ internal static class AppendixSectionLoader
         // and link straight to DocumentId instead — an inner join would silently drop them.
         const string sql = """
             SELECT
+                aa.Id              AS AppendixId,
                 at.Code            AS AppendixTypeCode,
                 at.Name            AS AppendixTypeName,
                 aa.SortOrder,
@@ -151,6 +152,7 @@ internal static class AppendixSectionLoader
         var groupImages = new Dictionary<string, List<AppendixImage>>(StringComparer.OrdinalIgnoreCase);
         var groupPdfs   = new Dictionary<string, List<Guid>>(StringComparer.OrdinalIgnoreCase);
         var groupCodes  = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var groupIds    = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var row in rows)
         {
@@ -172,6 +174,7 @@ internal static class AppendixSectionLoader
                 groupImages[key] = [];
                 groupPdfs[key] = [];
                 groupCodes[key] = row.AppendixTypeCode;
+                groupIds[key] = row.AppendixId;
             }
 
             var mime = row.MimeType ?? string.Empty;
@@ -187,6 +190,7 @@ internal static class AppendixSectionLoader
                 {
                     ImgSrc  = imgSrc,
                     Caption = string.IsNullOrWhiteSpace(row.Caption) ? null : row.Caption,
+                    DocumentId = row.DocumentId,
                 });
             }
             else if (string.Equals(mime, "application/pdf", StringComparison.OrdinalIgnoreCase)
@@ -225,6 +229,7 @@ internal static class AppendixSectionLoader
                 LayoutColumns = cols,
                 Images        = images.AsReadOnly(),
                 SlotName      = slotName,
+                AppendixId    = groupIds[key],
             });
 
             if (pdfs.Count > 0)
@@ -234,7 +239,21 @@ internal static class AppendixSectionLoader
         if (groups.Count == 0)
             return (null, empty);
 
-        return (new AppendixSection { Groups = groups }, pdfSlots);
+        return (new AppendixSection { Groups = groups, StateHash = StateHash(groups, pdfSlots) }, pdfSlots);
+    }
+
+    /// <summary>
+    /// A hash of what decides the appendix's pagination: per group its id, its photos per row and the ordered documents it prints (images, then PDFs).
+    /// The outline's stored pages are stale once it changes (see BookOutlineBuilder.Fingerprint).
+    /// </summary>
+    private static string StateHash(List<AppendixGroup> groups, Dictionary<string, IReadOnlyList<Guid>> pdfSlots)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var g in groups)
+            sb.Append(g.OutlineKey).Append('|').Append(g.LayoutColumns).Append('|')
+              .AppendJoin(',', g.Images.Select(i => i.DocumentId)).Append('|')
+              .AppendJoin(',', pdfSlots.GetValueOrDefault(g.SlotName) ?? []).Append('\n');
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(sb.ToString())));
     }
 
     /// <summary>
@@ -305,6 +324,7 @@ internal static class AppendixSectionLoader
             {
                 ImgSrc  = ToFileUri(row.FilePath),
                 Caption = string.IsNullOrWhiteSpace(row.Caption) ? null : row.Caption,
+                DocumentId = row.DocumentId,
             });
         }
 
@@ -321,6 +341,7 @@ internal static class AppendixSectionLoader
                 LayoutColumns = cols,
                 Images        = images.AsReadOnly(),
                 SlotName      = $"appendix-{groups.Count}",
+                PhotoTopicId  = topicId,
             });
         }
     }
@@ -349,6 +370,7 @@ internal static class AppendixSectionLoader
 
     private sealed class AppendixRow
     {
+        public Guid    AppendixId       { get; init; }
         public string? AppendixTypeCode { get; init; }
         public string? AppendixTypeName { get; init; }
         public int     SortOrder        { get; init; }

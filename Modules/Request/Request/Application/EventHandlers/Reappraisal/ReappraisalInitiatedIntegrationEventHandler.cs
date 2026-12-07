@@ -208,7 +208,7 @@ public class ReappraisalInitiatedIntegrationEventHandler(
             WHERE p.AppraisalId = @AppraisalId
             """;
         const string unitSql = """
-            SELECT u.TowerName, u.Floor, u.RoomNumber, u.CondoRegistrationNumber, u.UsableArea,
+            SELECT u.TowerName, u.FloorNumber, u.RoomNumber, u.CondoRegistrationNumber, u.UsableArea,
                    u.HouseNumber, u.LandArea, m.BuildingType, pr.TotalAppraisalValueRounded AS Price
             FROM appraisal.ProjectUnits u
             LEFT JOIN appraisal.ProjectModels m ON m.Id = u.ProjectModelId
@@ -236,7 +236,7 @@ public class ReappraisalInitiatedIntegrationEventHandler(
                 CollateralType = "08",
                 CondoName = p.ProjectName,
                 BuildingNumber = u?.TowerName,
-                FloorNumber = u?.Floor?.ToString(),
+                FloorNumber = u?.FloorNumber,
                 RoomNumber = u?.RoomNumber,
                 CondoRegistrationNumber = u?.CondoRegistrationNumber,
                 UsableArea = u?.UsableArea,
@@ -287,7 +287,7 @@ public class ReappraisalInitiatedIntegrationEventHandler(
     private sealed class UnitRow
     {
         public string? TowerName { get; set; }
-        public int? Floor { get; set; }
+        public string? FloorNumber { get; set; }
         public string? RoomNumber { get; set; }
         public string? CondoRegistrationNumber { get; set; }
         public decimal? UsableArea { get; set; }

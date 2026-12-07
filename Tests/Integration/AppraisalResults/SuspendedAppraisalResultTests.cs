@@ -96,8 +96,8 @@ public class SuspendedAppraisalResultTests(IntegrationTestFixture fixture)
                 INSERT INTO appraisal.Projects (Id, AppraisalId, ProjectType)
                 SELECT @projectId, Id, 'U' FROM appraisal.Appraisals WHERE AppraisalNumber = @number;
                 INSERT INTO appraisal.ProjectUnits
-                    (Id, ProjectId, UploadBatchId, SequenceNumber, CondoRegistrationNumber, RoomNumber, Floor)
-                VALUES (@unitId, @projectId, NEWID(), 1, '301', '301', 3);
+                    (Id, ProjectId, UploadBatchId, SequenceNumber, CondoRegistrationNumber, RoomNumber, FloorNumber, FloorLevel)
+                VALUES (@unitId, @projectId, NEWID(), 1, '301', '301', '3', 3);
                 INSERT INTO appraisal.ProjectUnitPrices (Id, ProjectUnitId, TotalAppraisalValueRounded)
                 VALUES (NEWID(), @unitId, 3000000);
                 """,

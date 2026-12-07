@@ -56,7 +56,7 @@ public static class BlockReappraisalMatcher
     ///   - modelType (case-insensitive trim)
     ///   - sellingPrice (decimal within <see cref="DecimalTolerance"/>)
     ///   - usableArea  (decimal within <see cref="DecimalTolerance"/>)
-    ///   - Condo only: floor (int exact)
+    ///   - Condo only: floor (FloorNumber text or FloorLevel int differs)
     ///   - L&amp;B only: numberOfFloors (int exact), landArea (decimal within tolerance)
     ///   - Land: only sellingPrice and landArea (a bare plot has no model, floors or usable area)
     ///
@@ -97,7 +97,8 @@ public static class BlockReappraisalMatcher
         if (projectType == ProjectType.Condo)
         {
             // floor
-            if (existing.Floor != incoming.Floor)
+            if (!string.Equals(existing.FloorNumber?.Trim(), incoming.FloorNumber?.Trim(), StringComparison.OrdinalIgnoreCase)
+                || existing.FloorLevel != incoming.FloorLevel)
                 diffFields.Add("floor");
         }
         else

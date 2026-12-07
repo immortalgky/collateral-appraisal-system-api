@@ -138,9 +138,9 @@ internal static class PricingMethodPicker
     internal static string? ApproachLabel(string? approachType) => approachType?.ToLowerInvariant() switch
     {
         "market" => "วิธีเปรียบเทียบราคาตลาด",
-        "cost" => "วิธีต้นทุน",
-        "income" => "วิธีรายได้",
-        "residual" => "วิธีสมมติฐาน (Residual)",
+        "cost" => "วิธีคิดจากต้นทุน",
+        "income" => "วิธีพิจารณาจากรายได้",
+        "residual" => "วิธีคำนวณมูลค่าคงเหลือสุทธิ",
         _ => approachType
     };
 

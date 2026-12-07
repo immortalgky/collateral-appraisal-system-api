@@ -41,7 +41,7 @@ internal static class PriceSheet
     public static ProjectUnit CondoUnit(
         int seq, string? room, string? regNo = null, int? floor = null, string? tower = null,
         string? model = null, decimal? area = null, decimal? selling = null) =>
-        ProjectUnit.CreateCondo(Guid.NewGuid(), Guid.Empty, seq, floor, tower, regNo, room, model, area, selling);
+        ProjectUnit.CreateCondo(Guid.NewGuid(), Guid.Empty, seq, floor?.ToString(), floor, tower, regNo, room, model, area, selling);
 
     public static ProjectUnit LbUnit(
         int seq, string? plot, string? house = null, string? model = null, decimal? land = null,

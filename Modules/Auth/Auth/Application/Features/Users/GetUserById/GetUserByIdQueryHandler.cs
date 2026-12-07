@@ -82,7 +82,6 @@ public class GetUserByIdQueryHandler(
             user.AvatarUrl,
             user.Position,
             user.Department,
-            user.AoCode,
             user.EmployeeId,
             user.CompanyId,
             companyName,

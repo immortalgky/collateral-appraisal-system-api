@@ -41,10 +41,10 @@ public class UnitPriceImportTests(IntegrationTestFixture fixture) : IntegrationT
         await db.SaveChangesAsync(Ct);
 
         var project = Project.Create(appraisal.Id, ProjectType.Condo, projectName: "Import Test Condo");
-        var sold = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, 1, "A", "9/101", "101", "T1", 30m, 2_000_000m);
-        var normal = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 2, 2, "A", "9/102", "102", "T1", 31m, 2_100_000m);
-        var noModel = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 3, 3, "A", "9/103", "103", null, 32m, 2_200_000m);
-        var missing = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 4, 4, "A", "9/104", "104", "T1", 33m, 2_300_000m);
+        var sold = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, "1", 1, "A", "9/101", "101", "T1", 30m, 2_000_000m);
+        var normal = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 2, "2", 2, "A", "9/102", "102", "T1", 31m, 2_100_000m);
+        var noModel = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 3, "3", 3, "A", "9/103", "103", null, 32m, 2_200_000m);
+        var missing = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 4, "4", 4, "A", "9/104", "104", "T1", 33m, 2_300_000m);
         sold.MarkSoldByReappraisal();
         project.ImportUnits("units.xlsx", null, [sold, normal, noModel, missing]);
         // Calculate refuses a project without pricing assumptions.

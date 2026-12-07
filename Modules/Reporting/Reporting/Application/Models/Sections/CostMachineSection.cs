@@ -1,7 +1,7 @@
 namespace Reporting.Application.Models.Sections;
 
 /// <summary>
-/// Sub-model for the "วิธีต้นทุน (เครื่องจักร)" (Cost Approach – Machinery) section — FSD §2.1.2.11.
+/// Sub-model for the "วิธีคิดจากต้นทุน (เครื่องจักร)" (Cost Approach – Machinery) section — FSD §2.1.2.11.
 ///
 /// Layout (per FSD): a full-page methodology cover (rendered statically in the template),
 /// followed by ONE calculation table per machine <b>property group</b>. Each table is headed

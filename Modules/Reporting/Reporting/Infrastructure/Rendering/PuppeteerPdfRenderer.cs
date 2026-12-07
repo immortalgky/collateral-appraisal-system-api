@@ -56,7 +56,7 @@ internal sealed class PuppeteerPdfRenderer(
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         TimeSpan.FromSeconds(1));
 
-    private static string ResolveHorizontalMargin(string html)
+    internal static string ResolveHorizontalMargin(string html)
         => ResolveMargin(HorizontalMarginDirective, html);
 
     private static string ResolveVerticalMargin(string html)

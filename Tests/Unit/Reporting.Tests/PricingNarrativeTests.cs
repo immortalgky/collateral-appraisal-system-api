@@ -15,15 +15,15 @@ public class PricingNarrativeTests
     };
 
     private const string CostLandWqsBuilding =
-        "ในการประเมินมูลค่าครั้งนี้ ผู้ประเมินใช้วิธีต้นทุน (Cost Approach) ในการสรุปมูลค่า โดยประเมินมูลค่าที่ดินด้วยวิธีเปรียบเทียบตลาดแบบถ่วงน้ำหนักคะแนน (WQS) " +
-        "และประเมินมูลค่าสิ่งปลูกสร้างด้วยวิธีต้นทุนทดแทนหักค่าเสื่อมราคา";
+        "ในการประเมินมูลค่าครั้งนี้ ผู้ประเมินใช้วิธีคิดจากต้นทุน (Cost Approach) ในการสรุปมูลค่า โดยประเมินมูลค่าที่ดินด้วยวิธีเปรียบเทียบราคาตลาดแบบถ่วงน้ำหนักคะแนน (WQS) " +
+        "และประเมินมูลค่าสิ่งปลูกสร้างด้วยวิธีคิดจากต้นทุนทดแทนหักค่าเสื่อมราคา";
 
     [Fact]
     public void A_single_market_approach_names_the_method_on_the_whole_property_and_has_no_reference_paragraph()
     {
         var p = PricingNarrative.Build([Row("Market", methods: ("WQS", null))], multiGroup: false);
 
-        p.Should().Equal("ในการประเมินมูลค่าครั้งนี้ ผู้ประเมินใช้วิธีเปรียบเทียบตลาด (Market Approach) ในการสรุปมูลค่า โดยประเมินมูลค่าทรัพย์สินด้วยวิธีเปรียบเทียบตลาดแบบถ่วงน้ำหนักคะแนน (WQS)");
+        p.Should().Equal("ในการประเมินมูลค่าครั้งนี้ ผู้ประเมินใช้วิธีเปรียบเทียบราคาตลาด (Market Approach) ในการสรุปมูลค่า โดยประเมินมูลค่าทรัพย์สินด้วยวิธีเปรียบเทียบราคาตลาดแบบถ่วงน้ำหนักคะแนน (WQS)");
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class PricingNarrativeTests
     {
         var p = PricingNarrative.Build([Row("Cost", methods: ("BuildingCost", "Building"))], false);
 
-        p.Should().Equal("ในการประเมินมูลค่าครั้งนี้ ผู้ประเมินใช้วิธีต้นทุน (Cost Approach) ในการสรุปมูลค่า โดยประเมินมูลค่าสิ่งปลูกสร้างด้วยวิธีต้นทุนทดแทนหักค่าเสื่อมราคา");
+        p.Should().Equal("ในการประเมินมูลค่าครั้งนี้ ผู้ประเมินใช้วิธีคิดจากต้นทุน (Cost Approach) ในการสรุปมูลค่า โดยประเมินมูลค่าสิ่งปลูกสร้างด้วยวิธีคิดจากต้นทุนทดแทนหักค่าเสื่อมราคา");
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class PricingNarrativeTests
             [Row("Cost", methods: [("WQS", "Land"), ("BuildingCost", "Building")]), Row("Market", reference: true, methods: ("WQS", null))], false);
         var without = PricingNarrative.Build([Row("Cost", methods: [("WQS", "Land"), ("BuildingCost", "Building")])], false);
 
-        withReference.Should().Equal(CostLandWqsBuilding, "ทั้งนี้ ได้ใช้วิธีเปรียบเทียบตลาด (Market Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา");
+        withReference.Should().Equal(CostLandWqsBuilding, "ทั้งนี้ ได้ใช้วิธีเปรียบเทียบราคาตลาด (Market Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา");
         without.Should().Equal(CostLandWqsBuilding);
     }
 
@@ -62,8 +62,8 @@ public class PricingNarrativeTests
             [Row("Market", methods: ("WQS", null)), Row("Cost", reference: true), Row("Income", reference: true)], false);
         var onlyReference = PricingNarrative.Build([Row("Income", reference: true)], false);
 
-        several[1].Should().Be("ทั้งนี้ ได้ใช้วิธีต้นทุน (Cost Approach) และวิธีรายได้ (Income Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา");
-        onlyReference.Should().Equal("ในการประเมินมูลค่าครั้งนี้ ผู้ประเมินใช้วิธีรายได้ (Income Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา");
+        several[1].Should().Be("ทั้งนี้ ได้ใช้วิธีคิดจากต้นทุน (Cost Approach) และวิธีพิจารณาจากรายได้ (Income Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา");
+        onlyReference.Should().Equal("ในการประเมินมูลค่าครั้งนี้ ผู้ประเมินใช้วิธีพิจารณาจากรายได้ (Income Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา");
     }
 
     [Fact]
@@ -77,10 +77,10 @@ public class PricingNarrativeTests
         ], multiGroup: true);
 
         p.Should().HaveCount(3);
-        p[0].Should().Be("กลุ่มที่ 1 ผู้ประเมินใช้วิธีเปรียบเทียบตลาด (Market Approach) ในการสรุปมูลค่า โดยประเมินมูลค่าที่ดินพร้อมสิ่งปลูกสร้างด้วยวิธีเปรียบเทียบตลาดโดยตรง (Direct Comparison)");
-        p[1].Should().StartWith("กลุ่มที่ 2 ผู้ประเมินใช้วิธีต้นทุน (Cost Approach)").And.Contain("ที่ดินด้วยวิธีเปรียบเทียบตลาดแบบปรับปรุงราคา (Sale Adjustment Grid)");
+        p[0].Should().Be("กลุ่มที่ 1 ผู้ประเมินใช้วิธีเปรียบเทียบราคาตลาด (Market Approach) ในการสรุปมูลค่า โดยประเมินมูลค่าที่ดินพร้อมสิ่งปลูกสร้างด้วยวิธีเปรียบเทียบราคาตลาดโดยตรง (Direct Comparison)");
+        p[1].Should().StartWith("กลุ่มที่ 2 ผู้ประเมินใช้วิธีคิดจากต้นทุน (Cost Approach)").And.Contain("ที่ดินด้วยวิธีเปรียบเทียบราคาตลาดแบบปรับปรุงราคา (Sale Adjustment Grid)");
         // the reference sentence sits right under its own group's paragraph 1, with no group prefix
-        p[2].Should().Be("ทั้งนี้ ได้ใช้วิธีเปรียบเทียบตลาด (Market Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา");
+        p[2].Should().Be("ทั้งนี้ ได้ใช้วิธีเปรียบเทียบราคาตลาด (Market Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา");
         p.Should().NotContain(x => x.Contains("ในการประเมินมูลค่าครั้งนี้")).And.NotContain(x => x.StartsWith("กลุ่มที่ 2 ทั้งนี้"));
     }
 
@@ -95,18 +95,18 @@ public class PricingNarrativeTests
         ], multiGroup: true);
 
         p.Should().Equal(
-            "กลุ่มที่ 1 ผู้ประเมินใช้วิธีเปรียบเทียบตลาด (Market Approach) ในการสรุปมูลค่า โดยประเมินมูลค่าทรัพย์สินด้วยวิธีเปรียบเทียบตลาดแบบถ่วงน้ำหนักคะแนน (WQS)",
-            "ทั้งนี้ ได้ใช้วิธีรายได้ (Income Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา",
-            "กลุ่มที่ 2 ผู้ประเมินใช้วิธีต้นทุน (Cost Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา");
+            "กลุ่มที่ 1 ผู้ประเมินใช้วิธีเปรียบเทียบราคาตลาด (Market Approach) ในการสรุปมูลค่า โดยประเมินมูลค่าทรัพย์สินด้วยวิธีเปรียบเทียบราคาตลาดแบบถ่วงน้ำหนักคะแนน (WQS)",
+            "ทั้งนี้ ได้ใช้วิธีพิจารณาจากรายได้ (Income Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา",
+            "กลุ่มที่ 2 ผู้ประเมินใช้วิธีคิดจากต้นทุน (Cost Approach) เป็นวิธีอ้างอิงประกอบการพิจารณา");
     }
 
     [Theory]
-    [InlineData("Income", "Income", null, "ประเมินมูลค่าทรัพย์สินด้วยวิธีวิเคราะห์รายได้ (Income)")]
+    [InlineData("Income", "Income", null, "ประเมินมูลค่าทรัพย์สินด้วยวิธีพิจารณาจากรายได้ (Income)")]
     [InlineData("Residual", "Hypothesis", null, "ประเมินมูลค่าทรัพย์สินด้วยวิธีสมมติฐานการพัฒนา (Hypothesis)")]
     [InlineData("Cost", "ProfitRent", "Land", "ประเมินมูลค่าที่ดินด้วยวิธีกำไรส่วนเกินจากค่าเช่า (Profit Rent)")]
     [InlineData("Cost", "Leasehold", "Land", "ประเมินมูลค่าที่ดินด้วยวิธีประเมินมูลค่าสิทธิการเช่า (Leasehold)")]
-    [InlineData("Cost", "MachineryCost", "Machinery", "ประเมินมูลค่าเครื่องจักรด้วยวิธีต้นทุนทดแทนหักค่าเสื่อมราคา")]
-    [InlineData("Market", "SaleGrid", "LandAndBuilding", "ประเมินมูลค่าที่ดินพร้อมสิ่งปลูกสร้างด้วยวิธีเปรียบเทียบตลาดแบบปรับปรุงราคา (Sale Adjustment Grid)")]
+    [InlineData("Cost", "MachineryCost", "Machinery", "ประเมินมูลค่าเครื่องจักรด้วยวิธีคิดจากต้นทุนทดแทนหักค่าเสื่อมราคา")]
+    [InlineData("Market", "SaleGrid", "LandAndBuilding", "ประเมินมูลค่าที่ดินพร้อมสิ่งปลูกสร้างด้วยวิธีเปรียบเทียบราคาตลาดแบบปรับปรุงราคา (Sale Adjustment Grid)")]
     [InlineData("Other", "SomethingNew", null, "ประเมินมูลค่าทรัพย์สินด้วยSomethingNew")]   // an unknown type prints as it is, never crashes
     public void Every_method_type_the_picker_can_emit_has_a_phrase(string approach, string method, string? role, string expectedPart)
     {
@@ -118,7 +118,7 @@ public class PricingNarrativeTests
     [Fact]
     public void A_used_approach_with_no_known_method_is_named_without_a_by_clause_and_no_rows_give_no_paragraph()
     {
-        PricingNarrative.Build([Row("Market")], false).Should().Equal("ในการประเมินมูลค่าครั้งนี้ ผู้ประเมินใช้วิธีเปรียบเทียบตลาด (Market Approach) ในการสรุปมูลค่า");
+        PricingNarrative.Build([Row("Market")], false).Should().Equal("ในการประเมินมูลค่าครั้งนี้ ผู้ประเมินใช้วิธีเปรียบเทียบราคาตลาด (Market Approach) ในการสรุปมูลค่า");
         PricingNarrative.Build([], false).Should().BeEmpty();
     }
 
@@ -137,7 +137,7 @@ public class PricingNarrativeTests
         var html = await new Reporting.Infrastructure.Rendering.ScribanTemplateRenderer(NullLogger<Reporting.Infrastructure.Rendering.ScribanTemplateRenderer>.Instance)
             .RenderRawAsync(template, model, CancellationToken.None);
 
-        html.Should().NotContain("การประเมินมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach)").And.NotContain("โดยมีรายละเอียดดังนี้");
+        html.Should().NotContain("การประเมินมูลค่าทรัพย์สินโดยวิธีคิดจากต้นทุน (Cost Approach)").And.NotContain("โดยมีรายละเอียดดังนี้");
     }
 
     // ── 5.2 assumptions ───────────────────────────────────────────────────────────────

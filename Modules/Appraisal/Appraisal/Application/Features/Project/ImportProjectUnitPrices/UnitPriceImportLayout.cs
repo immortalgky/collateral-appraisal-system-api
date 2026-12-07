@@ -10,7 +10,7 @@ public sealed record UnitSnapshot(
     string? CondoRegistrationNumber,
     string? PlotNumber,
     string? HouseNumber,
-    int? Floor,
+    string? FloorNumber,
     string? TowerName,
     string? ModelType,
     decimal? UsableArea,
@@ -20,7 +20,7 @@ public sealed record UnitSnapshot(
     /// <summary>The one definition of the mapping: the EF query translates it, <see cref="From"/> runs it in memory.</summary>
     public static readonly Expression<Func<ProjectUnit, UnitSnapshot>> Projection = u => new UnitSnapshot(
         u.Id, u.SequenceNumber, u.RoomNumber, u.CondoRegistrationNumber, u.PlotNumber, u.HouseNumber,
-        u.Floor, u.TowerName, u.ModelType, u.UsableArea, u.SellingPrice, u.LandArea);
+        u.FloorNumber, u.TowerName, u.ModelType, u.UsableArea, u.SellingPrice, u.LandArea);
 
     private static readonly Func<ProjectUnit, UnitSnapshot> Compiled = Projection.Compile();
 
@@ -70,7 +70,7 @@ public sealed record UnitPriceImportLayout(
         "ห้องชุด", u => u.RoomNumber,
         "ห้องชุดเลขที่", u => u.CondoRegistrationNumber,
         [
-            new("ชั้นที่", u => u.Floor, true),
+            new("ชั้นที่", u => u.FloorNumber, false),
             new("อาคาร", u => u.TowerName, false),
             new("แบบห้องชุด", u => u.ModelType, false),
             new("พื้นที่ใช้สอย", u => u.UsableArea, true),

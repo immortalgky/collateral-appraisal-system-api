@@ -12,7 +12,7 @@ public sealed class ApproachValueRow
     /// <summary>"Market" / "Cost" / "Income" / "Residual" — PricingAnalysisApproaches.ApproachType.</summary>
     public string? ApproachType { get; init; }
 
-    /// <summary>Thai approach name (วิธีเปรียบเทียบราคาตลาด, วิธีต้นทุน, …).</summary>
+    /// <summary>Thai approach name (วิธีเปรียบเทียบราคาตลาด, วิธีคิดจากต้นทุน, …).</summary>
     public string? ApproachLabel { get; init; }
 
     /// <summary>The methods behind the value (type and role), in the picker's order: what the section 5 narrative names. Empty when none is known.</summary>

@@ -807,12 +807,12 @@ public class Project : Aggregate<Guid>
                 usableAreaForCondo);
 
             var priceIncrementPerFloor = 0m;
-            if (unit.Floor.HasValue
+            if (unit.FloorLevel.HasValue
                 && assumption.FloorIncrementEveryXFloor.HasValue
                 && assumption.FloorIncrementEveryXFloor.Value > 0
                 && assumption.FloorIncrementAmount.HasValue)
             {
-                var floorGroups = (unit.Floor.Value - 1) / assumption.FloorIncrementEveryXFloor.Value;
+                var floorGroups = (unit.FloorLevel.Value - 1) / assumption.FloorIncrementEveryXFloor.Value;
                 priceIncrementPerFloor = floorGroups * assumption.FloorIncrementAmount.Value;
             }
 

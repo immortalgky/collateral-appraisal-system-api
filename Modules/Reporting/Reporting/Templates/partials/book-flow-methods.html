@@ -18,13 +18,13 @@ end -}}
 
 {{ for sec in model.sale_grid_sections }}{{ if sec.group_number == grp.group_number }}
   {{ n6 = n6 + 1; any6 = true }}
-  <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context (sec.is_direct_comparison ? 'การเปรียบเทียบตรง (Direct Comparison)' : 'วิธีเปรียบเทียบตลาด (Sale Adjustment Grid)') }}</span></div>
+  <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context (sec.is_direct_comparison ? 'การเปรียบเทียบตรง (Direct Comparison)' : 'วิธีเปรียบเทียบราคาตลาด (Sale Adjustment Grid)') }}</span></div>
   <div class="vm">{{ sgr = sec }}{{ include 'partials/section-salegrid' }}</div>
 {{ end }}{{ end }}
 
 {{ for sec in model.income_sections }}{{ if sec.group_number == grp.group_number }}
   {{ n6 = n6 + 1; any6 = true }}
-  <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context (sec.is_direct_capitalization ? 'วิธีรายได้ (Income Approach – Direct Capitalization)' : 'วิธีรายได้ (Income Approach – Discounted Cash Flow)') }}</span></div>
+  <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>{{ vm_title sec.context (sec.is_direct_capitalization ? 'วิธีพิจารณาจากรายได้ (Income Approach – Direct Capitalization)' : 'วิธีพิจารณาจากรายได้ (Income Approach – Discounted Cash Flow)') }}</span></div>
   <div class="vm">{{ inc = sec }}{{ include 'partials/section-income' }}</div>
 {{ end }}{{ end }}
 
@@ -67,7 +67,7 @@ end -}}
 {{ if cost_blds.size > 0 || cost_dev.size > 0 }}
   {{ has_cost_rows = true; n6 = n6 + 1; any6 = true }}
   {{ for gr in model.groups }}{{ if gr.group_number == grp.group_number }}{{ cost_total = gr.building_subtotal; cost_computed = gr.building_subtotal_computed; cost_override = gr.building_override_value; cost_manual_remark = gr.building_manual_remark }}{{ end }}{{ end }}
-  <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>มูลค่าสิ่งปลูกสร้าง โดยวิธีต้นทุนทดแทนหักค่าเสื่อมราคา (Depreciated Replacement Cost)</span></div>
+  <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>มูลค่าสิ่งปลูกสร้าง โดยวิธีคิดจากต้นทุนทดแทนหักค่าเสื่อมราคา (Depreciated Replacement Cost)</span></div>
   {{ cost_insurance = null }}{{ if ins_group != null && grp.group_number == ins_group }}{{ cost_insurance = ins_amount }}{{ end }}
   <div class="vm">{{ cost_show_remark = true }}{{ include 'partials/book-building-cost' }}{{ cost_show_remark = false }}</div>
   {{ cost_insurance = null }}
@@ -78,7 +78,7 @@ end -}}
 {{ if cost_used && has_cost_rows }}
   {{ for gr in model.groups }}{{ if gr.group_number == grp.group_number && (gr.land_subtotal != null || gr.building_subtotal != null) }}
   {{ n6 = n6 + 1 }}
-  <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>สรุปมูลค่าทรัพย์สินโดยวิธีต้นทุน (Cost Approach)</span></div>
+  <div class="bk-h2{{ if multi6 }} sub{{ end }}"><span>{{ h6 }}{{ n6 }}</span><span>สรุปมูลค่าทรัพย์สินโดยวิธีคิดจากต้นทุน (Cost Approach)</span></div>
   <div class="bk-sum">
     {{~ # Rows follow the bank sample: the appraised land area, the land value (rate x area), the buildings counted in the cost table, the land + building sum at current condition when the final figure is rounded away from it, then the property value by the cost approach. A land-only or building-only group simply drops the rows it does not have. ~}}
     {{ bld_used = gr.building_override_value ?? gr.building_subtotal }}
@@ -89,7 +89,7 @@ end -}}
     {{ if bld_used != null }}<div><span>สิ่งปลูกสร้าง จำนวน {{ n_bld }} รายการ{{ if has_dev }} และส่วนปรับปรุงพัฒนาอื่นๆ{{ end }}{{ if gr.building_override_value == null }} (ปัดเศษ){{ end }}</span><span>เป็นเงิน</span><span>{{ f0 bld_used }}</span><span>บาท</span></div>{{ end }}
     {{ show_sum = gr.land_subtotal != null && bld_used != null && gr.group_total != null && (gr.land_subtotal + bld_used) != gr.group_total }}
     {{ if show_sum }}<div class="g"><span>รวมมูลค่าที่ดิน พร้อมสิ่งปลูกสร้าง ตามสภาพปัจจุบัน</span><span>เป็นเงิน</span><span>{{ f0 (gr.land_subtotal + bld_used) }}</span><span>บาท</span></div>{{ end }}
-    {{ if gr.group_total != null }}<div class="b"><span>รวมมูลค่าทรัพย์สิน โดยวิธีต้นทุน ตามสภาพปัจจุบัน{{ if show_sum }} (ปัดเศษ){{ end }}</span><span>เป็นเงิน</span><span>{{ f0 gr.group_total }}</span><span>บาท</span></div>{{ end }}
+    {{ if gr.group_total != null }}<div class="b"><span>รวมมูลค่าทรัพย์สิน โดยวิธีคิดจากต้นทุน ตามสภาพปัจจุบัน{{ if show_sum }} (ปัดเศษ){{ end }}</span><span>เป็นเงิน</span><span>{{ f0 gr.group_total }}</span><span>บาท</span></div>{{ end }}
   </div>
   {{ end }}{{ end }}
 {{ end }}

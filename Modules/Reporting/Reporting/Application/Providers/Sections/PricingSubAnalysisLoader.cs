@@ -41,7 +41,7 @@ internal static class PricingSubAnalysisLoader
     internal static string MethodLabel(string? methodType) => methodType?.ToLowerInvariant() switch
     {
         "wqs" => "วิธีให้คะแนนคุณภาพถ่วงน้ำหนัก (WQS)",
-        "salegrid" => "วิธีเปรียบเทียบตลาด (Sale Adjustment Grid)",
+        "salegrid" => "วิธีเปรียบเทียบราคาตลาด (Sale Adjustment Grid)",
         "directcomparison" => "วิธีเปรียบเทียบตรง (Direct Comparison)",
         _ => methodType ?? ""
     };

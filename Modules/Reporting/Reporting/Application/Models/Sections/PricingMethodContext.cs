@@ -10,7 +10,7 @@ public sealed class PricingMethodContext
     /// <summary>"Market" / "Cost" / "Income" / "Residual" — PricingAnalysisApproaches.ApproachType.</summary>
     public string? ApproachType { get; init; }
 
-    /// <summary>Thai name of the approach (วิธีเปรียบเทียบราคาตลาด, วิธีต้นทุน, …).</summary>
+    /// <summary>Thai name of the approach (วิธีเปรียบเทียบราคาตลาด, วิธีคิดจากต้นทุน, …).</summary>
     public string? ApproachLabel { get; init; }
 
     /// <summary>Thai name of the part valued (ที่ดิน / สิ่งปลูกสร้าง / ที่ดินพร้อมสิ่งปลูกสร้าง), null when the method has no role.</summary>
