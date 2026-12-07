@@ -178,6 +178,8 @@ public class AppraisalDbContext : DbContext
     public DbSet<ProjectUnit> ProjectUnits => Set<ProjectUnit>();
     public DbSet<ProjectUnitPrice> ProjectUnitPrices => Set<ProjectUnitPrice>();
     public DbSet<ProjectUnitUpload> ProjectUnitUploads => Set<ProjectUnitUpload>();
+    public DbSet<ProjectUnitOverride> ProjectUnitOverrides => Set<ProjectUnitOverride>();
+    public DbSet<ProjectUnitChangeHistory> ProjectUnitChangeHistories => Set<ProjectUnitChangeHistory>();
     public DbSet<UnitTicket> UnitTickets => Set<UnitTicket>();
     public DbSet<UnitTicketUnit> UnitTicketUnits => Set<UnitTicketUnit>();
     public DbSet<ProjectPricingAssumption> ProjectPricingAssumptions => Set<ProjectPricingAssumption>();

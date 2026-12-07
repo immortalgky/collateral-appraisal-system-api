@@ -1,7 +1,6 @@
 using Appraisal.Contracts.Appraisals;
 using Appraisal.Domain.Appraisals;
 using Appraisal.Domain.Projects;
-using Collateral.Contracts.BlockUnits;
 using MediatR;
 using Request.Contracts.Requests.Dtos;
 using Shared.Identity;
@@ -1114,53 +1113,79 @@ public class AppraisalCreationService(
     }
 
     /// <summary>
-    /// Seeds the new block Project from the collateral master's unit inventory (ALL statuses —
-    /// sold and unsold), so the reconcile popup (Phase 6) can compare against the full master list.
+    /// Seeds the new block Project from the previous appraisal's own book: every unit (sold and
+    /// unsold, so the reconcile popup can compare against the full list), with its sale status and
+    /// its unit-level override rows copied as they are (the book values stay untouched).
+    /// The collateral master is no longer read — sale status
+    /// and corrections live in the book now (block unit maintenance).
     ///
-    /// Source: collateral.ProjectUnits via <see cref="GetProjectMasterUnitsByPrevAppraisalQuery"/>
-    /// (Collateral.Contracts in-process MediatR call).  The master reflects BUM edits applied
-    /// between appraisals and is therefore more up-to-date than the prior appraisal's unit rows.
+    /// Tower- and project-level overrides are not seeded: the project header and towers are not
+    /// seeded either.
     ///
-    /// Dependency direction: Appraisal already references Collateral.Contracts → no new edge.
-    ///
-    /// Fallback: if no master is found (first-ever appraisal or no prior completion), log a warning
-    /// and leave the new project empty — parity with CI's null-prior handling.
+    /// Fallback: if the prior appraisal has no project (or one of another shape), log a warning and
+    /// leave the new project empty — parity with CI's null-prior handling.
     /// </summary>
     internal async Task SeedProjectUnitsFromPriorAsync(
         Project project,
         Guid prevAppraisalId,
         CancellationToken cancellationToken)
     {
-        var masterResult = await sender.Send(
-            new GetProjectMasterUnitsByPrevAppraisalQuery(prevAppraisalId), cancellationToken);
+        var prior = await dbContext.Projects
+            .AsNoTracking()
+            .Where(p => p.AppraisalId == prevAppraisalId)
+            .Select(p => new { p.Id, p.ProjectType })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (masterResult is null)
+        if (prior is null)
         {
             logger.LogWarning(
-                "Block reappraisal seed: no collateral master found for prior appraisal {PrevAppraisalId}. " +
+                "Block reappraisal seed: prior appraisal {PrevAppraisalId} has no project. " +
                 "New project {ProjectId} will start with an empty unit list.",
                 prevAppraisalId, project.Id);
             return;
         }
 
-        if (masterResult.Units.Count == 0)
+        var priorUnits = await dbContext.ProjectUnits
+            .AsNoTracking()
+            .Where(u => u.ProjectId == prior.Id)
+            .OrderBy(u => u.SequenceNumber).ThenBy(u => u.Id)
+            .ToListAsync(cancellationToken);
+
+        var overrides = await dbContext.ProjectUnitOverrides
+            .AsNoTracking()
+            .Where(o => dbContext.ProjectUnits.Any(u => u.Id == o.ProjectUnitId && u.ProjectId == prior.Id))
+            .ToDictionaryAsync(o => o.ProjectUnitId, cancellationToken);
+
+        await SeedProjectUnitsAsync(project, prior.ProjectType, priorUnits, overrides, prevAppraisalId, cancellationToken);
+    }
+
+    /// <summary>The mapping half of the seed, separate so it can be tested without a database.</summary>
+    internal async Task SeedProjectUnitsAsync(
+        Project project,
+        ProjectType priorProjectType,
+        IReadOnlyList<ProjectUnit> priorUnits,
+        IReadOnlyDictionary<Guid, ProjectUnitOverride> overrides,
+        Guid prevAppraisalId,
+        CancellationToken cancellationToken)
+    {
+        if (priorUnits.Count == 0)
         {
             logger.LogInformation(
-                "Block reappraisal seed: collateral master for prior appraisal {PrevAppraisalId} has no units. " +
+                "Block reappraisal seed: prior appraisal {PrevAppraisalId} has no units. " +
                 "New project {ProjectId} will start with an empty unit list.",
                 prevAppraisalId, project.Id);
             return;
         }
 
-        // The master stores the project type code ("U"/"LB"/"L"). Condo vs non-condo is a different
-        // unit shape, so don't seed it into this project -- same fallback as the no-master branch.
+        // Condo vs non-condo is a different unit shape, so don't seed it into this project.
         // LB and L share one shape, so they seed into each other.
-        if (ProjectType.IsCondoCode(masterResult.ProjectType) != (project.ProjectType == ProjectType.Condo))
+        if (priorProjectType.Code is not ("U" or "LB" or "L")
+            || (priorProjectType == ProjectType.Condo) != (project.ProjectType == ProjectType.Condo))
         {
             logger.LogWarning(
-                "Block reappraisal seed: collateral master project type {MasterProjectType} differs from new project " +
+                "Block reappraisal seed: prior project type {PriorProjectType} differs from new project " +
                 "{ProjectId} type {ProjectType} (prior appraisal {PrevAppraisalId}). Project will start with an empty unit list.",
-                masterResult.ProjectType, project.Id, project.ProjectType.Code, prevAppraisalId);
+                priorProjectType.Code, project.Id, project.ProjectType.Code, prevAppraisalId);
             return;
         }
 
@@ -1169,9 +1194,9 @@ public class AppraisalCreationService(
         var isCondo = project.ProjectType == ProjectType.Condo;
         var hasStructures = project.ProjectType.HasStructures();
 
-        var seededUnits = new List<ProjectUnit>(masterResult.Units.Count);
+        var seededUnits = new List<ProjectUnit>(priorUnits.Count);
 
-        foreach (var (src, idx) in masterResult.Units.Select((u, i) => (u, i)))
+        foreach (var (src, idx) in priorUnits.Select((u, i) => (u, i)))
         {
             ProjectUnit unit;
 
@@ -1198,7 +1223,7 @@ public class AppraisalCreationService(
                     sequenceNumber: idx + 1,
                     plotNumber: src.PlotNumber,
                     houseNumber: src.HouseNumber,
-                    // Land has no models or buildings: a LB master must not leak them into an L project.
+                    // Land has no models or buildings: a LB book must not leak them into an L project.
                     modelType: hasStructures ? src.ModelType : null,
                     numberOfFloors: hasStructures ? src.NumberOfFloors : null,
                     landArea: src.LandArea,
@@ -1206,30 +1231,40 @@ public class AppraisalCreationService(
                     sellingPrice: src.SellingPrice);
             }
 
-            // Preserve sale state from the master inventory.
+            // Preserve sale state from the prior book.
             if (src.IsSold)
             {
-                // Translate the master's enum-name string ("Cash"/"Loan"/null) to the Appraisal enum.
-                if (Enum.TryParse<UnitPurchaseMethod>(src.PurchaseBy, ignoreCase: true, out var method)
-                    && Enum.IsDefined(method))
+                // Sold with an unknown purchase method (marked by a reappraisal re-match) or a Loan whose
+                // bank was never recorded cannot satisfy SetSaleInfo's invariant; keep it as sold only.
+                if (src.PurchaseBy is { } method
+                    && !(method == UnitPurchaseMethod.Loan && string.IsNullOrWhiteSpace(src.LoanBankName)))
                     unit.SetSaleInfo(isSold: true, method, src.LoanBankName);
                 else
-                    // Sold but purchase method unknown (BUM-marked without method, or corrupt data).
-                    // MarkSoldByReappraisal bypasses the PurchaseBy invariant intentionally.
                     unit.MarkSoldByReappraisal();
+            }
+
+            // The book is copied as it is; an override is copied as an override row, not applied to the
+            // columns. Copying it is not a user edit, so no history row is written.
+            if (overrides.TryGetValue(src.Id, out var ov))
+            {
+                var copy = ProjectUnitOverride.Create(unit.Id);
+                copy.Replace(ov.ProjectName, ov.RoomNumber, ov.CondoRegistrationNumber, ov.FloorNumber, ov.UsableArea,
+                    ov.BuildingNumber, ov.BuildingRegisterNumber, ov.BuildingNumberOfFloors, ov.PlotNumber,
+                    ov.HouseNumber, ov.LandArea, ov.NumberOfFloors);
+                dbContext.ProjectUnitOverrides.Add(copy);
             }
 
             seededUnits.Add(unit);
         }
 
         project.ImportUnits(
-            "Seeded from collateral master", documentId: null, seededUnits, isSystemGenerated: true);
+            "Seeded from previous appraisal", documentId: null, seededUnits, isSystemGenerated: true);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var soldCount = seededUnits.Count(u => u.IsSold);
         logger.LogInformation(
-            "Block reappraisal seed: seeded {Total} unit(s) ({Sold} sold, {Unsold} unsold) from collateral master " +
-            "(prior appraisal {PrevAppraisalId}) into new project {ProjectId}.",
+            "Block reappraisal seed: seeded {Total} unit(s) ({Sold} sold, {Unsold} unsold) from the previous " +
+            "appraisal {PrevAppraisalId} into new project {ProjectId}.",
             seededUnits.Count, soldCount, seededUnits.Count - soldCount, prevAppraisalId, project.Id);
     }
 }
