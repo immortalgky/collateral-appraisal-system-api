@@ -3,3 +3,52 @@
 {{- mx_mac = model.machine_section != null && prim != 'machine'; mx_condo = prim == 'standard' && model.condo_section != null -}}
 {{- has_s12 = prim != 'standard' || model.all_lands.size > 0 || mx_mac || mx_condo; has_s2 = prim != 'machine' && (prim != 'standard' || model.all_lands.size > 0 || mx_condo); has_law = prim != 'machine' && model.law_records.size > 0 -}}
 {{- s1_no = 2; s2_no = 3; s3_no = prim == 'machine' ? 3 : 4; law_no = 5; tail_no = has_law ? 6 : s3_no + 1; tail_machine = prim == 'machine'; s2_title = prim == 'condo' ? 'หนังสือกรรมสิทธิ์ห้องชุด' : 'เอกสารสิทธิ์' -}}
+{{~ # Custom sections (appraisal.AppraisalReportSections; model.custom_sections, print order). Without any, none of this runs and the numbers above stand. no_val / no_concl / no_cmp = the numbers of the valuation, conclusion and comparison sections (tail_no + 1 .. + 3 until a custom section shifts them); rep_<key> = that system part is REPLACED by a custom section (skipped, the replacement keeps its number). ~}}
+{{- no_val = tail_no + 1; no_concl = tail_no + 2; no_cmp = tail_no + 3; rep_intro = false; rep_location = false; rep_title = false; rep_property = false; rep_law = false; rep_analysis = false; rep_valuation = false; rep_conclusion = false; rep_comparison = false; rep_cover = false; rep_summary = false; rep_appendix = false; rep_attach = false -}}
+{{- if model.custom_sections.size > 0 || model.hidden_part_keys.size > 0 -}}
+{{- if model.body_type == 'standard' || model.body_type == 'condo' || model.body_type == 'machine' -}}
+{{~ # The numbered flow. Each section gets placed = the system key it prints at (its anchor; when that part is not in this book, the nearest previous part that is; an unknown key, the last part), is_rep when it replaces an existing replaceable part (any numbered section, or the cover / summary / appendix / attachments; one per part), and number: an inserted section takes the next number and every later section shifts by one (an untitled one, with an empty title, takes none and shifts nothing), a replacement keeps the number it replaces. ~}}
+{{- cs_keys = ['intro', 'location', 'title', 'property', 'law', 'analysis', 'valuation', 'conclusion', 'comparison'] -}}
+{{- cs_struct = [true, has_s12, has_s2, true, has_law, true, true, true, model.comparison_sections.size > 0] -}}
+{{~ # A hidden part (appraisal.AppraisalReportBooks.HiddenPartKeys) is not printed and takes no number: later sections count one less (cs_shift), like a part the book does not have; cs_hid = hidden, cs_present = printed. Custom sections anchored at it print where it would have been. ~}}
+{{- cs_hid = []; cs_present = [] -}}
+{{- for cs_i in 0..8 -}}{{- cs_h = cs_struct[cs_i] && (model.hidden_part_keys | array.contains cs_keys[cs_i]); cs_hid = cs_hid | array.add cs_h; cs_present = cs_present | array.add (cs_struct[cs_i] && !cs_h) -}}{{- end -}}
+{{- cs_bases = [1, s1_no, s2_no, s3_no, law_no, tail_no, no_val, no_concl, no_cmp] -}}
+{{~ # The parts outside the numbered flow that a section can replace (no number, no shift): the cover (with the external letter), the summary form(s), the appendix and the attachments; fr_present = the book has it. A replacement of one the book lacks is an insertion at the end of the body. ~}}
+{{- fr_keys = ['cover', 'summary', 'appendix', 'attach']; fr_present = [true, true, has_appendix_images == true, has_attachments == true]; fr_taken = [false, false, false, false] -}}
+{{- cs_nums = [1, 0, 0, 0, 0, 0, 0, 0, 0]; cs_taken = [false, false, false, false, false, false, false, false, false]; cs_last = 7 -}}
+{{- if cs_present[8]; cs_last = 8; end -}}
+{{- for c in model.custom_sections -}}
+{{- c.is_rep = false; c.placed = ''; cs_ai = -1; cs_ri = -1; cs_ki = 0; cs_fi = -1; cs_fk = 0 -}}
+{{- for k in fr_keys -}}{{- if k == c.replaces_key; cs_fi = cs_fk; end; cs_fk = cs_fk + 1 -}}{{- end -}}
+{{- for k in cs_keys -}}{{- if k == c.anchor_key; cs_ai = cs_ki; end; if k == c.replaces_key; cs_ri = cs_ki; end; cs_ki = cs_ki + 1 -}}{{- end -}}
+{{- if cs_fi >= 0 && fr_present[cs_fi] && !fr_taken[cs_fi] -}}
+{{- fr_taken[cs_fi] = true; c.is_rep = true; c.placed = fr_keys[cs_fi] -}}
+{{- else if cs_ri >= 0 && cs_present[cs_ri] && !cs_taken[cs_ri] -}}
+{{- cs_taken[cs_ri] = true; c.is_rep = true; c.placed = cs_keys[cs_ri] -}}
+{{- else -}}
+{{- if c.replaces_key && cs_ri >= 0; cs_ai = cs_ri; end -}}
+{{- if cs_ai < 0 -}}{{- c.placed = cs_keys[cs_last] -}}{{- else -}}{{- cs_j = cs_ai; while cs_j > 0 && !cs_present[cs_j]; cs_j = cs_j - 1; end; c.placed = cs_keys[cs_j] -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- cs_shift = 0; cs_prev = 1; if cs_hid[0]; cs_shift = -1; cs_prev = 0; end -}}
+{{- for cs_j in 0..8 -}}
+{{- if cs_struct[cs_j] -}}
+{{- if cs_hid[cs_j] -}}{{- if cs_j > 0; cs_shift = cs_shift - 1; end -}}{{- else -}}
+{{- if cs_j > 0 -}}{{- cs_nums[cs_j] = cs_bases[cs_j] + cs_shift; cs_prev = cs_nums[cs_j] -}}{{- end -}}{{- for c in model.custom_sections -}}{{- if c.is_rep && c.placed == cs_keys[cs_j]; c.number = cs_nums[cs_j]; end -}}{{- end -}}{{- end -}}
+{{- for c in model.custom_sections -}}{{- if !c.is_rep && c.placed == cs_keys[cs_j] && (c.title != null && c.title != ''); cs_shift = cs_shift + 1; cs_prev = cs_prev + 1; c.number = cs_prev; end -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if has_s12; s1_no = cs_nums[1]; end; if has_s2; s2_no = cs_nums[2]; end; s3_no = cs_nums[3]; if has_law; law_no = cs_nums[4]; end -}}
+{{- tail_no = cs_nums[5]; no_val = cs_nums[6]; no_concl = cs_nums[7]; no_cmp = cs_nums[8] -}}
+{{~ # rep_<key> = the system part is not printed: replaced by a custom section, or hidden. ~}}
+{{- rep_intro = cs_taken[0] || cs_hid[0]; rep_location = cs_taken[1] || cs_hid[1]; rep_title = cs_taken[2] || cs_hid[2]; rep_property = cs_taken[3] || cs_hid[3]; rep_law = cs_taken[4] || cs_hid[4]; rep_analysis = cs_taken[5] || cs_hid[5]; rep_valuation = cs_taken[6] || cs_hid[6]; rep_conclusion = cs_taken[7] || cs_hid[7]; rep_comparison = cs_taken[8] || cs_hid[8] -}}
+{{- rep_cover = fr_taken[0] || (model.hidden_part_keys | array.contains 'cover'); rep_summary = fr_taken[1] || (model.hidden_part_keys | array.contains 'summary'); rep_appendix = fr_taken[2] || (model.hidden_part_keys | array.contains 'appendix'); rep_attach = fr_taken[3] || (model.hidden_part_keys | array.contains 'attach') -}}
+{{- else if model.body_type == 'block' || model.body_type == 'construction' -}}
+{{~ # Block and construction books: every inserted section prints before the appendix (placed = 'end') and numbers on after the last numbered section; a replacement is ignored (never printed). ~}}
+{{- cs_end = model.body_type == 'construction' ? 6 : (model.comparison_sections.size > 0 ? 8 : 7) -}}
+{{- for c in model.custom_sections -}}{{- c.is_rep = false; c.placed = ''; if !c.replaces_key; c.placed = 'end'; if (c.title != null && c.title != ''); cs_end = cs_end + 1; c.number = cs_end; end; end -}}{{- end -}}
+{{- else -}}
+{{- for c in model.custom_sections -}}{{- c.is_rep = false; c.placed = '' -}}{{- end -}}
+{{- end -}}
+{{- end -}}

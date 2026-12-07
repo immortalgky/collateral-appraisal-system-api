@@ -409,6 +409,12 @@ internal static class BuildingSectionLoader
                     FloorType = ResolveCodes("FloorType", s.FloorType),
                     FloorStructure = ResolveCodes("FloorStructure", s.FloorStructureType, s.FloorStructureTypeOther),
                     FloorSurface = ResolveCodes("FloorSurface", s.FloorSurfaceType, s.FloorSurfaceTypeOther),
+                    Choices = new Dictionary<string, StoredChoice>
+                    {
+                        ["FloorType"] = StoredChoice.Of(s.FloorType),
+                        ["FloorStructure"] = StoredChoice.Of(s.FloorStructureType, s.FloorStructureTypeOther),
+                        ["FloorSurface"] = StoredChoice.Of(s.FloorSurfaceType, s.FloorSurfaceTypeOther),
+                    },
                 })
                 .ToList();
 
@@ -431,6 +437,27 @@ internal static class BuildingSectionLoader
 
             sections.Add(new BuildingSection
             {
+                // The raw codes behind the Thai text below: the short form prints every option of the group and ticks these.
+                Choices = new Dictionary<string, StoredChoice>
+                {
+                    ["BuildingCondition"] = StoredChoice.Of(hdr.BuildingConditionType, hdr.BuildingConditionTypeOther),
+                    ["BuildingStyle"] = StoredChoice.Of(hdr.BuildingForm),
+                    ["BuildingMaterial"] = StoredChoice.Of(hdr.MaterialQuality),
+                    ["BuildingMaintenance"] = StoredChoice.Of(hdr.MaintenanceType, hdr.MaintenanceTypeOther),
+                    ["Decoration"] = StoredChoice.Of(hdr.DecorationType, hdr.DecorationTypeOther),
+                    ["ConstructionType"] = StoredChoice.Of(hdr.ConstructionType, hdr.ConstructionTypeOther),
+                    ["GeneralStructure"] = StoredChoice.Of(hdr.StructureType, hdr.StructureTypeOther),
+                    ["RoofFrame"] = StoredChoice.Of(hdr.RoofFrameType, hdr.RoofFrameTypeOther),
+                    ["Roof"] = StoredChoice.Of(hdr.RoofType, hdr.RoofTypeOther),
+                    ["Ceiling"] = StoredChoice.Of(hdr.CeilingType, hdr.CeilingTypeOther),
+                    ["Exterior"] = StoredChoice.Of(hdr.ExteriorWallType, hdr.ExteriorWallTypeOther),
+                    ["Interior"] = StoredChoice.Of(hdr.InteriorWallType, hdr.InteriorWallTypeOther),
+                    ["Door"] = StoredChoice.Of(hdr.DoorType, hdr.DoorTypeOther),
+                    ["Window"] = StoredChoice.Of(hdr.WindowType, hdr.WindowTypeOther),
+                    ["Sanitary"] = StoredChoice.Of(hdr.SanitaryType, hdr.SanitaryTypeOther),
+                    ["BuildingSystem"] = StoredChoice.Of(hdr.BuildingSystemType, hdr.BuildingSystemTypeOther),
+                    ["Utilization"] = StoredChoice.Of(hdr.UtilizationType, hdr.UtilizationTypeOther),
+                },
                 IsDevelopmentOnly = devOnly,
                 DevelopmentItems = devItems,
                 GroupNumber = hdr.GroupNumber,
@@ -460,6 +487,8 @@ internal static class BuildingSectionLoader
                 SizeText = hdr.BuildingWidth is null && hdr.BuildingLength is null
                     ? null
                     : $"{FormatMetres(hdr.BuildingWidth)} x {FormatMetres(hdr.BuildingLength)}",
+                BuildingWidth = hdr.BuildingWidth,
+                BuildingLength = hdr.BuildingLength,
                 SpaceDivision = AppraisalSummaryCommonLoader.FirstNonBlank(hdr.SpaceDivision),
                 BuildingAge = hdr.BuildingAge,
                 BuildingCondition = hdr.BuildingCondition,
@@ -599,6 +628,8 @@ internal static class BuildingSectionLoader
         public decimal? UsableArea { get; init; }
         public int? BuildingAge { get; init; }
         public string? BuildingCondition { get; init; }
+        public string? BuildingConditionType { get; init; }
+        public string? BuildingConditionTypeOther { get; init; }
         public string? MaterialQuality { get; init; }
         public string? BuildingForm { get; init; }
         public string? UtilizationType { get; init; }

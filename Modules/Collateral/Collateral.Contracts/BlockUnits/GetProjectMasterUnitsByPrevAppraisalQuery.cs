@@ -37,7 +37,8 @@ public record ProjectMasterUnitDto(
     decimal? UsableArea,
     decimal? SellingPrice,
     // Condo only
-    int? Floor,
+    string? FloorNumber,
+    int? FloorLevel,
     string? TowerName,
     string? CondoRegistrationNumber,
     string? RoomNumber,

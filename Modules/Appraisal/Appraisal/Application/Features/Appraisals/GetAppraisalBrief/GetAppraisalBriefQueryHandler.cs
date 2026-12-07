@@ -608,19 +608,18 @@ public class GetAppraisalBriefQueryHandler(
                                    -- ProjectTowers.NumberOfFloors is the natural home and is the
                                    -- first choice, but it is NULL on every row of the dev database
                                    -- — the height only exists as the highest floor any unit was
-                                   -- uploaded on. ProjectUnits.Floor is free text, hence
-                                   -- TRY_CONVERT: a tower named "A" in that column must not
-                                   -- abort the query.
+                                   -- uploaded on. ProjectUnits.FloorLevel is an int (the real
+                                   -- storey count; the printed name lives in FloorNumber).
                                    COALESCE(
                                        (SELECT MAX(pt.NumberOfFloors) FROM appraisal.ProjectTowers pt
                                         WHERE pt.ProjectId = p.Id),
-                                       (SELECT MAX(TRY_CONVERT(int, pu.Floor)) FROM appraisal.ProjectUnits pu
+                                       (SELECT MAX(pu.FloorLevel) FROM appraisal.ProjectUnits pu
                                         WHERE pu.ProjectId = p.Id))               AS MaxFloor,
                                    -- A HORIZONTAL project (a housing estate) has no towers at
                                    -- all. Its shape comes from the units instead: how many, and
                                    -- how many storeys each house has. Note this is
                                    -- ProjectUnits.NumberOfFloors — the storeys OF a house —
-                                   -- and not ProjectUnits.Floor, which is the floor a condo unit
+                                   -- and not ProjectUnits.FloorLevel, which is the floor a condo unit
                                    -- sits ON. Two different facts in two similarly named columns.
                                    (SELECT COUNT(*) FROM appraisal.ProjectUnits pu
                                     WHERE pu.ProjectId = p.Id)                    AS UnitCount,
@@ -689,14 +688,14 @@ public class GetAppraisalBriefQueryHandler(
                            -- A unit with no ProjectTowerId is kept (ProjectTowerId comes back NULL):
                            -- it is counted into UnassignedUnits, so towers + unassigned still add up
                            -- to UnitCount instead of silently dropping them.
-                           SELECT  pu.ProjectTowerId, pu.Floor,
+                           SELECT  pu.ProjectTowerId, pu.FloorLevel,
                                    COUNT(*)                                  AS Units,
                                    SUM(CASE WHEN pu.IsSold = 1 THEN 1 ELSE 0 END) AS SoldUnits
                            FROM appraisal.ProjectUnits pu
                                     JOIN appraisal.Projects p ON p.Id = pu.ProjectId
                            WHERE p.AppraisalId = @AppraisalId
-                           GROUP BY pu.ProjectTowerId, pu.Floor
-                           ORDER BY pu.ProjectTowerId, pu.Floor;
+                           GROUP BY pu.ProjectTowerId, pu.FloorLevel
+                           ORDER BY pu.ProjectTowerId, pu.FloorLevel;
 
                            -- The project's land (ProjectLands is 1:1 with Projects). Code columns hold
                            -- '' where the form was saved without a choice, so blanks become NULL.
@@ -1357,10 +1356,10 @@ public class GetAppraisalBriefQueryHandler(
         return towers.Select(t =>
         {
             var towerFloors = floorsByTower[t.TowerId]
-                .Select(f => new BriefTowerFloor(f.Floor, f.Units, f.SoldUnits)).ToList();
+                .Select(f => new BriefTowerFloor(f.FloorLevel, f.Units, f.SoldUnits)).ToList();
             // NumberOfFloors is sent as recorded, null included (and a stored 0, which means "not
             // recorded", is null too). It is NULL on the dev
-            // database, and the highest uploaded unit floor is NOT a substitute: Floor is typed by
+            // database, and the highest uploaded unit floor is NOT a substitute: FloorLevel is typed by
             // hand (a stray 1205 exists), so passing it off as the tower's height would present a
             // typo as a recorded fact. The client reads the floors list and applies its own cap.
             // The unit count does fall back to the uploaded units: that is a count of real rows,
@@ -1635,7 +1634,7 @@ public class GetAppraisalBriefQueryHandler(
 
     internal sealed record TowerRow(Guid TowerId, string? TowerName, int? NumberOfFloors, int? NumberOfUnits);
 
-    internal sealed record TowerFloorRow(Guid? ProjectTowerId, int? Floor, int Units, int SoldUnits);
+    internal sealed record TowerFloorRow(Guid? ProjectTowerId, int? FloorLevel, int Units, int SoldUnits);
 
     private sealed record DocumentRow(
         Guid DocumentId, string TypeCode, string? TypeName, string? TypeNameTh,

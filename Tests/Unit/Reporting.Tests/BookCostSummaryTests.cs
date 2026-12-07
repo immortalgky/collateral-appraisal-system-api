@@ -6,7 +6,7 @@ using Reporting.Infrastructure.Rendering;
 
 namespace Reporting.Tests;
 
-/// <summary>Section 6 "สรุปมูลค่าทรัพย์สินโดยวิธีต้นทุน": area, land value, buildings, the land + building sum (only when the final figure is rounded away from it) and the total.</summary>
+/// <summary>Section 6 "สรุปมูลค่าทรัพย์สินโดยวิธีคิดจากต้นทุน": area, land value, buildings, the land + building sum (only when the final figure is rounded away from it) and the total.</summary>
 public class BookCostSummaryTests
 {
     private const string Template =
@@ -49,7 +49,7 @@ public class BookCostSummaryTests
             "<span>ตารางวาละ 5,000.00 บาท</span><span>เป็นเงิน</span><span>5,330,000</span>",
             "<span>สิ่งปลูกสร้าง จำนวน 3 รายการ (ปัดเศษ)</span><span>เป็นเงิน</span><span>6,123,000</span>",
             "<div class=\"g\"><span>รวมมูลค่าที่ดิน พร้อมสิ่งปลูกสร้าง ตามสภาพปัจจุบัน</span><span>เป็นเงิน</span><span>11,453,000</span>",
-            "<div class=\"b\"><span>รวมมูลค่าทรัพย์สิน โดยวิธีต้นทุน ตามสภาพปัจจุบัน (ปัดเศษ)</span><span>เป็นเงิน</span><span>11,450,000</span>"
+            "<div class=\"b\"><span>รวมมูลค่าทรัพย์สิน โดยวิธีคิดจากต้นทุน ตามสภาพปัจจุบัน (ปัดเศษ)</span><span>เป็นเงิน</span><span>11,450,000</span>"
         };
         rows.Select(r => s.IndexOf(r, StringComparison.Ordinal)).Should().BeInAscendingOrder().And.NotContain(-1);
     }
@@ -66,7 +66,7 @@ public class BookCostSummaryTests
         var s = await RenderAsync(group, Cost());
 
         s.Should().NotContain("class=\"g\"").And.NotContain("รวมมูลค่าที่ดิน พร้อมสิ่งปลูกสร้าง")
-            .And.Contain("<div class=\"b\"><span>รวมมูลค่าทรัพย์สิน โดยวิธีต้นทุน ตามสภาพปัจจุบัน</span>").And.NotContain("(ปัดเศษ)");   // an override has no "(ปัดเศษ)" either
+            .And.Contain("<div class=\"b\"><span>รวมมูลค่าทรัพย์สิน โดยวิธีคิดจากต้นทุน ตามสภาพปัจจุบัน</span>").And.NotContain("(ปัดเศษ)");   // an override has no "(ปัดเศษ)" either
         s.Should().Contain("<span>สิ่งปลูกสร้าง จำนวน 1 รายการ</span>");
     }
 

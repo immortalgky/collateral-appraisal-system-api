@@ -11,7 +11,8 @@ public record BlockUnitMaintenanceUnitDto(
     decimal? UsableArea,
     decimal? SellingPrice,
     // Condo
-    int? Floor,
+    string? FloorNumber,
+    int? FloorLevel,
     string? TowerName,
     string? CondoRegistrationNumber,
     string? RoomNumber,

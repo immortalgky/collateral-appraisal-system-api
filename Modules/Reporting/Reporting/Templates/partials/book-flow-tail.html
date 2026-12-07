@@ -1,6 +1,6 @@
 {{~ # Partial: sections 5-8 shared by every numbered book flow: analysis, valuation (methods), conclusion, comparable market data. Needs the helper functions of book-funcs. The caller may set tail_no (the number of the analysis section; default 5 after four sections, 4 after three) and, for the machine book, tail_machine = true (the machine conclusion). ~}}
 {{~ # ═══════════════ 5. การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า ═══════════════ ~}}
-{{ tail_no = tail_no ?? 6; part_kind = 'body'; part_id = 's' + tail_no; include 'partials/book-part' }}
+{{ tail_no = tail_no ?? 6; no_val = no_val ?? tail_no + 1; no_concl = no_concl ?? tail_no + 2; no_cmp = no_cmp ?? tail_no + 3 }}{{ if !rep_analysis }}{{ part_kind = 'body'; part_id = 's' + tail_no; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'analysis' tail_no 'การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>{{ tail_no }}.</span><span>การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า</span></div>
 <div class="bk-keep">
@@ -17,17 +17,17 @@
 </div>
 <div class="bk-h2"><span>{{ tail_no }}.3</span><span>ความเห็นผู้ประเมิน</span></div>
 <p class="bk-p">{{ nz model.appraiser_comment }}</p>
-</div>
+</div>{{ end }}
 
-{{ val_no = '' + (tail_no + 1); val_id = 's' + (tail_no + 1); val_title = 'การประเมินมูลค่าทรัพย์สิน'; include 'partials/book-valuation' }}
+{{ cp_key = 'analysis'; include 'partials/book-custom-parts'; val_no = '' + no_val; val_id = 's' + no_val; val_title = 'การประเมินมูลค่าทรัพย์สิน'; if !rep_valuation; include 'partials/book-valuation'; end }}
 
-{{ concl_no = '' + (tail_no + 2) + '.'; concl_id = 's' + (tail_no + 2); concl_machine = tail_machine == true; concl_construction = false; concl_block = false; include 'partials/book-conclusion' }}
+{{ cp_key = 'valuation'; include 'partials/book-custom-parts'; concl_no = '' + no_concl + '.'; concl_id = 's' + no_concl; concl_machine = tail_machine == true; concl_construction = false; concl_block = false; if !rep_conclusion; include 'partials/book-conclusion'; end }}
 
 {{~ # ═══════════════ 8. ข้อมูลตลาดเปรียบเทียบ ═══════════════ ~}}
-{{ if model.comparison_sections.size > 0 }}
-{{ part_kind = 'body'; part_id = 's' + (tail_no + 3); include 'partials/book-part' }}
+{{ cp_key = 'conclusion'; include 'partials/book-custom-parts' }}{{ if model.comparison_sections.size > 0 && !rep_comparison }}
+{{ part_kind = 'body'; part_id = 's' + no_cmp; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'comparison' no_cmp 'ข้อมูลตลาดเปรียบเทียบ' }}{{ end }}
 <div class="bk">
-<div class="bk-h1"><span>{{ tail_no + 3 }}.</span><span>ข้อมูลตลาดเปรียบเทียบ</span></div>
+<div class="bk-h1"><span>{{ no_cmp }}.</span><span>ข้อมูลตลาดเปรียบเทียบ</span></div>
 <div class="vm">
 {{ for sec in model.comparison_sections }}
   {{ cs = sec }}
@@ -35,4 +35,4 @@
 {{ end }}
 </div>
 </div>
-{{ end }}
+{{ end }}{{ cp_key = 'comparison'; include 'partials/book-custom-parts' }}

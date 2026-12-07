@@ -1,0 +1,9 @@
+{{~ # Partial: the condo location appended to the section-2 location of a land + building book, as the SHORT FORM (ฉบับย่อ). No map and no machinery-location row (the book prints them once, at the top); a bar names the condominium, then the same rows as the condo book. Replaces book-condo-s1-added (the full book's numbered sub-section 2.n). ~}}
+<div class="sf">
+{{ cdr = cd.short_rows }}
+{{ sf_bar ('ที่ตั้งอาคารชุด' + (cd.condo_name ? ' · ' + cd.condo_name : '')) }}
+{{ sf_row 'ที่ตั้ง' (sf_tx (cd.located_on_road ? (cd.located_on_road + (cd.soi ? ' ซอย' + cd.soi : '') + ' ' + (cd.sub_district ?? '') + ' ' + (cd.district ?? '') + ' ' + (cd.province ?? '')) : null)) }}
+{{ sf_row 'พิกัด' (sf_fld '' (gps cd.latitude cd.longitude) null 60) }}
+{{ sf_row 'ระยะห่างจากถนนสายหลัก' (sf_fld '' cd.distance_text null 22) }}
+{{ include 'partials/book-short-condo-env' }}
+</div>

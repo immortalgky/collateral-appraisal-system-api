@@ -19,7 +19,7 @@ end -}}
   end
   ret parts[0] + '<span style="white-space:nowrap">(หรือ' + parts[1] + '</span>'
 end -}}
-{{ part_kind = 'front'; part_id = 'extsummary'; include 'partials/book-part' }}
+{{ part_kind = 'front'; part_id = 'extsummary'; include 'partials/book-part' }}{{ if model.emit_part_keys }}<!-- KEY: summary|||สรุปผลการประเมินมูลค่าทรัพย์สิน -->{{ end }}
 <div class="bk">
   <div class="bk-title">สรุปผลการประเมินมูลค่าทรัพย์สิน</div>
   <div class="vk bk-ext">

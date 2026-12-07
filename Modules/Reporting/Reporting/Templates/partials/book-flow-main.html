@@ -5,41 +5,41 @@
 {{- g = prim == 'standard' ? "\n" : ''; gs1 = prim == 'condo' ? "\n\n\n" : (prim == 'machine' ? "\n\n" : '') -}}
 
 {{~ # ═══════════════ 1. ทำเลที่ตั้งทรัพย์สิน ═══════════════ ~}}
-{{ if has_s12 }}{{ gs1 }}
-{{ part_kind = 'body'; part_id = 's' + s1_no; include 'partials/book-part' }}
+{{ if has_s12 }}{{ if !rep_location }}{{ gs1 }}
+{{ part_kind = 'body'; part_id = 's' + s1_no; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'location' s1_no 'ทำเลที่ตั้งทรัพย์สิน' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>{{ s1_no }}.</span><span>ทำเลที่ตั้งทรัพย์สิน</span></div>
-{{ if prim == 'standard' }}{{ include 'partials/book-lb-s1' }}{{ else if prim == 'condo' }}{{ include 'partials/book-condo-s1' }}{{ else }}{{ include 'partials/book-machine-s1' }}{{ end }}{{ if mx_condo }}
-{{ g }}{{ g }}{{ cn = model.all_lands.size > 0 ? 6 : 1; include 'partials/book-condo-s1-added' }}{{ g }}{{ g }}{{ end }}
-</div>
+{{ if prim == 'standard' }}{{ sp = sf_part 'lb-s1'; include sp }}{{ else if prim == 'condo' }}{{ sp = sf_part 'condo-s1'; include sp }}{{ else }}{{ sp = sf_part 'machine-s1'; include sp }}{{ end }}{{ if mx_condo }}
+{{ g }}{{ g }}{{ cn = model.all_lands.size > 0 ? 6 : 1; sp = sf_part 'condo-s1-added'; include sp }}{{ g }}{{ g }}{{ end }}
+</div>{{ end }}
 
 {{~ # ═══════════════ 2. เอกสารสิทธิ์ ═══════════════ ~}}
-{{ if has_s2 }}{{ part_kind = 'body'; part_id = 's' + s2_no; include 'partials/book-part' }}
+{{ cp_key = 'location'; include 'partials/book-custom-parts' }}{{ if has_s2 && !rep_title }}{{ part_kind = 'body'; part_id = 's' + s2_no; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'title' s2_no s2_title }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>{{ s2_no }}.</span><span>{{ s2_title }}</span></div>
-{{ if prim == 'standard' }}{{ include 'partials/book-lb-s2' }}{{ else if prim == 'condo' }}{{ n2 = 0; condo_t1 = 'รายละเอียดหนังสือกรรมสิทธิ์ห้องชุด'; condo_t2 = ''; include 'partials/book-condo-s2' }}{{ end }}{{ if mx_condo }}
-{{ g }}{{ g }}{{ g }}{{ condo_t1 = 'หนังสือกรรมสิทธิ์ห้องชุด'; condo_t2 = 'ห้องชุด'; include 'partials/book-condo-s2' }}{{ g }}{{ g }}{{ end }}
-</div>{{ g }}{{ end }}{{ end }}
+{{ if prim == 'standard' }}{{ sp = sf_part 'lb-s2'; include sp }}{{ else if prim == 'condo' }}{{ n2 = 0; condo_t1 = 'รายละเอียดหนังสือกรรมสิทธิ์ห้องชุด'; condo_t2 = ''; sp = sf_part 'condo-s2'; include sp }}{{ end }}{{ if mx_condo }}
+{{ g }}{{ g }}{{ g }}{{ condo_t1 = 'หนังสือกรรมสิทธิ์ห้องชุด'; condo_t2 = 'ห้องชุด'; sp = sf_part 'condo-s2'; include sp }}{{ g }}{{ g }}{{ end }}
+</div>{{ g }}{{ end }}{{ cp_key = 'title'; include 'partials/book-custom-parts' }}{{ end }}
 
 {{~ # ═══════════════ 3. ทรัพย์สินที่ประเมินมูลค่า ═══════════════ ~}}
-{{ part_kind = 'body'; part_id = 's' + s3_no; include 'partials/book-part' }}
+{{ if !rep_property }}{{ part_kind = 'body'; part_id = 's' + s3_no; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'property' s3_no 'ทรัพย์สินที่ประเมินมูลค่า' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>{{ s3_no }}.</span><span>ทรัพย์สินที่ประเมินมูลค่า</span></div>
-{{ n3 = 0 }}{{ if prim == 'standard' }}{{ include 'partials/book-lb-s3' }}
+{{ n3 = 0 }}{{ if prim == 'standard' }}{{ sp = sf_part 'lb-s3'; include sp }}
 {{ if mx_condo }}
-{{ g }}{{ g }}{{ g }}{{ include 'partials/book-condo-s3' }}{{ g }}{{ g }}
+{{ g }}{{ g }}{{ g }}{{ sp = sf_part 'condo-s3'; include sp }}{{ g }}{{ g }}
 {{ end }}
 
 {{ if mx_mac }}
-{{ g }}{{ g }}{{ include 'partials/book-machine-s3' }}
+{{ g }}{{ g }}{{ sp = sf_part 'machine-s3'; include sp }}
 {{ end }}
 
-{{ include 'partials/book-lb-leases' }}{{ else }}{{ if prim == 'condo' }}{{ include 'partials/book-condo-s3' }}{{ else }}{{ include 'partials/book-machine-s3' }}{{ end }}{{ if mx_mac }}
-{{ include 'partials/book-machine-s3' }}{{ end }}{{ end }}
-</div>
+{{ sp = sf_part 'lb-leases'; include sp }}{{ else }}{{ if prim == 'condo' }}{{ sp = sf_part 'condo-s3'; include sp }}{{ else }}{{ sp = sf_part 'machine-s3'; include sp }}{{ end }}{{ if mx_mac }}
+{{ sp = sf_part 'machine-s3'; include sp }}{{ end }}{{ end }}
+</div>{{ end }}
 
 {{~ # ═══════════════ 4. กฎหมายและข้อกำหนดที่เกี่ยวข้อง (only from the appraiser's Law & Regulation records: none = no section, the tail closes up; machinery has none) ═══════════════ ~}}
-{{ if has_law }}{{ part_kind = 'body'; part_id = 's' + law_no; include 'partials/book-part' }}
+{{ cp_key = 'property'; include 'partials/book-custom-parts' }}{{ if has_law && !rep_law }}{{ part_kind = 'body'; part_id = 's' + law_no; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'law' law_no 'กฎหมายและข้อกำหนดที่เกี่ยวข้อง' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>{{ law_no }}.</span><span>กฎหมายและข้อกำหนดที่เกี่ยวข้อง</span></div>
 
@@ -47,4 +47,4 @@
 
 </div>
 
-{{ end }}{{ include 'partials/book-flow-tail' }}
+{{ end }}{{ cp_key = 'law'; include 'partials/book-custom-parts' }}{{ include 'partials/book-flow-tail' }}

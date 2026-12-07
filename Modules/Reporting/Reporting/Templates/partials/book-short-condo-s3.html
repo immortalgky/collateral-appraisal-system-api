@@ -1,0 +1,44 @@
+{{~ # Partial: ทรัพย์สินที่ประเมินมูลค่า of the condo book as the SHORT FORM (ฉบับย่อ). Replaces book-condo-s3: the building (อาคารชุด), its entrance, then the appraised unit (ห้องชุดที่ประเมิน) with its area table and finishes. Same images as the full partial. ~}}
+<div class="sf">
+{{ cdr = cd.short_rows }}
+{{ sf_bar 'อาคารชุด' }}
+{{ if bld_pic != true }}{{ sf_img 'BUILDING_LAYOUT' }}{{ end }}
+{{ sf_row 'ชื่ออาคารชุด' (sf_fld '' cd.condo_name null null true) }}
+{{ sf_row 'อาคารเลขที่' (sf_fld '' cd.building_number null null true) }}
+{{ sf_row2 'ทะเบียนอาคารชุดเลขที่' (sf_fld '' cd.registration_number null 24) 'โฉนดที่ดินเลขที่' (sf_fld '' cd.built_on_title_number null 20) }}
+{{ sf_row 'ที่ตั้ง' (sf_fld '' (cd.located_on_road ? (cd.located_on_road + (cd.soi ? ' ซอย' + cd.soi : '') + ' ' + (cd.sub_district ?? '') + ' ' + (cd.district ?? '') + ' ' + (cd.province ?? '')) : null) null null true) }}
+{{ sf_row2 'อายุอาคาร' (sf_fld '' cd.building_age 'ปี' 14) 'ความสูง' (sf_fld '' (fx cd.building_height_floors) 'ชั้น' 14) }}
+{{ sf_row 'รูปแบบอาคารชุด' (sf_opts cdr['BuildingForm']) }}
+{{ sf_row 'วัสดุก่อสร้าง' (sf_opts cdr['ConstructionMaterials']) }}
+{{ sf_row 'หลังคาอาคารชุด' (sf_opts cdr['Roof']) }}
+{{ sf_row 'สิ่งอำนวยความสะดวก' (sf_opts cdr['Facilities']) }}
+{{ sf_bar 'ทางเข้าอาคารชุด' }}
+{{ sf_row 'ลักษณะผิวจราจร' (sf_opts cdr['RoadSurface']) }}
+{{ sf_row2 'จำนวนช่องจราจร' (sf_fld '' cd.number_of_lanes 'ช่องจราจร' 14) 'ผิวจราจรกว้าง' (sf_fld '' (f2 cd.carriageway_width) 'เมตร' 14) }}
+{{ sf_row 'เขตทางกว้าง' (sf_fld '' (f2 cd.right_of_way_width) 'เมตร' 14) }}
+{{ sf_row 'สิทธิทางเข้าออก' (sf_opts cdr['LandEntranceExit']) }}
+{{ sf_row 'สาธารณูปโภค' (sf_opts cdr['PublicUtility']) }}
+<div class="gap"></div>
+{{~ # The appraised unit (heading, plan, area table, layout, finishes) stays on one page, as in the approved mock: when it does not fit under the building it moves whole to the next page. ~}}
+<div class="keep">
+<div class="vkh"><span class="u">ห้องชุดที่ประเมิน</span></div>
+{{ sf_img 'BLUEPRINT' }}
+<table class="vt">
+  <thead><tr><th style="width:10mm;">ลำดับ</th><th>ห้องชุดเลขที่</th><th>ชั้นที่</th><th>พื้นที่ภายใน<br/>ห้องชุด (ตร.ม.)</th><th>พื้นที่ระเบียง<br/>(ตร.ม.)</th><th>พื้นที่วางแอร์<br/>(ตร.ม.)</th><th>พื้นที่อื่นๆ<br/>(ตร.ม.)</th><th>พื้นที่รวม<br/>(ตร.ม.)</th></tr></thead>
+  <tbody>
+    {{ for u in cd.units }}
+    <tr><td class="c">{{ u.sequence }}</td><td class="c">{{ u.room_number }}</td><td class="c">{{ u.floor_number }}</td><td class="r">{{ nz (f2 u.interior_area) }}</td><td class="r">{{ nz (f2 u.balcony_area) }}</td><td class="r">{{ nz (f2 u.air_con_area) }}</td><td class="r">{{ nz (f2 u.other_area) }}</td><td class="r">{{ nz (f2 u.total_area) }}</td></tr>
+    {{ end }}
+  </tbody>
+</table>
+<div class="gap"></div>
+{{ sf_row 'การแบ่งพื้นที่ใช้สอย' (sf_opts cdr['RoomLayout']) }}
+{{ sf_row 'สภาพห้อง' (sf_opts cdr['BuildingCondition']) }}
+{{ sf_row 'การใช้ประโยชน์' (sf_opts cdr['LandUse']) }}
+{{ sf_bar 'สภาพและการตกแต่งภายในห้องชุด' }}
+{{ sf_row 'การตกแต่ง' (sf_opts cdr['Decoration']) }}
+{{ sf_row 'วัสดุปูพื้นชั้นล่าง' (sf_opts cdr['GroundFlooringMaterials']) }}
+{{ sf_row 'วัสดุปูพื้นชั้นบน' (sf_opts cdr['UpperFlooringMaterials']) }}
+{{ sf_row 'วัสดุปูพื้นห้องน้ำ' (sf_opts cdr['BathroomFlooringMaterials']) }}
+</div>
+</div>

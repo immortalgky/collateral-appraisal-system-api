@@ -1,0 +1,43 @@
+/* ═══ SHORT FORM (ฉบับย่อ): the selected values for sections 2-4 ═══════════════════════════════════════════
+   Ported from the approved mock (short-form-mock.html). Included in the <style> only when the book is a short form, and every rule is scoped
+   under .sf so nothing here can touch the full book. NOTE: keep this file free of the Scriban double-brace token (it executes even inside CSS). */
+.sf { font-size:9.5pt; line-height:1.38; color:#000; }
+/* Thai tone marks rise ~1.3px above a 1.38 line box. A block that opens a page paints that overflow into the PREVIOUS page's bottom margin (a 1-2px sliver above the footer), so every block
+   that can open a page keeps 2px of its own padding-top (the margin it replaces is truncated at a page break anyway). */
+.sf .bar { background:#e4e4e4; font-weight:700; padding:2px 6px 0; margin:3px 0 2px; border-left:3px solid #666; break-after:avoid; }
+.sf .row { display:grid; grid-template-columns:28% 1fr; gap:0 6px; padding:2px 0 .4px; border-bottom:.5px solid #e0e0e0; align-items:start; break-inside:avoid; }
+.sf .row > .l { font-weight:700; }
+.sf .row > .v { min-width:0; }
+.sf .row.r2 { grid-template-columns:28% 1fr auto 1fr; }
+.sf .row.m { grid-template-columns:40% 1fr; }
+.sf .fill { display:inline-block; border-bottom:1px dotted #000; padding:0 2mm; min-height:1.25em; text-align:center; }
+.sf .fill.grow { flex:1; text-align:left; padding:0 1mm; }
+.sf .f { display:inline-flex; align-items:baseline; gap:1.5mm; margin-right:5mm; }
+.sf .f:has(.grow) { display:flex; flex:1; margin-right:0; }
+.sf .row > .v:has(> .f) { display:flex; flex-wrap:wrap; align-items:baseline; }
+.sf .fl, .sf .fu { white-space:nowrap; }
+.sf .tx { border-bottom:1px dotted #000; min-height:1.3em; padding:0 1mm; overflow-wrap:anywhere; white-space:pre-line; }
+.sf .ln { margin-top:.8mm; }
+.sf .img { margin:3px auto 4px; text-align:center; break-inside:avoid; }
+.sf .img img { max-width:72%; max-height:330px; border:1px solid #ccc; }
+.sf .img .cap { font-size:8.5pt; color:#444; margin-top:2px; }
+.sf .bld-photo img { max-height:165px; max-width:60%; }
+.sf table.vt { width:100%; margin:3px 0 5px; border-collapse:collapse; font-size:9pt; line-height:1.35; }
+.sf table.vt th, .sf table.vt td { border:1px solid #000; padding:1px 4px; vertical-align:top; }
+.sf table.vt th { background:#e7e7e7; text-align:center; font-weight:700; }
+.sf table.vt td.c { text-align:center; }
+.sf table.vt td.r { text-align:right; white-space:normal; }
+.sf table.vt tr { break-inside:avoid; }
+.sf table.vt tr.tot td { font-weight:700; }
+.sf table.vt tr.ded td { color:#c00000; }
+.sf table.vt tr.sub td { font-weight:700; background:#f3f3f3; text-align:left; }
+.sf .note { margin:1px 0 2px; padding-top:2px; break-after:avoid; }
+.sf .tx.note { break-after:auto; }
+.sf .gap { height:5px; }
+.sf .vkh { display:grid; grid-template-columns:62mm 1fr; font-weight:700; font-size:10.5pt; margin:0 0 4px; padding-top:2px; break-after:avoid; }
+.sf .vkh > .u { text-decoration:underline; }
+.sf .vki { font-weight:700; margin:2px 0 1px; padding-top:2px; break-after:avoid; }
+.sf .subhd { font-weight:700; margin:1px 0 0; padding-top:2px; text-decoration:underline; break-after:avoid; }
+.sf .bld { page-break-before:always; break-before:page; }
+.sf .mh { display:grid; grid-template-columns:20mm 22mm 1fr; border:1px solid #000; background:#e7e7e7; font-weight:700; padding:2px 6px 0; margin:7px 0 2px; break-after:avoid; }
+.sf .keep { break-inside:avoid; }

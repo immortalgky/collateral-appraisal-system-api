@@ -440,7 +440,7 @@ internal static class GetAppraisalResultSql
     private const string BlockUnitSelect = """
                                            SELECT
                                                pu.Id AS ProjectUnitId,
-                                               pu.RoomNumber, pu.Floor, pu.TowerName,
+                                               pu.RoomNumber, pu.FloorNumber, pu.FloorLevel, pu.TowerName,
                                                pu.PlotNumber, pu.HouseNumber, pu.NumberOfFloors, pu.LandArea,
                                                pu.UsableArea, pu.SellingPrice,
                                                pu.CondoRegistrationNumber AS UnitRoomNo,   -- actually the room number (column to be renamed)
@@ -478,7 +478,7 @@ internal static class GetAppraisalResultSql
 
                                                   AND (pu.CondoRegistrationNumber IN @RoomNumbers
                                                        OR pu.RoomNumber IN @RoomNumbers)
-                                                  AND pu.Floor = @Floor
+                                                  AND pu.FloorNumber = @Floor
                                               ORDER BY pu.SequenceNumber
                                               """;
 }
@@ -636,7 +636,8 @@ internal sealed record ProjectRow(
 internal sealed record BlockUnitRow(
     Guid ProjectUnitId,
     string? RoomNumber,
-    int? Floor,
+    string? FloorNumber,
+    int? FloorLevel,
     string? TowerName,
     string? PlotNumber,
     string? HouseNumber,
@@ -1018,14 +1019,14 @@ internal static class AppraisalResultBuilder
 
         if (ProjectType.IsCondoCode(project.ProjectType))
         {
-            // Condo requires room number(s) + a numeric FloorNumber (ProjectUnits.Floor is int).
+            // Condo requires room number(s) + the floor name as printed (ProjectUnits.FloorNumber, e.g. "12A").
             requested = SplitKeys(selector.RoomNumber);
-            if (requested.Count == 0 ||
-                !int.TryParse(selector.FloorNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out var floor))
+            var floor = selector.FloorNumber?.Trim();
+            if (requested.Count == 0 || string.IsNullOrEmpty(floor))
             {
                 if (strict)
                     throw new ValidationException(
-                        "roomNumber and a numeric floorNumber are required for a condo block appraisal.");
+                        "roomNumber and floorNumber are required for a condo block appraisal.");
                 return [];
             }
 
@@ -1277,7 +1278,7 @@ internal static class AppraisalResultBuilder
             // and pu.RoomNumber hold different values (CR-002 vs A-502), so this does not echo
             // back the roomNumber the caller selected with. Matching v1 was the explicit ask.
             RoomNo: isCondo ? unit.UnitRoomNo ?? unit.RoomNumber : null,
-            FloorNo: isCondo ? unit.Floor?.ToString(CultureInfo.InvariantCulture) : null,
+            FloorNo: isCondo ? unit.FloorNumber : null,
             BuildingNo: isCondo ? unit.TowerName : null,
             CondoRegistrationNumber: isCondo ? unit.CondoRegistrationNumber : null,
             AreaUtilize: unit.UsableArea,

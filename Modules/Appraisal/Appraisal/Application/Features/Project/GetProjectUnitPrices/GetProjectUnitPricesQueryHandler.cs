@@ -41,7 +41,8 @@ public class GetProjectUnitPricesQueryHandler(
                 unit.UsableArea,
                 unit.SellingPrice,
                 // Condo-only unit fields
-                unit.Floor,
+                unit.FloorNumber,
+                unit.FloorLevel,
                 unit.TowerName,
                 unit.CondoRegistrationNumber,
                 unit.RoomNumber,

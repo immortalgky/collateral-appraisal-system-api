@@ -34,7 +34,7 @@ internal static class ProcessedBooksSql
             ORDER BY CASE WHEN rb.Status = 'Cancelled' THEN 1 ELSE 0 END, rb.CreatedAt DESC
         ) na
         OUTER APPLY (
-            SELECT TOP 1 cu.MatchedUnits, u.TowerName, u.Floor, u.RoomNumber, u.HouseNumber, u.PlotNumber
+            SELECT TOP 1 cu.MatchedUnits, u.TowerName, u.FloorNumber, u.FloorLevel, u.RoomNumber, u.HouseNumber, u.PlotNumber
             FROM collateral.vw_ReappraisalCandidateUnits cu
             LEFT JOIN appraisal.ProjectUnits u ON u.Id = cu.ProjectUnitId
             WHERE cu.CandidateId = c.Id

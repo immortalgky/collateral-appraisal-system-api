@@ -45,7 +45,8 @@ public record PreviewUnitDto(
     decimal? UsableArea,
     decimal? SellingPrice,
     // Condo-side (null for L&B)
-    int? Floor,
+    string? FloorNumber,
+    int? FloorLevel,
     string? TowerName,
     string? CondoRegistrationNumber,
     string? RoomNumber,
@@ -75,7 +76,8 @@ public record PreviewAddedUnitDto(
     decimal? UsableArea,
     decimal? SellingPrice,
     // Condo-side (null for L&B)
-    int? Floor,
+    string? FloorNumber,
+    int? FloorLevel,
     string? TowerName,
     string? CondoRegistrationNumber,
     string? RoomNumber,

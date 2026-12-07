@@ -1181,7 +1181,8 @@ public class AppraisalCreationService(
                     projectId: project.Id,
                     uploadBatchId: Guid.Empty,       // ImportUnits sets the real batchId
                     sequenceNumber: idx + 1,
-                    floor: src.Floor,
+                    floorNumber: src.FloorNumber,
+                    floorLevel: src.FloorLevel,
                     towerName: src.TowerName,
                     condoRegistrationNumber: src.CondoRegistrationNumber,
                     roomNumber: src.RoomNumber,
