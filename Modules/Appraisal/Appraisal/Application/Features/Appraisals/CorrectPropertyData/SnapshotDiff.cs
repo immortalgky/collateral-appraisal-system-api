@@ -21,16 +21,23 @@ internal static class SnapshotDiff
     private static readonly HashSet<string> ByRowId =
         ["Titles", "Deductions", "DepreciationDetails", "Surfaces", "AreaDetails"];
 
+    // Project snapshot rows that are deleted and re-created with new Ids on every model save.
+    private static readonly HashSet<string> Recreated =
+        ["AreaDetails", "Surfaces", "DepreciationDetails", "DepreciationPeriods"];
+
     private const int SummaryLimit = 300;
 
-    public static Dictionary<string, object?> Compare(JsonObject before, JsonObject after)
+    // project: a project snapshot. Its model rows (area details, surfaces, depreciation) are re-created with new
+    // Ids on every model save, so only Titles (updated in place) pair on Id, and titles store no order to compare.
+    public static Dictionary<string, object?> Compare(JsonObject before, JsonObject after, bool project = false)
     {
         var changes = new Dictionary<string, object?>();
-        CompareMembers(before, after, "", changes);
+        CompareMembers(before, after, "", changes, project);
         return changes;
     }
 
-    private static void CompareMembers(JsonObject? before, JsonObject? after, string path, Dictionary<string, object?> changes)
+    private static void CompareMembers(
+        JsonObject? before, JsonObject? after, string path, Dictionary<string, object?> changes, bool project)
     {
         foreach (var name in Names(before, after))
         {
@@ -42,21 +49,22 @@ internal static class SnapshotDiff
             var a = after?[name];
 
             if (b is JsonObject || a is JsonObject)
-                CompareMembers(b as JsonObject, a as JsonObject, childPath, changes);
+                CompareMembers(b as JsonObject, a as JsonObject, childPath, changes, project);
             else if (IsRows(b) || IsRows(a))
-                CompareRows(name, b as JsonArray, a as JsonArray, childPath, changes);
+                CompareRows(name, b as JsonArray, a as JsonArray, childPath, changes, project);
             else if (!Same(b, a))
                 Record(changes, childPath, Display(b), Display(a));
         }
     }
 
     private static void CompareRows(
-        string collection, JsonArray? before, JsonArray? after, string path, Dictionary<string, object?> changes)
+        string collection, JsonArray? before, JsonArray? after, string path, Dictionary<string, object?> changes,
+        bool project)
     {
         var b = Rows(before);
         var a = Rows(after);
 
-        if (ByRowId.Contains(collection))
+        if (project ? collection == "Titles" : ByRowId.Contains(collection))
         {
             var afterById = a
                 .Select((row, i) => (row, i))
@@ -70,7 +78,7 @@ internal static class SnapshotDiff
                 if (id is not null && afterById.TryGetValue(id.Value, out var match))
                 {
                     paired.Add(id.Value);
-                    CompareMembers(b[i], match.row, $"{path}[{RowLabel(collection, b[i], i)}]", changes);
+                    CompareMembers(b[i], match.row, $"{path}[{RowLabel(collection, b[i], i)}]", changes, project);
                 }
                 else
                 {
@@ -82,7 +90,7 @@ internal static class SnapshotDiff
                 if (RowId(a[i]) is not { } id || !paired.Contains(id))
                     Record(changes, $"{path}[{RowLabel(collection, a[i], i)}]", null, Summary(a[i]));
 
-            if (collection == "Titles" && TitleOrderChanged(b, a, paired))
+            if (!project && collection == "Titles" && TitleOrderChanged(b, a, paired))
             {
                 var (from, to) = TitleOrder(b, a);
                 if (from != to) // e.g. 111 removed and a new 111 added in its place: the row entries already say it
@@ -92,15 +100,60 @@ internal static class SnapshotDiff
             return;
         }
 
-        for (var i = 0; i < Math.Max(b.Count, a.Count); i++)
+        // Rows the save re-creates (new Ids, no stored order) cannot be told apart by any sort key, so in a project
+        // snapshot the rows that did not change are cancelled first and only the rest are paired by position.
+        var bi = Enumerable.Range(0, b.Count).ToList();
+        var ai = Enumerable.Range(0, a.Count).ToList();
+        if (project && Recreated.Contains(collection))
+            CancelUnchanged(b, a, bi, ai);
+
+        // Paired and removed rows are labelled by their position before the save, added rows by their position after.
+        for (var k = 0; k < Math.Max(bi.Count, ai.Count); k++)
         {
-            var rowPath = $"{path}[{i + 1}]";
-            if (i >= a.Count)
-                Record(changes, rowPath, Summary(b[i]), null);
-            else if (i >= b.Count)
-                Record(changes, rowPath, null, Summary(a[i]));
+            if (k >= ai.Count)
+                Record(changes, $"{path}[{bi[k] + 1}]", Summary(b[bi[k]]), null);
+            else if (k >= bi.Count)
+                Record(changes, $"{path}[{ai[k] + 1}]", null, Summary(a[ai[k]]));
             else
-                CompareMembers(b[i], a[i], rowPath, changes);
+                CompareMembers(b[bi[k]], a[ai[k]], $"{path}[{bi[k] + 1}]", changes, project);
+        }
+    }
+
+    // Multiset match: each before row cancels at most one after row with the same content, children included.
+    private static void CancelUnchanged(List<JsonObject> b, List<JsonObject> a, List<int> bi, List<int> ai)
+    {
+        var bk = b.Select(RowKey).ToList();
+        var ak = a.Select(RowKey).ToList();
+        foreach (var i in bi.ToList())
+        {
+            var j = ai.FindIndex(x => ak[x] == bk[i]);
+            if (j < 0)
+                continue;
+            ai.RemoveAt(j);
+            bi.Remove(i);
+        }
+    }
+
+    // The row as Same() reads it: no Ids, empty members (null, "", false, []) dropped, a string list as a set, and
+    // child rows in sorted order, so rows that read as equal get the same key.
+    private static string RowKey(JsonObject row) => Canonical(row)!;
+
+    private static string? Canonical(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                return "{" + string.Join(",", obj
+                    .Where(p => p.Key != "Id" && !Empty(p.Value))
+                    .Select(p => $"{p.Key}:{Canonical(p.Value)}")) + "}";
+            case JsonArray array:
+                return "[" + string.Join(",", array
+                    .Select(item => item is JsonObject ? Canonical(item) : item?.ToString())
+                    .Order(StringComparer.Ordinal)) + "]";
+            case JsonValue value when value.TryGetValue<decimal>(out var number):
+                return number.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture);
+            default:
+                return node?.ToJsonString();
         }
     }
 
