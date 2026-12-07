@@ -1,7 +1,7 @@
 {{- # caller sets: sgr = sec (one SaleGridSection: Sale Adjustment Grid or Direct Comparison). Layout = the pricing screen: 2-row header, bands, final row; the comparables are split into tables (sgr.chunks). -}}
 {{- func nz; if $0 != null && $0 != ""; ret $0; end; ret "-"; end -}}
 {{- func sl(l, c); ret l | array.offset c.start | array.limit c.count; end -}}
-<div class="section-bar" style="text-align:center; text-decoration:underline; font-size:10pt;">{{ if sgr.is_direct_comparison }}ตารางแสดงวิธีการเปรียบเทียบตรง{{ else }}ตารางวิเคราะห์มูลค่าทรัพย์สิน (โดยวิธีเปรียบเทียบข้อมูลตลาด){{ end }}</div>
+<div class="section-bar" style="text-align:center; text-decoration:underline; font-size:10pt;">{{ if sgr.is_direct_comparison }}ตารางแสดงวิธีการเปรียบเทียบตรง{{ else }}ตารางวิเคราะห์มูลค่าทรัพย์สิน (โดยวิธีเปรียบเทียบราคาตลาด){{ end }}</div>
 {{ ctx = sgr.context }}{{ include 'partials/book-method-banner' }}
 
 {{ if sgr.comparable_headers && sgr.comparable_headers.size > 0 }}

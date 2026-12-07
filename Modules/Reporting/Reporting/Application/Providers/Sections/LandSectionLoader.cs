@@ -294,6 +294,31 @@ internal static class LandSectionLoader
 
             sections.Add(new LandSection
             {
+                // The raw codes behind the Thai text above: the short form prints every option of the group and ticks these.
+                Choices = new Dictionary<string, StoredChoice>
+                {
+                    ["Location"] = StoredChoice.Of(landRow.LandZoneType),
+                    ["Environment"] = StoredChoice.Of(landRow.EnvironmentType, landRow.EnvironmentTypeOther),
+                    ["UrbanPlanningColor"] = StoredChoice.Of(landRow.UrbanPlanningColor, landRow.UrbanPlanningColorOther),
+                    ["TypeOfUrbanPlanning"] = StoredChoice.Of(landRow.UrbanPlanningType),
+                    ["AnticipationOfProsperity"] = StoredChoice.Of(landRow.PropertyAnticipationType),
+                    ["DevelopmentSuitability"] = StoredChoice.Of(landRow.DevelopmentSuitabilityType),
+                    ["LandUse"] = StoredChoice.Of(landRow.LandUseType),
+                    ["RoadSurface"] = StoredChoice.Of(landRow.RoadSurfaceType, landRow.RoadSurfaceTypeOther),
+                    ["LandEntranceExit"] = StoredChoice.Of(landRow.LandEntranceExitType),
+                    ["LandAccessibility"] = StoredChoice.Of(landRow.LandAccessibilityType),
+                    ["Transportation"] = StoredChoice.Of(landRow.TransportationAccessType, landRow.TransportationAccessTypeOther),
+                    ["PublicUtility"] = StoredChoice.Of(landRow.PublicUtilityType),
+                    ["Pollution"] = StoredChoice.Of(landRow.PollutionType, landRow.PollutionTypeOther),
+                    ["CheckBy"] = StoredChoice.Of(landRow.LandCheckMethodType, landRow.LandCheckMethodTypeOther),
+                    ["Eviction"] = StoredChoice.Of(landRow.EvictionType, landRow.EvictionTypeOther),
+                    ["LandShape"] = StoredChoice.Of(landRow.LandShapeType),
+                    ["PlotLocation"] = StoredChoice.Of(landRow.PlotLocationType),
+                    ["Landfill"] = StoredChoice.Of(landRow.LandFillType, landRow.LandFillTypeOther),
+                    // One row of boxes for the property's titles: a code ticked on any of them.
+                    ["BoundaryMarker"] = StoredChoice.Union(rows.Select(r => StoredChoice.Of(r.BoundaryMarkerType, r.BoundaryMarkerRemark))),
+                    ["DocumentValidation"] = StoredChoice.Union(rows.Select(r => StoredChoice.Of(r.DocumentValidationResultType))),
+                },
                 EvictionType           = evictionType,
                 EvictionRemark         = AppraisalSummaryCommonLoader.FirstNonBlank(landRow.EvictionRemark),
                 Deductions             = deductions,

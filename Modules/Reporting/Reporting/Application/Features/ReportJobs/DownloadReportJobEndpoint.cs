@@ -9,8 +9,10 @@ namespace Reporting.Application.Features.ReportJobs;
 ///
 /// Streams the generated PDF artifact to the caller.
 ///
-/// IDOR guard: same owner-only check as GetReportJobStatusEndpoint — returns 404 for unknown
-/// or foreign jobs rather than 403 so the existence of the jobId is not leaked.
+/// IDOR guard: the job's owner only (as GetReportJobStatusEndpoint) — returns 404 for unknown
+/// or foreign jobs rather than 403 so the existence of the jobId is not leaked. The one exception is the
+/// appraisal book: its previews are shared by everyone who can open the appraisal's report book
+/// (see <see cref="CanRead"/>).
 ///
 /// Path safety: the StoragePath used to read the file is exclusively the value stored in the
 /// database row (a Guid-named file written by ReportGenerationJob). No client-supplied path is
@@ -54,6 +56,13 @@ public sealed class DownloadReportJobEndpoint : ICarterModule
         }
     }
 
+    /// <summary>
+    /// A job is the owner's, except an appraisal-book preview: the report-book page shows the last preview whoever made it, and any signed-in user can
+    /// already generate the same book (GET /reports/appraisal-book/{id} is login-only), so reading a colleague's preview of it exposes nothing new.
+    /// </summary>
+    internal static bool CanRead(string reportTypeKey, string requestedBy, string userCode) =>
+        requestedBy == userCode || reportTypeKey == "appraisal-book";
+
     private static async Task<IResult> HandleAsync(
         Guid jobId,
         HttpContext httpContext,
@@ -70,8 +79,8 @@ public sealed class DownloadReportJobEndpoint : ICarterModule
 
         var job = await dbContext.ReportJobs.FindAsync([jobId], cancellationToken);
 
-        // IDOR guard: 404 for unknown OR foreign jobs (owner-only).
-        if (job is null || job.RequestedBy != userCode)
+        // IDOR guard: 404 for unknown OR foreign jobs (owner-only, except appraisal-book previews).
+        if (job is null || !CanRead(job.ReportTypeKey, job.RequestedBy, userCode))
         {
             return Results.NotFound(new { error = "Report job not found." });
         }

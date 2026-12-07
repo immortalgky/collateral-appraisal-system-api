@@ -66,6 +66,8 @@ public class ReportArtifactCleanupJob(
                 try
                 {
                     File.Delete(job.StoragePath);
+                    // the appraisal book's outline stored next to its PDF goes with it
+                    File.Delete(Reporting.Application.CustomSections.BookOutlineStore.PathFor(job.StoragePath));
                     deletedFiles++;
                 }
                 catch (Exception ex)

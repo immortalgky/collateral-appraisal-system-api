@@ -11,7 +11,13 @@
     {{ include 'partials/summary-styles' }}
 
     /* Numbered body sections (label : value pages); last so it wins over the shared rules. */
-    {{ include 'partials/book-flow-styles' }}
+    {{ include 'partials/book-flow-styles' }}{{ if model.book_format == 'short' }}
+
+    /* Short form (ฉบับย่อ) checkbox pages. */
+    {{ include 'partials/book-short-styles' }}{{ end }}{{ if model.custom_sections.size > 0 }}
+
+    /* Custom sections written in the report-book editor. */
+    {{ include 'partials/book-custom-styles' }}{{ end }}
   </style>
 </head>
 <body>
@@ -20,25 +26,25 @@
 {{ has_appendix_images = false; has_attachments = false }}
 {{ if model.appendix_section }}{{ for g in model.appendix_section.groups }}{{ if g.is_attachment }}{{ has_attachments = true }}{{ else }}{{ has_appendix_images = true }}{{ end }}{{ end }}{{ end }}
 {{~ # The other book types keep the one appendix of old (each group's images and PDFs together): no separate เอกสารแนบท้าย yet. ~}}
-{{ if model.body_type != "standard" && model.body_type != "condo" && model.body_type != "machine" && model.body_type != "construction" && model.body_type != "block" }}{{ has_appendix_images = model.appendix_section != null; has_attachments = false }}{{ end }}
+{{ if model.body_type != "standard" && model.body_type != "condo" && model.body_type != "machine" && model.body_type != "construction" && model.body_type != "block" }}{{ has_appendix_images = model.appendix_section != null; has_attachments = false }}{{ end }}{{ include 'partials/book-main-layout' }}
 
 <!-- ══ HEADER: external (cover + company letter) vs internal (the cover; the bank's appraisal-summary form(s) follow the contents, below) — raw part: no running header, no page number ══ -->
-{{ part_kind = 'raw'; part_id = ''; include 'partials/book-part' }}
+{{ if rep_cover }}{{ include 'partials/book-funcs' }}{{ cp_key = 'cover'; include 'partials/book-custom-parts' }}{{ else }}{{ part_kind = 'raw'; part_id = ''; include 'partials/book-part' }}{{ if model.emit_part_keys }}<!-- KEY: cover|||{{ model.is_external ? 'ปกและหนังสือนำส่ง' : 'ปก' }} -->{{ end }}
 {{ if model.is_external }}
   {{ include 'partials/book-cover-external' }}
   {{ include 'partials/book-letter-external' }}
 {{ else }}
   {{ include 'partials/book-cover-internal' }}
-{{ end }}
+{{ end }}{{ end }}
 {{ include 'partials/book-front-matter' }}
 {{ if model.is_external }}
 {{~ # External only: the letter keeps its heading and opening; the field rows and the value box are this page, a numbered FRONT part right after the contents. ~}}
-{{ include 'partials/book-ext-summary' }}
+{{ if rep_summary }}{{ include 'partials/book-funcs' }}{{ cp_key = 'summary'; include 'partials/book-custom-parts' }}{{ else }}{{ include 'partials/book-ext-summary' }}{{ end }}
 {{ end }}
 {{ has_summary = !model.is_external && (model.body_type == "standard" || model.body_type == "condo" || model.body_type == "machine" || model.body_type == "construction" || model.body_type == "block") }}
-{{ if has_summary }}
+{{ if has_summary }}{{ if rep_summary }}{{ include 'partials/book-funcs' }}{{ cp_key = 'summary'; include 'partials/book-custom-parts' }}{{ else }}
 {{~ # Internal only: the bank's summary form(s) come after the contents and before the numbered body — a numbered FRONT part (II, III …, id "summary", the contents lists its first page), so the body numbering still starts at 1. ~}}
-{{ part_kind = 'front'; part_id = 'summary'; include 'partials/book-part' }}
+{{ part_kind = 'front'; part_id = 'summary'; include 'partials/book-part' }}{{ if model.emit_part_keys }}<!-- KEY: summary|||{{ summary_toc }} -->{{ end }}
   {{ include 'partials/book-summary-body' }}
   <!-- A Standard appraisal can fan out to several forms (land-building, condo, machine) exactly as the
        appraisal-summary report does: the first is this model, the rest are model.extra_summary_forms, and
@@ -51,15 +57,15 @@
   </div>
   {{ end }}
   {{ model = book_model }}
-{{ end }}
+{{ end }}{{ end }}
 
 {{ if model.body_type == "standard" || model.body_type == "condo" || model.body_type == "machine" || model.body_type == "construction" || model.body_type == "block" }}
 {{~ # Every numbered book: section 1 is the intro page (วัตถุประสงค์), after the summary form(s); the flows below number their sections from 2. ~}}
-{{ include 'partials/book-intro' }}
+{{ if rep_intro }}{{ include 'partials/book-funcs' }}{{ else }}{{ include 'partials/book-intro' }}{{ end }}{{ cp_key = 'intro'; include 'partials/book-custom-parts' }}
 {{~ # Land + building and condo books: numbered sections 1-8, then ภาคผนวก (maps, plans, photos) and เอกสารแนบท้าย (copies of documents). ~}}
-{{ if model.body_type == "construction" }}{{ include 'partials/book-flow-construction' }}{{ else if model.body_type == "block" }}{{ include 'partials/book-flow-block' }}{{ else }}{{ include 'partials/book-flow-main' }}{{ end }}
-{{ if has_appendix_images }}{{ include 'partials/book-appendix' }}{{ end }}
-{{ if has_attachments }}{{ include 'partials/book-attachments' }}{{ end }}
+{{ if model.body_type == "construction" }}{{ include 'partials/book-flow-construction' }}{{ else if model.body_type == "block" }}{{ include 'partials/book-flow-block' }}{{ else }}{{ include 'partials/book-flow-main' }}{{ end }}{{ cp_key = 'end'; include 'partials/book-custom-parts' }}
+{{ if rep_appendix }}{{ cp_key = 'appendix'; include 'partials/book-custom-parts' }}{{ else if has_appendix_images }}{{ include 'partials/book-appendix' }}{{ end }}
+{{ if rep_attach }}{{ cp_key = 'attach'; include 'partials/book-custom-parts' }}{{ else if has_attachments }}{{ include 'partials/book-attachments' }}{{ end }}
 {{ else }}
 
 <!-- ══ Shared detail sections (rendered for BOTH internal & external; each on a new page when its data is present) ══ -->

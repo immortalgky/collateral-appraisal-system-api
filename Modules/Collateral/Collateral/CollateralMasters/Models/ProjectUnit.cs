@@ -4,7 +4,7 @@ namespace Collateral.CollateralMasters.Models;
 /// First-class per-unit master record for a PRJ (block-project) <see cref="CollateralMaster"/>.
 /// Replaces the opaque <c>StructureJson</c> blob that existed on <see cref="ProjectDetail"/>.
 ///
-/// Condo-type fields (Floor, TowerName, CondoRegistrationNumber, RoomNumber) and
+/// Condo-type fields (FloorNumber, FloorLevel, TowerName, CondoRegistrationNumber, RoomNumber) and
 /// LandAndBuilding-type fields (PlotNumber, HouseNumber, NumberOfFloors, LandArea) are both
 /// nullable — only the relevant set is populated depending on the parent project's
 /// <see cref="ProjectDetail.ProjectType"/>.
@@ -21,7 +21,11 @@ public class ProjectUnit : Entity<Guid>
 
     // ----- Condo-side identity fields (nullable; populated only for Condo projects) -----
 
-    public int? Floor { get; private set; }
+    /// <summary>Floor name as shown and printed, e.g. "12A". Display only.</summary>
+    public string? FloorNumber { get; private set; }
+
+    /// <summary>Real storey count used only by the floor-increment calculation (e.g. 13 for "12A").</summary>
+    public int? FloorLevel { get; private set; }
     public string? TowerName { get; private set; }
     public string? CondoRegistrationNumber { get; private set; }
     public string? RoomNumber { get; private set; }
@@ -89,7 +93,8 @@ public class ProjectUnit : Entity<Guid>
     public static ProjectUnit CreateCondo(
         Guid collateralMasterId,
         int sequenceNumber,
-        int? floor = null,
+        string? floorNumber = null,
+        int? floorLevel = null,
         string? towerName = null,
         string? condoRegistrationNumber = null,
         string? roomNumber = null,
@@ -102,7 +107,8 @@ public class ProjectUnit : Entity<Guid>
             Id = Guid.CreateVersion7(),
             CollateralMasterId = collateralMasterId,
             SequenceNumber = sequenceNumber,
-            Floor = floor,
+            FloorNumber = floorNumber,
+            FloorLevel = floorLevel,
             TowerName = towerName,
             CondoRegistrationNumber = condoRegistrationNumber,
             RoomNumber = roomNumber,

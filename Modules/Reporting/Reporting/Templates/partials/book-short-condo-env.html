@@ -1,0 +1,18 @@
+{{~ # Partial: the environment / road / utilities / position rows of a condo location as the SHORT FORM; shared by book-short-condo-s1 and book-short-condo-s1-added. Caller sets cd and cdr (= cd.short_rows). ~}}
+{{ sf_bar 'สภาพแวดล้อมและการใช้ประโยชน์' }}
+{{ sf_row 'สภาพแวดล้อม' (sf_opts cdr['Environment']) }}
+{{ sf_row 'ผังเมือง (สี)' (sf_opts cdr['UrbanPlanningColor']) }}
+{{ sf_row 'ผังเมือง (ประเภท)' (sf_opts cdr['TypeOfUrbanPlanning']) }}
+{{ sf_row 'การใช้ประโยชน์ที่ดิน' (sf_opts cdr['LandUse']) }}
+{{ sf_bar 'การคมนาคม' }}
+{{ sf_row2 'ถนนผ่านหน้าโครงการ' (sf_fld '' (cd.road_pass_in_front_of_land ? cd.road_pass_in_front_of_land : cd.located_on_road) null null true) 'ซอย' (sf_fld '' cd.soi null null true) }}
+{{ sf_row 'การเดินทาง' (sf_opts cdr['Transportation']) }}
+{{ sf_bar 'ระบบสาธารณูปโภคผ่านหน้าทรัพย์สิน' }}
+{{ sf_row 'สาธารณูปโภค' (sf_opts cdr['PublicUtility']) }}
+{{ sf_bar 'ปัญหาสภาพแวดล้อมบริเวณใกล้เคียงที่มีผลกระทบต่อทรัพย์สิน' }}
+{{ sf_row 'ปัญหาน้ำท่วมขัง' (sf_yn 'ไม่มี' (cd.has_flood_problem == false) 'มี' (cd.has_flood_problem == true) cd.flood_problem_remark) }}
+{{ sf_row 'ปัญหาด้านมลพิษ' (sf_yn 'ไม่มี' (cd.has_pollution_problem == false) 'มี' (cd.has_pollution_problem == true) cd.pollution_problem_remark) }}
+{{ sf_row 'ประเภทมลพิษ' (sf_opts cdr['Pollution']) '' (cd.has_pollution_problem == true) }}
+{{ sf_row 'ปัญหาอื่นๆ' (sf_yn 'ไม่มี' (cd.has_other_environment_problem == false) 'มี' (cd.has_other_environment_problem == true) cd.other_environment_problem_remark) }}
+{{ sf_bar 'การตรวจสอบตำแหน่งที่ตั้งทรัพย์สิน' }}
+{{ sf_row 'ตำแหน่งห้องชุด' (sf_yn 'ถูกต้อง' (cd.position_correct == true) 'ไม่ถูกต้อง' (cd.position_correct == false) (cd.position_correct == false ? cd.position_remark : null)) }}

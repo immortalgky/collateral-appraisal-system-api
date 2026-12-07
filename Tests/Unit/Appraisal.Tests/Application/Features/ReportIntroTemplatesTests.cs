@@ -1,4 +1,4 @@
-using Appraisal.Application.Features.Appraisals.GetReportIntroSuggested;
+using Shared.Reports;
 
 namespace Appraisal.Tests.Application.Features;
 

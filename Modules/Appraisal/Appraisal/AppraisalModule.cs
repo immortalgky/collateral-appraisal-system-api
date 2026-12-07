@@ -82,6 +82,9 @@ public static class AppraisalModule
         // Register Appendix repository
         services.AddScoped<IAppraisalAppendixRepository, AppraisalAppendixRepository>();
 
+        // Register Report Book repository
+        services.AddScoped<IAppraisalReportBookRepository, AppraisalReportBookRepository>();
+
         // Register Appraisal Document (valuation document checklist) repository
         services.AddScoped<IAppraisalDocumentRepository, AppraisalDocumentRepository>();
 

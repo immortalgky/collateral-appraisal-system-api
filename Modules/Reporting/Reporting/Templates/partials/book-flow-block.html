@@ -28,7 +28,7 @@ end -}}
 {{ blk = model.block_section }}{{ pj = blk.project }}{{ land = blk.land }}
 {{ unit_word = blk.is_condo ? 'ห้อง' : 'หลัง' }}{{ model_word = blk.is_condo ? 'แบบห้องชุด' : 'แบบบ้าน' }}
 
-{{ part_kind = 'body'; part_id = 's2'; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = 's2'; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'location' 2 'ทำเลที่ตั้งทรัพย์สิน' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>2.</span><span>ทำเลที่ตั้งทรัพย์สิน</span></div>
 <div class="bk-h2"><span>2.1</span><span>ที่ตั้งทรัพย์สินที่ประเมิน</span></div>
@@ -48,7 +48,7 @@ end -}}
 </div>
 </div>
 
-{{ part_kind = 'body'; part_id = 's3'; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = 's3'; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'project' 3 'รายละเอียดโครงการ' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>3.</span><span>รายละเอียดโครงการ</span></div>
 {{ pic = appx_img 'LAND_PLAN' 'BLUEPRINT' }}{{ if pic && pic.img_src }}<div class="bk-img"><img alt="" src="{{ pic.img_src }}"/>{{ if pic.caption }}<div class="cap">{{ pic.caption }}</div>{{ end }}</div>{{ end }}
@@ -91,7 +91,7 @@ end -}}
 {{ end }}
 </div>
 
-{{ part_kind = 'body'; part_id = 's4'; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = 's4'; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'models' 4 model_word }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>4.</span><span>{{ model_word }}</span></div>
 <table class="vt">
@@ -151,7 +151,7 @@ end -}}
 {{ for m in blk.models }}{{ if m.analyses && m.analyses.size > 0 }}<div class="vm">{{ subs = m.analyses }}{{ include 'partials/book-sub-analyses' }}</div>{{ end }}{{ end }}
 </div>
 
-{{ part_kind = 'body'; part_id = 's6'; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = 's6'; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'prices' 6 (blk.is_condo ? 'สรุปราคาประเมินรายยูนิต' : 'สรุปราคาประเมินรายแปลง') }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>6.</span><span>{{ blk.is_condo ? 'สรุปราคาประเมินรายยูนิต' : 'สรุปราคาประเมินรายแปลง' }} เพื่อสนับสนุนรายย่อยโครงการ</span></div>
 <style>
@@ -178,7 +178,7 @@ end -}}
   <thead><tr><th style="width:30px;">ลำดับ</th><th style="width:30px;">ชั้นที่</th><th style="width:40px;">อาคาร</th><th style="width:52px;">ห้องชุดเลขที่</th><th>แบบห้องชุด</th><th style="width:44px;">ห้องชุด</th><th style="width:48px;">พื้นที่ใช้สอย<br/>(ตร.ม.)</th><th style="width:66px;">ราคาขาย<br/>โครงการ (บาท)</th><th style="width:66px;">ราคาประเมิน<br/>(บาท)</th><th style="width:58px;">ราคา/ตร.ม.<br/>(บาท)</th><th style="width:66px;">ราคาบังคับขาย<br/>(บาท)</th><th style="width:66px;">มูลค่าประกัน<br/>อัคคีภัย (บาท)</th></tr></thead>
   <tbody>
     {{ for u in blk.condo_units }}
-    <tr><td class="c">{{ u.sequence }}</td><td class="c">{{ u.floor }}</td><td class="c">{{ u.tower_name }}</td><td class="c">{{ u.condo_registration_number }}</td><td class="c">{{ u.model_type }}</td><td class="c">{{ u.room_number }}</td><td class="c">{{ f2 u.usable_area }}</td><td class="r">{{ f0 u.selling_price }}</td><td class="r">{{ f0 u.appraisal_value }}</td><td class="r">{{ f2 u.price_per_sqm }}</td><td class="r">{{ f0 u.forced_sale_value }}</td><td class="r">{{ f0 u.coverage_amount }}</td></tr>
+    <tr><td class="c">{{ u.sequence }}</td><td class="c">{{ u.floor_number }}</td><td class="c">{{ u.tower_name }}</td><td class="c">{{ u.condo_registration_number }}</td><td class="c">{{ u.model_type }}</td><td class="c">{{ u.room_number }}</td><td class="c">{{ f2 u.usable_area }}</td><td class="r">{{ f0 u.selling_price }}</td><td class="r">{{ f0 u.appraisal_value }}</td><td class="r">{{ f2 u.price_per_sqm }}</td><td class="r">{{ f0 u.forced_sale_value }}</td><td class="r">{{ f0 u.coverage_amount }}</td></tr>
     {{ end }}
   </tbody>
 </table>
@@ -187,7 +187,7 @@ end -}}
 </div>
 
 {{ if model.comparison_sections.size > 0 }}
-{{ part_kind = 'body'; part_id = 's7'; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = 's7'; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'comparison' 7 'ข้อมูลตลาดเปรียบเทียบ' }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>7.</span><span>ข้อมูลตลาดเปรียบเทียบ</span></div>
 {{~ # One table set per model, in the order of the models; section-comparison's own title bar is hidden (the model heading replaces it). ~}}

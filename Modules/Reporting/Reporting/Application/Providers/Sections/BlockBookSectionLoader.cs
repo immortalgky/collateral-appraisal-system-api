@@ -109,7 +109,7 @@ internal static class BlockBookSectionLoader
 
             -- RS07: unit rows (every unit, sold or not — they have to add up to the block totals)
             SELECT u.SequenceNumber, u.PlotNumber, u.HouseNumber, u.ModelType, u.LandArea, u.UsableArea,
-                   u.SellingPrice, u.Floor, u.TowerName, u.CondoRegistrationNumber, u.RoomNumber,
+                   u.SellingPrice, u.FloorNumber, u.TowerName, u.CondoRegistrationNumber, u.RoomNumber,
                    up.TotalAppraisalValueRounded AS AppraisalValue, up.StandardPrice AS PricePerSqm,
                    up.ForceSellingPrice AS ForcedSaleValue, up.CoverageAmount
             FROM appraisal.ProjectUnits u
@@ -415,7 +415,7 @@ internal static class BlockBookSectionLoader
             CondoUnits = !isCondo ? [] : unitRows.Select(u => new BlockCondoUnitRow
             {
                 Sequence = u.SequenceNumber,
-                Floor = u.Floor,
+                FloorNumber = u.FloorNumber,
                 TowerName = u.TowerName,
                 CondoRegistrationNumber = u.CondoRegistrationNumber,
                 RoomNumber = u.RoomNumber,
@@ -619,7 +619,7 @@ internal static class BlockBookSectionLoader
         public decimal? LandArea { get; init; }
         public decimal? UsableArea { get; init; }
         public decimal? SellingPrice { get; init; }
-        public int? Floor { get; init; }
+        public string? FloorNumber { get; init; }
         public string? TowerName { get; init; }
         public string? CondoRegistrationNumber { get; init; }
         public string? RoomNumber { get; init; }

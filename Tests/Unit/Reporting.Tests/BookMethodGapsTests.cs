@@ -251,7 +251,7 @@ public class BookMethodGapsTests
     {
         var html = await RenderBuildingPageAsync(CostBuilding(6_000_000m));
 
-        html.Should().NotContain("รายการประเมินทรัพย์สินโดยวิธีต้นทุน").And.NotContain("ปรับโดยผู้ประเมิน").And.NotContain("<table class=\"grid\">");
+        html.Should().NotContain("รายการประเมินทรัพย์สินโดยวิธีคิดจากต้นทุน").And.NotContain("ปรับโดยผู้ประเมิน").And.NotContain("<table class=\"grid\">");
     }
 
     [Fact]
@@ -349,7 +349,7 @@ public class BookMethodGapsTests
 
     private static string CostSummary(string html)
     {
-        var start = html.IndexOf("สรุปมูลค่าทรัพย์สินโดยวิธีต้นทุน", StringComparison.Ordinal);
+        var start = html.IndexOf("สรุปมูลค่าทรัพย์สินโดยวิธีคิดจากต้นทุน", StringComparison.Ordinal);
         return html[start..];
     }
 

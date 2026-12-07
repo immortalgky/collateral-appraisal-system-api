@@ -1,5 +1,5 @@
 {{~ # Partial: the valuation chapter (condo valuation table, then the pricing methods per group). Caller sets val_no ('6' or '4'), val_id ('s6' ...) and val_title. ~}}
-{{ part_kind = 'body'; part_id = val_id; include 'partials/book-part' }}
+{{ part_kind = 'body'; part_id = val_id; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey 'valuation' val_no val_title }}{{ end }}
 <div class="bk">
 <div class="bk-h1"><span>{{ val_no }}.</span><span>{{ val_title }}</span></div>
 {{ multi6 = model.pricing_groups.size > 1 }}

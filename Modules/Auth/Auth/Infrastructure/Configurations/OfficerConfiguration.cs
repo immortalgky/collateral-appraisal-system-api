@@ -21,5 +21,8 @@ public class OfficerConfiguration : IEntityTypeConfiguration<Officer>
 
         builder.HasIndex(o => o.DepartmentCode);
         builder.HasIndex(o => o.CostCenterCode);
+        // Requestor org lookup: AspNetUsers.EmployeeId -> Officers.OfficerId (one officer per employee).
+        // AS400 fixed-width imports can leave '' — exclude blanks so they neither collide nor match.
+        builder.HasIndex(o => o.OfficerId).IsUnique().HasFilter("[OfficerId] IS NOT NULL AND [OfficerId] <> ''");
     }
 }

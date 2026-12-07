@@ -27,7 +27,7 @@ namespace Reporting.Application.Providers;
 ///   ProjectModels: ModelName, BuildingType, NumberOfFloors, NumberOfHouse,
 ///     StartingPriceMin, StartingPriceMax, UsableAreaMin, UsableAreaMax, StandardUsableArea.
 ///   ProjectUnits: SequenceNumber, PlotNumber, HouseNumber, ModelType, LandArea,
-///     UsableArea, SellingPrice, Floor (int?), TowerName, RoomNumber, IsSold.
+///     UsableArea, SellingPrice, FloorNumber (string?), TowerName, RoomNumber, IsSold.
 ///   ProjectUnitPrices: TotalAppraisalValueRounded, ForceSellingPrice, CoverageAmount,
 ///     StandardPrice (used as PricePerSqm for Condo).
 ///
@@ -162,7 +162,7 @@ public sealed class AppraisalSummaryBlockDataProvider(
                 u.LandArea,
                 u.UsableArea,
                 u.SellingPrice,
-                u.Floor,
+                u.FloorNumber,
                 u.TowerName,
                 u.CondoRegistrationNumber,
                 u.RoomNumber,
@@ -316,7 +316,7 @@ public sealed class AppraisalSummaryBlockDataProvider(
                 condoUnits.Add(new BlockCondoUnitRow
                 {
                     Sequence       = u.SequenceNumber,
-                    Floor          = u.Floor,
+                    FloorNumber    = u.FloorNumber,
                     TowerName      = u.TowerName,
                     CondoRegistrationNumber = u.CondoRegistrationNumber,
                     RoomNumber     = u.RoomNumber,
@@ -672,7 +672,7 @@ public sealed class AppraisalSummaryBlockDataProvider(
         public decimal? UsableArea      { get; init; }
         public decimal? SellingPrice    { get; init; }
         // Condo-side
-        public int?     Floor           { get; init; }
+        public string?  FloorNumber     { get; init; }
         public string?  TowerName       { get; init; }
         public string?  CondoRegistrationNumber { get; init; }
         public string?  RoomNumber      { get; init; }

@@ -7,25 +7,25 @@
   <div class="bk-title">สารบัญ</div>
   <div class="bk-toc hd"><span></span><i style="border:0"></i><span>หน้า</span></div>
   {{~ # The external book's สรุปผลการประเมินมูลค่าทรัพย์สิน page comes right after this one (front part "extsummary"), first in the list. ~}}
-  {{ if model.is_external }}{{ toc 'สรุปผลการประเมินมูลค่าทรัพย์สิน' 'extsummary' }}{{ end }}
+  {{ if model.is_external }}{{ if !rep_summary }}{{ toc 'สรุปผลการประเมินมูลค่าทรัพย์สิน' 'extsummary' }}{{ end }}{{ cp_key = 'summary'; include 'partials/book-custom-toc' }}{{ end }}
   {{~ # The internal book's summary form(s) come right after this page (front part "summary"): its own title, unnumbered, first in the list. The title is the one the form prints (a construction summary and a block summary have a fixed one). ~}}
   {{ if !model.is_external && (model.body_type == "standard" || model.body_type == "condo" || model.body_type == "machine" || model.body_type == "construction" || model.body_type == "block") }}
     {{ if model.body_type == "construction" }}{{ summary_toc = 'สรุปรายงานการตรวจงานก่อสร้าง' }}{{ else if model.body_type != "block" && model.report_title }}{{ summary_toc = model.report_title }}{{ else }}{{ summary_toc = 'สรุปรายงานการประเมินราคาทรัพย์สิน' }}{{ end }}
-    {{ toc summary_toc 'summary' }}
+    {{ if !rep_summary }}{{ toc summary_toc 'summary' }}{{ end }}{{ cp_key = 'summary'; include 'partials/book-custom-toc' }}
   {{ end }}
   {{~ # Section 1 of every numbered book is the report intro page (วัตถุประสงค์, part id "s1"); it follows the summary form(s) (an external book: the company letter's summary, listed first above). The other sections start at 2. ~}}
-  {{ if model.body_type == "standard" || model.body_type == "condo" || model.body_type == "machine" || model.body_type == "construction" || model.body_type == "block" }}{{ toc '1. วัตถุประสงค์' 's1' }}{{ end }}
+  {{ if model.body_type == "standard" || model.body_type == "condo" || model.body_type == "machine" || model.body_type == "construction" || model.body_type == "block" }}{{ if !rep_intro }}{{ toc '1. วัตถุประสงค์' 's1' }}{{ end }}{{ cp_key = 'intro'; include 'partials/book-custom-toc' }}{{ end }}
   {{ if model.body_type == "standard" || model.body_type == "condo" }}
     {{ if has_s12 }}
-    {{ toc ('' + s1_no + '. ทำเลที่ตั้งทรัพย์สิน') ('s' + s1_no) }}
-    {{ if has_s2 }}{{ toc ('' + s2_no + '. ' + s2_title) ('s' + s2_no) }}
+    {{ if !rep_location }}{{ toc ('' + s1_no + '. ทำเลที่ตั้งทรัพย์สิน') ('s' + s1_no) }}{{ end }}{{ cp_key = 'location'; include 'partials/book-custom-toc' }}
+    {{ if has_s2 }}{{ if !rep_title }}{{ toc ('' + s2_no + '. ' + s2_title) ('s' + s2_no) }}{{ end }}{{ cp_key = 'title'; include 'partials/book-custom-toc' }}
     {{ end }}{{ end }}
-    {{ toc ('' + s3_no + '. ทรัพย์สินที่ประเมินมูลค่า') ('s' + s3_no) }}
-    {{ if has_law }}{{ toc ('' + law_no + '. กฎหมายและข้อกำหนดที่เกี่ยวข้อง') ('s' + law_no) }}{{ end }}
-    {{ toc ('' + tail_no + '. การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า') ('s' + tail_no) }}
-    {{ toc ('' + (tail_no + 1) + '. การประเมินมูลค่าทรัพย์สิน') ('s' + (tail_no + 1)) }}
-    {{ toc ('' + (tail_no + 2) + '. สรุปการประเมินมูลค่าทรัพย์สิน') ('s' + (tail_no + 2)) }}
-    {{ if model.comparison_sections.size > 0 }}{{ toc ('' + (tail_no + 3) + '. ข้อมูลตลาดเปรียบเทียบ') ('s' + (tail_no + 3)) }}{{ end }}
+    {{ if !rep_property }}{{ toc ('' + s3_no + '. ทรัพย์สินที่ประเมินมูลค่า') ('s' + s3_no) }}{{ end }}{{ cp_key = 'property'; include 'partials/book-custom-toc' }}
+    {{ if has_law }}{{ if !rep_law }}{{ toc ('' + law_no + '. กฎหมายและข้อกำหนดที่เกี่ยวข้อง') ('s' + law_no) }}{{ end }}{{ cp_key = 'law'; include 'partials/book-custom-toc' }}{{ end }}
+    {{ if !rep_analysis }}{{ toc ('' + tail_no + '. การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า') ('s' + tail_no) }}{{ end }}{{ cp_key = 'analysis'; include 'partials/book-custom-toc' }}
+    {{ if !rep_valuation }}{{ toc ('' + no_val + '. การประเมินมูลค่าทรัพย์สิน') ('s' + no_val) }}{{ end }}{{ cp_key = 'valuation'; include 'partials/book-custom-toc' }}
+    {{ if !rep_conclusion }}{{ toc ('' + no_concl + '. สรุปการประเมินมูลค่าทรัพย์สิน') ('s' + no_concl) }}{{ end }}{{ cp_key = 'conclusion'; include 'partials/book-custom-toc' }}
+    {{ if model.comparison_sections.size > 0 && !rep_comparison }}{{ toc ('' + no_cmp + '. ข้อมูลตลาดเปรียบเทียบ') ('s' + no_cmp) }}{{ end }}{{ cp_key = 'comparison'; include 'partials/book-custom-toc' }}
   {{ else if model.body_type == "block" }}
     {{ toc '2. ทำเลที่ตั้งทรัพย์สิน' 's2' }}
     {{ toc '3. รายละเอียดโครงการ' 's3' }}
@@ -41,12 +41,12 @@
     {{ toc '5. ความคืบหน้างานก่อสร้าง' 's5' }}
     {{ toc '6. สรุปผลการตรวจงวดงานก่อสร้าง' 's6' }}
   {{ else if model.body_type == "machine" }}
-    {{ toc ('' + s1_no + '. ทำเลที่ตั้งทรัพย์สิน') ('s' + s1_no) }}
-    {{ toc ('' + s3_no + '. ทรัพย์สินที่ประเมินมูลค่า') ('s' + s3_no) }}
-    {{ toc ('' + tail_no + '. การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า') ('s' + tail_no) }}
-    {{ toc ('' + (tail_no + 1) + '. การประเมินมูลค่าทรัพย์สิน') ('s' + (tail_no + 1)) }}
-    {{ toc ('' + (tail_no + 2) + '. สรุปการประเมินมูลค่าทรัพย์สิน') ('s' + (tail_no + 2)) }}
-    {{ if model.comparison_sections.size > 0 }}{{ toc ('' + (tail_no + 3) + '. ข้อมูลตลาดเปรียบเทียบ') ('s' + (tail_no + 3)) }}{{ end }}
+    {{ if !rep_location }}{{ toc ('' + s1_no + '. ทำเลที่ตั้งทรัพย์สิน') ('s' + s1_no) }}{{ end }}{{ cp_key = 'location'; include 'partials/book-custom-toc' }}
+    {{ if !rep_property }}{{ toc ('' + s3_no + '. ทรัพย์สินที่ประเมินมูลค่า') ('s' + s3_no) }}{{ end }}{{ cp_key = 'property'; include 'partials/book-custom-toc' }}
+    {{ if !rep_analysis }}{{ toc ('' + tail_no + '. การวิเคราะห์ทรัพย์สินที่ประเมินมูลค่า') ('s' + tail_no) }}{{ end }}{{ cp_key = 'analysis'; include 'partials/book-custom-toc' }}
+    {{ if !rep_valuation }}{{ toc ('' + no_val + '. การประเมินมูลค่าทรัพย์สิน') ('s' + no_val) }}{{ end }}{{ cp_key = 'valuation'; include 'partials/book-custom-toc' }}
+    {{ if !rep_conclusion }}{{ toc ('' + no_concl + '. สรุปการประเมินมูลค่าทรัพย์สิน') ('s' + no_concl) }}{{ end }}{{ cp_key = 'conclusion'; include 'partials/book-custom-toc' }}
+    {{ if model.comparison_sections.size > 0 && !rep_comparison }}{{ toc ('' + no_cmp + '. ข้อมูลตลาดเปรียบเทียบ') ('s' + no_cmp) }}{{ end }}{{ cp_key = 'comparison'; include 'partials/book-custom-toc' }}
   {{ else }}
     {{ if model.condo_section }}{{ toc 'รายละเอียดห้องชุด' 'condo' }}{{ end }}
     {{ has_land = false }}{{ has_building = false }}
@@ -57,23 +57,23 @@
     {{ if model.machine_section }}{{ toc 'รายละเอียดเครื่องจักร' 'machine' }}{{ end }}
     {{ if model.comparison_sections.size > 0 }}{{ toc 'ข้อมูลตลาดเปรียบเทียบ' 'comparison' }}{{ end }}
     {{ if model.wqs_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธี WQS' 'wqs' }}{{ end }}
-    {{ if model.sale_grid_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีเปรียบเทียบข้อมูลตลาด (Sale Grid)' 'salegrid' }}{{ end }}
-    {{ if model.cost_machine_sections.size > 0 }}{{ toc 'การประเมินเครื่องจักรด้วยวิธีต้นทุน' 'costmachine' }}{{ end }}
-    {{ if model.income_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีรายได้' 'income' }}{{ end }}
+    {{ if model.sale_grid_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีเปรียบเทียบราคาตลาด (Sale Grid)' 'salegrid' }}{{ end }}
+    {{ if model.cost_machine_sections.size > 0 }}{{ toc 'การประเมินเครื่องจักรด้วยวิธีคิดจากต้นทุน' 'costmachine' }}{{ end }}
+    {{ if model.income_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีพิจารณาจากรายได้' 'income' }}{{ end }}
     {{ if model.profit_rent_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีกำไรจากค่าเช่า' 'profitrent' }}{{ end }}
     {{ if model.leasehold_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีสิทธิการเช่า' 'leasehold' }}{{ end }}
     {{ if model.hypothesis_sections.size > 0 }}{{ toc 'การวิเคราะห์ด้วยวิธีสมมติฐาน' 'hypothesis' }}{{ end }}
   {{ end }}
-  {{ if has_appendix_images }}{{ toc 'ภาคผนวก' 'appendix' }}{{ end }}
-  {{ if has_attachments }}{{ toc 'เอกสารแนบท้าย' 'attach' }}{{ end }}
+  {{ cp_key = 'end'; include 'partials/book-custom-toc' }}{{ if rep_appendix }}{{ cp_key = 'appendix'; include 'partials/book-custom-toc' }}{{ else if has_appendix_images }}{{ toc 'ภาคผนวก' 'appendix' }}{{ end }}
+  {{ if rep_attach }}{{ cp_key = 'attach'; include 'partials/book-custom-toc' }}{{ else if has_attachments }}{{ toc 'เอกสารแนบท้าย' 'attach' }}{{ end }}
 
-  {{ if has_appendix_images || has_attachments }}
+  {{ if (has_appendix_images && !rep_appendix) || (has_attachments && !rep_attach) }}
   <div class="bk-toc-sub">
-    {{ if has_appendix_images }}
+    {{ if has_appendix_images && !rep_appendix }}
     <b>ภาคผนวก</b>
     {{ for g in model.appendix_section.groups }}{{ if !g.is_attachment || model.body_type != "standard" && model.body_type != "condo" && model.body_type != "machine" && model.body_type != "construction" && model.body_type != "block" }}<div>- {{ g.type_name_thai }}</div>{{ end }}{{ end }}
     {{ end }}
-    {{ if has_attachments }}
+    {{ if has_attachments && !rep_attach }}
     <b>เอกสารแนบท้าย</b>
     {{ for g in model.appendix_section.groups }}{{ if g.is_attachment }}<div>- {{ g.type_name_thai }}</div>{{ end }}{{ end }}
     {{ end }}

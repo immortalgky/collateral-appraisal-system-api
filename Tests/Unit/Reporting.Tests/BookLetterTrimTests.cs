@@ -61,7 +61,7 @@ public class BookLetterTrimTests
     {
         // A Market approach prints "วิธีเปรียบเทียบราคาตลาด" whatever method (WQS / Sale Grid) stands behind it; repeats collapse.
         ExternalBookBuilder.SelectedApproachLine(["Market"]).Should().Be("วิธีเปรียบเทียบราคาตลาด");
-        ExternalBookBuilder.SelectedApproachLine(["Market", "Market", "Cost"]).Should().Be("วิธีเปรียบเทียบราคาตลาด, วิธีต้นทุน");
+        ExternalBookBuilder.SelectedApproachLine(["Market", "Market", "Cost"]).Should().Be("วิธีเปรียบเทียบราคาตลาด, วิธีคิดจากต้นทุน");
         ExternalBookBuilder.SelectedApproachLine([]).Should().BeNull();
     }
 

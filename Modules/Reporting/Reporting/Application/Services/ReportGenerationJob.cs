@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Dapper;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Options;
+using Reporting.Application.CustomSections;
 using Shared.Data.Outbox;
 using Shared.Messaging.Events;
 using Reporting.Data;
@@ -66,7 +67,7 @@ public class ReportGenerationJob(
         try
         {
             // Generate PDF bytes via the same pipeline used by the synchronous endpoint.
-            var bytes = await reportGenerationService.GenerateAsync(
+            var (bytes, outline) = await reportGenerationService.GenerateWithOutlineAsync(
                 job.ReportTypeKey, job.EntityId, ct);
 
             // Determine storage base — same logic as DocumentService.GetStorageBasePath():
@@ -91,6 +92,7 @@ public class ReportGenerationJob(
             sw.Stop();
 
             now = dateTimeProvider.ApplicationNow;
+            await TryStoreOutlineAsync(filePath, outline, now, ct);
             job.MarkCompleted(now, filePath, fileName, bytes.LongLength, (int)sw.ElapsedMilliseconds);
 
             // Enqueue the durable completion event into the transactional outbox BEFORE saving, so
@@ -145,6 +147,21 @@ public class ReportGenerationJob(
 
             // Rethrow so Hangfire records the job as failed and can retry/alert.
             throw;
+        }
+    }
+
+    /// <summary>The book's outline (parts with their pages) is kept next to its PDF so the outline endpoint need not render again. A failed write only costs the page numbers: never the job.</summary>
+    private async Task TryStoreOutlineAsync(string pdfPath, StoredBookOutline? outline, DateTime generatedAt, CancellationToken ct)
+    {
+        if (outline is null)
+            return;
+        try
+        {
+            await BookOutlineStore.WriteAsync(pdfPath, outline with { Outline = outline.Outline with { GeneratedAt = generatedAt } }, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "[REPORT-JOB] Could not store the book outline next to {PdfPath}", pdfPath);
         }
     }
 
