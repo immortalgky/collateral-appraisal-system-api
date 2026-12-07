@@ -23,6 +23,7 @@ public record AppraisalDto
     public int? InspectionNumber { get; init; }
     public string Priority { get; init; } = null!;
     public bool IsPma { get; init; }
+    public bool IsSuspended { get; init; }
     public string? Purpose { get; init; }
     public string? Channel { get; init; }
     public string? BankingSegment { get; init; }
@@ -117,7 +118,7 @@ public record AppraisalDto
 
     /// <summary>
     /// The appraisal (valuation) date: ValuationDate (re-derived from the latest appointment on every
-    /// pricing save), falling back to CompletedAt. Null for an appraisal that is not priced yet.
+    /// pricing save). Null until a valuation date exists; no CompletedAt fallback.
     /// </summary>
     public DateTime? AppraisalDate { get; init; }
 
@@ -142,6 +143,8 @@ public record AppraisalDto
     /// changed between the page query and the match query.
     /// </summary>
     public IReadOnlyList<SearchMatch>? MatchedOn { get; init; }
+
+    public string? PrevAppraisalNumber { get; init; }
 }
 
 /// <summary>

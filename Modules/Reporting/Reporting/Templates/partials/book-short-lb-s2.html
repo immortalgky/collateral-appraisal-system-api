@@ -1,0 +1,90 @@
+{{~ # Partial: เอกสารสิทธิ์ of the land + building book as the SHORT FORM (ฉบับย่อ). Replaces book-lb-s2 (title table, deductions, ระวาง / location / obligations, rights, government prices) with the same figures: the narrative paragraph is the office row and the result boxes, the 2.2 rights are the Eviction boxes of each land. ~}}
+<div class="sf">
+{{ sf_bar 'รายละเอียดเอกสารสิทธิ์ที่ดิน' }}
+{{ offs = []; for ls in model.all_lands; offs = uadd offs ls.land_office; end }}
+{{ off_names = []; for o in offs; nm = (o | string.strip); if !(nm | string.starts_with 'สำนักงานที่ดิน'); nm = 'สำนักงานที่ดิน' + nm; end; off_names = off_names | array.add nm; end }}
+{{ sf_row 'สำนักงานที่ดินที่ตรวจสอบ' (sf_fld '' (off_names | array.join ' และ ') null null true) }}
+{{ sf_row 'ผลการตรวจสอบเอกสารสิทธิ์' (sf_opts model.short_rows['LandDocumentValidation']) }}
+<div class="gap"></div>
+{{ seq = 0; tot_wa = 0; ded = 0; rawangs = []; places = []; obls_m = []; obls_o = []; rems = [] }}
+<table class="vt">
+  <thead><tr><th style="width:10mm;">ลำดับ</th><th>โฉนดเลขที่</th><th>เลขที่ดิน</th><th>หน้าสำรวจ</th><th style="width:9mm;">ไร่</th><th style="width:9mm;">งาน</th><th style="width:12mm;">วา</th><th>ผู้ถือกรรมสิทธิ์</th></tr></thead>
+  <tbody>
+    {{ for ls in model.all_lands }}
+    {{ for t in ls.titles }}
+    {{ seq = seq + 1 }}{{ tot_wa = tot_wa + (t.area_rai ?? 0) * 400 + (t.area_ngan ?? 0) * 100 + (t.area_square_wa ?? 0) }}
+    <tr>
+      <td class="c">{{ seq }}</td>
+      <td class="c">{{ if t.title_type_display && t.title_type_display != "โฉนดที่ดิน" }}({{ t.title_type_display }}) {{ end }}{{ t.title_number }}</td>
+      <td class="c">{{ t.land_parcel_number }}</td>
+      <td class="c">{{ t.survey_number }}</td>
+      <td class="c">{{ f0 (t.area_rai ?? 0) }}</td>
+      <td class="c">{{ f0 (t.area_ngan ?? 0) }}</td>
+      <td class="c">{{ fx (t.area_square_wa ?? 0) }}</td>
+      <td class="c">{{ t.owner_name }}</td>
+    </tr>
+    {{ rawangs = uadd rawangs t.rawang }}
+    {{ end }}
+    {{ ded = ded + (ls.deducted_area_in_wa ?? 0) }}
+    {{ places = uadd places (place ls) }}{{ obls_m = uadd obls_m ls.obligation_mortgage }}{{ obls_o = uadd obls_o ls.obligation_others }}{{ rems = uadd rems ls.remark }}
+    {{ end }}
+    {{ t_rai = math.floor (tot_wa / 400) }}{{ t_rem = tot_wa - t_rai * 400 }}{{ t_ngan = math.floor (t_rem / 100) }}{{ t_wa = t_rem - t_ngan * 100 }}
+    <tr class="tot"><td colspan="4" class="r">เนื้อที่รวมตามเอกสารสิทธิ์</td><td class="c">{{ f0 t_rai }}</td><td class="c">{{ f0 t_ngan }}</td><td class="c">{{ fx t_wa }}</td><td class="c">หรือ {{ fx tot_wa }} ตารางวา</td></tr>
+    {{ if ded > 0 }}
+    {{ n_wa = tot_wa - ded }}
+    <tr class="ded"><td colspan="4" class="r">หัก เนื้อที่ที่ตัดออกจากการประเมิน</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c">{{ fx ded }} ตารางวา</td></tr>
+    {{ n_rai = math.floor (n_wa / 400) }}{{ n_rem = n_wa - n_rai * 400 }}{{ n_ngan = math.floor (n_rem / 100) }}{{ n_w = n_rem - n_ngan * 100 }}
+    <tr class="tot"><td colspan="4" class="r">คงเหลือ เนื้อที่ที่ใช้ประเมิน</td><td class="c">{{ f0 n_rai }}</td><td class="c">{{ f0 n_ngan }}</td><td class="c">{{ fx n_w }}</td><td class="c">หรือ {{ fx n_wa }} ตารางวา</td></tr>
+    {{ end }}
+  </tbody>
+</table>
+{{ any_ded = false }}{{ for ls in model.all_lands }}{{ if ls.deductions.size > 0 }}{{ any_ded = true }}{{ end }}{{ end }}
+{{ if any_ded }}
+{{ sf_bar 'รายละเอียดเนื้อที่ที่ตัดออกจากการประเมิน' }}
+<table class="vt">
+  <thead><tr>{{ if multi_land }}<th>ที่ดิน</th>{{ end }}<th style="width:10mm;">ลำดับ</th><th>เหตุผล</th><th style="width:24mm;">เนื้อที่ (ตร.ว.)</th><th style="width:45%;">หมายเหตุ</th></tr></thead>
+  <tbody>
+    {{ dseq = 0 }}
+    {{ for ls in model.all_lands }}{{ land_k = for.index + 1 }}
+    {{ for d in ls.deductions }}{{ dseq = dseq + 1 }}
+    <tr>{{ if multi_land }}<td class="c">{{ (lsuf ls land_k) | string.strip }}</td>{{ end }}<td class="c">{{ dseq }}</td><td class="c">{{ d.reason }}</td><td class="c">{{ fx d.area_in_sq_wa }}</td><td class="c">{{ d.remark }}</td></tr>
+    {{ end }}
+    {{ end }}
+    <tr class="tot"><td colspan="{{ multi_land ? 3 : 2 }}" class="r">รวม</td><td class="c">{{ fx ded }}</td><td></td></tr>
+  </tbody>
+</table>
+{{ end }}
+{{ sf_bar 'ที่ตั้งและภาระผูกพัน' }}
+{{ sf_row 'ระวาง' (sf_fld '' (ljoin rawangs) null 40) }}
+{{ sf_row 'ที่ตั้งตามเอกสารสิทธิ์' (sf_tx (places | array.join "\n")) }}
+{{ sf_row 'ภาระผูกพัน' (sf_tx (ljoin obls_m)) }}
+{{ sf_row 'ภาระผูกพันอื่นๆ' (sf_tx (ljoin obls_o)) }}
+{{ sf_row 'หมายเหตุ' (sf_tx (rems | array.join "\n")) }}
+{{ sf_bar 'การรอนสิทธิ์' }}
+{{ for ls in model.all_lands }}
+{{ if multi_land }}{{ sf_lhead ls (for.index + 1) }}{{ end }}
+{{ sf_row 'การรอนสิทธิ์' (sf_opts ls.short_rows['Eviction']) }}
+{{ sf_row 'หมายเหตุ' (sf_tx ls.eviction_remark) }}
+{{ end }}
+{{ sf_bar 'รายละเอียดราคาประเมินราชการ' }}
+<div class="note">ราคาประเมินทุนทรัพย์ในการจดทะเบียนสิทธิและนิติกรรม รอบบัญชีปัจจุบัน</div>
+<table class="vt">
+  <thead><tr><th style="width:10mm;">ลำดับ</th><th>โฉนดเลขที่</th><th>เลขที่ดิน</th><th>หน้าสำรวจ</th><th>เนื้อที่ดิน<br/>(ตารางวา)</th><th style="width:30mm;">ราคาประเมินราชการ<br/>(บาท/ตร.ว.)</th><th style="width:30mm;">ราคาประเมินราชการ<br/>(บาท)</th></tr></thead>
+  <tbody>
+    {{ seq = 0; tot_wa = 0; tot_gov = 0 }}
+    {{ for ls in model.all_lands }}{{ for t in ls.titles }}
+    {{ seq = seq + 1 }}{{ wa = (t.area_rai ?? 0) * 400 + (t.area_ngan ?? 0) * 100 + (t.area_square_wa ?? 0) }}{{ tot_wa = tot_wa + wa }}{{ tot_gov = tot_gov + (t.government_price ?? 0) }}
+    <tr>
+      <td class="c">{{ seq }}</td>
+      <td class="c">{{ if t.title_type_display && t.title_type_display != "โฉนดที่ดิน" }}({{ t.title_type_display }}) {{ end }}{{ t.title_number }}</td>
+      <td class="c">{{ t.land_parcel_number }}</td>
+      <td class="c">{{ t.survey_number }}</td>
+      <td class="r">{{ fx wa }}</td>
+      <td class="r">{{ nz (f0 t.government_price_per_sq_wa) }}</td>
+      <td class="r">{{ nz (f0 t.government_price) }}</td>
+    </tr>
+    {{ end }}{{ end }}
+    <tr class="tot"><td colspan="4" class="r">รวมราคาประเมินราชการที่ดิน</td><td class="r">{{ fx tot_wa }}</td><td></td><td class="r">{{ f0 tot_gov }}</td></tr>
+  </tbody>
+</table>
+</div>

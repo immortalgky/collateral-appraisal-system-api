@@ -162,6 +162,7 @@ public class GetAppraisalBriefQueryHandler(
                                    -- one thing on the wire, and COALESCE below must fall through
                                    -- to the condo's value rather than stop at an empty land one.
                                    NULLIF(ld.LandShapeType, N'')                            AS LandShapeType,
+                                   NULLIF(ld.DevelopmentSuitabilityType, N'')               AS DevelopmentSuitabilityType,
                                    ld.RoadFrontage,
                                    ld.SoilLevel,
                                    -- Land, else the condo's own record of the land it stands on — the
@@ -174,7 +175,7 @@ public class GetAppraisalBriefQueryHandler(
                                    -- True means FAR from electricity; renamed on the way out.
                                    ld.HasElectricity,
                                    ld.ElectricityDistance,
-                                   COALESCE(ld.AccessRoadWidth, cd.AccessRoadWidth)         AS AccessRoadWidth,
+                                   COALESCE(ld.CarriagewayWidth, cd.CarriagewayWidth)     AS CarriagewayWidth,
                                    COALESCE(NULLIF(ld.RoadSurfaceType, N''), NULLIF(cd.RoadSurfaceType, N''))
                                                                                             AS RoadSurfaceType,
                                    ld.NorthAdjacentArea, ld.NorthBoundaryLength,
@@ -186,6 +187,7 @@ public class GetAppraisalBriefQueryHandler(
                                    -- they fall through from land to condo like the road columns.
                                    -- Landlocked and encroached exist on land only.
                                    ld.IsLandlocked,
+                                   NULLIF(ld.LandAccessibilityType, N'')                    AS LandAccessibilityType,
                                    COALESCE(ld.IsExpropriated, cd.IsExpropriated)           AS IsExpropriated,
                                    COALESCE(ld.IsInExpropriationLine, cd.IsInExpropriationLine)
                                                                                             AS IsInExpropriationLine,
@@ -606,19 +608,18 @@ public class GetAppraisalBriefQueryHandler(
                                    -- ProjectTowers.NumberOfFloors is the natural home and is the
                                    -- first choice, but it is NULL on every row of the dev database
                                    -- — the height only exists as the highest floor any unit was
-                                   -- uploaded on. ProjectUnits.Floor is free text, hence
-                                   -- TRY_CONVERT: a tower named "A" in that column must not
-                                   -- abort the query.
+                                   -- uploaded on. ProjectUnits.FloorLevel is an int (the real
+                                   -- storey count; the printed name lives in FloorNumber).
                                    COALESCE(
                                        (SELECT MAX(pt.NumberOfFloors) FROM appraisal.ProjectTowers pt
                                         WHERE pt.ProjectId = p.Id),
-                                       (SELECT MAX(TRY_CONVERT(int, pu.Floor)) FROM appraisal.ProjectUnits pu
+                                       (SELECT MAX(pu.FloorLevel) FROM appraisal.ProjectUnits pu
                                         WHERE pu.ProjectId = p.Id))               AS MaxFloor,
                                    -- A HORIZONTAL project (a housing estate) has no towers at
                                    -- all. Its shape comes from the units instead: how many, and
                                    -- how many storeys each house has. Note this is
                                    -- ProjectUnits.NumberOfFloors — the storeys OF a house —
-                                   -- and not ProjectUnits.Floor, which is the floor a condo unit
+                                   -- and not ProjectUnits.FloorLevel, which is the floor a condo unit
                                    -- sits ON. Two different facts in two similarly named columns.
                                    (SELECT COUNT(*) FROM appraisal.ProjectUnits pu
                                     WHERE pu.ProjectId = p.Id)                    AS UnitCount,
@@ -687,23 +688,25 @@ public class GetAppraisalBriefQueryHandler(
                            -- A unit with no ProjectTowerId is kept (ProjectTowerId comes back NULL):
                            -- it is counted into UnassignedUnits, so towers + unassigned still add up
                            -- to UnitCount instead of silently dropping them.
-                           SELECT  pu.ProjectTowerId, pu.Floor,
+                           SELECT  pu.ProjectTowerId, pu.FloorLevel,
                                    COUNT(*)                                  AS Units,
                                    SUM(CASE WHEN pu.IsSold = 1 THEN 1 ELSE 0 END) AS SoldUnits
                            FROM appraisal.ProjectUnits pu
                                     JOIN appraisal.Projects p ON p.Id = pu.ProjectId
                            WHERE p.AppraisalId = @AppraisalId
-                           GROUP BY pu.ProjectTowerId, pu.Floor
-                           ORDER BY pu.ProjectTowerId, pu.Floor;
+                           GROUP BY pu.ProjectTowerId, pu.FloorLevel
+                           ORDER BY pu.ProjectTowerId, pu.FloorLevel;
 
                            -- The project's land (ProjectLands is 1:1 with Projects). Code columns hold
                            -- '' where the form was saved without a choice, so blanks become NULL.
                            SELECT  NULLIF(l.LandShapeType, N'')                      AS LandShapeType,
+                                   NULLIF(l.DevelopmentSuitabilityType, N'')         AS DevelopmentSuitabilityType,
                                    l.RoadFrontage,
-                                   l.AccessRoadWidth,
+                                   l.CarriagewayWidth                                AS CarriagewayWidth,
                                    NULLIF(l.RoadSurfaceType, N'')                    AS RoadSurfaceType,
                                    l.LandUseType                                     AS LandUseTypeJson,
-                                   l.IsLandlocked, l.IsExpropriated, l.IsInExpropriationLine,
+                                   l.IsLandlocked, NULLIF(l.LandAccessibilityType, N'') AS LandAccessibilityType,
+                                   l.IsExpropriated, l.IsInExpropriationLine,
                                    l.IsEncroached, l.IsForestBoundary,
                                    NULLIF(LTRIM(RTRIM(l.LandUseTypeOther)), N'')     AS LandUseTypeOther,
                                    NULLIF(LTRIM(RTRIM(l.RoadSurfaceTypeOther)), N'') AS RoadSurfaceTypeOther
@@ -1066,6 +1069,7 @@ public class GetAppraisalBriefQueryHandler(
                     // The report prints a condo floor only when it is stated (not blank, dashes or 0).
                     CondoFloorNumber: PlaceholderText.StatedUnlessZero(a.CondoFloorNumber),
                     LandShapeType: a.LandShapeType,
+                    DevelopmentSuitabilityType: a.DevelopmentSuitabilityType,
                     RoadFrontage: PositiveOrNull(a.RoadFrontage),
                     SoilLevel: a.SoilLevel,
                     LandFillType: a.LandFillType,
@@ -1074,10 +1078,11 @@ public class GetAppraisalBriefQueryHandler(
                     PondDepth: PositiveOrNull(a.PondDepth),
                     FarFromElectricity: a.HasElectricity,
                     ElectricityDistance: DistanceIfFar(a.HasElectricity, a.ElectricityDistance),
-                    AccessRoadWidth: PositiveOrNull(a.AccessRoadWidth),
+                    CarriagewayWidth: PositiveOrNull(a.CarriagewayWidth),
                     RoadSurfaceType: a.RoadSurfaceType,
                     Boundaries: BuildBoundaries(a),
                     IsLandlocked: a.IsLandlocked,
+                    LandAccessibilityType: a.LandAccessibilityType,
                     IsExpropriated: a.IsExpropriated,
                     IsInExpropriationLine: a.IsInExpropriationLine,
                     IsEncroached: a.IsEncroached,
@@ -1351,10 +1356,10 @@ public class GetAppraisalBriefQueryHandler(
         return towers.Select(t =>
         {
             var towerFloors = floorsByTower[t.TowerId]
-                .Select(f => new BriefTowerFloor(f.Floor, f.Units, f.SoldUnits)).ToList();
+                .Select(f => new BriefTowerFloor(f.FloorLevel, f.Units, f.SoldUnits)).ToList();
             // NumberOfFloors is sent as recorded, null included (and a stored 0, which means "not
             // recorded", is null too). It is NULL on the dev
-            // database, and the highest uploaded unit floor is NOT a substitute: Floor is typed by
+            // database, and the highest uploaded unit floor is NOT a substitute: FloorLevel is typed by
             // hand (a stray 1205 exists), so passing it off as the tower's height would present a
             // typo as a recorded fact. The client reads the floors list and applies its own cap.
             // The unit count does fall back to the uploaded units: that is a count of real rows,
@@ -1418,6 +1423,7 @@ public class GetAppraisalBriefQueryHandler(
         public decimal? CondoFloors { get; init; }
         public string? CondoFloorNumber { get; init; }
         public string? LandShapeType { get; init; }
+        public string? DevelopmentSuitabilityType { get; init; }
         public decimal? RoadFrontage { get; init; }
         public decimal? SoilLevel { get; init; }
         public string? LandFillType { get; init; }
@@ -1426,7 +1432,7 @@ public class GetAppraisalBriefQueryHandler(
         public decimal? PondDepth { get; init; }
         public bool? HasElectricity { get; init; }
         public decimal? ElectricityDistance { get; init; }
-        public decimal? AccessRoadWidth { get; init; }
+        public decimal? CarriagewayWidth { get; init; }
         public string? RoadSurfaceType { get; init; }
         public string? NorthAdjacentArea { get; init; }
         public decimal? NorthBoundaryLength { get; init; }
@@ -1437,6 +1443,7 @@ public class GetAppraisalBriefQueryHandler(
         public string? WestAdjacentArea { get; init; }
         public decimal? WestBoundaryLength { get; init; }
         public bool? IsLandlocked { get; init; }
+        public string? LandAccessibilityType { get; init; }
         public bool? IsExpropriated { get; init; }
         public bool? IsInExpropriationLine { get; init; }
         public bool? IsEncroached { get; init; }
@@ -1570,16 +1577,16 @@ public class GetAppraisalBriefQueryHandler(
     }
 
     internal sealed record ProjectLandRow(
-        string? LandShapeType, decimal? RoadFrontage, decimal? AccessRoadWidth, string? RoadSurfaceType,
+        string? LandShapeType, string? DevelopmentSuitabilityType, decimal? RoadFrontage, decimal? CarriagewayWidth, string? RoadSurfaceType,
         string? LandUseTypeJson,
-        bool? IsLandlocked, bool? IsExpropriated, bool? IsInExpropriationLine,
+        bool? IsLandlocked, string? LandAccessibilityType, bool? IsExpropriated, bool? IsInExpropriationLine,
         bool? IsEncroached, bool? IsForestBoundary, string? LandUseTypeOther,
         string? RoadSurfaceTypeOther)
     {
         public BriefProjectLand ToLand() => new(
-            LandShapeType, PositiveOrNull(RoadFrontage), PositiveOrNull(AccessRoadWidth), RoadSurfaceType,
+            LandShapeType, DevelopmentSuitabilityType, PositiveOrNull(RoadFrontage), PositiveOrNull(CarriagewayWidth), RoadSurfaceType,
             ParseCodes(LandUseTypeJson),
-            IsLandlocked, IsExpropriated, IsInExpropriationLine, IsEncroached, IsForestBoundary)
+            IsLandlocked, LandAccessibilityType, IsExpropriated, IsInExpropriationLine, IsEncroached, IsForestBoundary)
         {
             LandUseTypeOther = LandUseTypeOther,
             RoadSurfaceTypeOther = RoadSurfaceTypeOther
@@ -1627,7 +1634,7 @@ public class GetAppraisalBriefQueryHandler(
 
     internal sealed record TowerRow(Guid TowerId, string? TowerName, int? NumberOfFloors, int? NumberOfUnits);
 
-    internal sealed record TowerFloorRow(Guid? ProjectTowerId, int? Floor, int Units, int SoldUnits);
+    internal sealed record TowerFloorRow(Guid? ProjectTowerId, int? FloorLevel, int Units, int SoldUnits);
 
     private sealed record DocumentRow(
         Guid DocumentId, string TypeCode, string? TypeName, string? TypeNameTh,

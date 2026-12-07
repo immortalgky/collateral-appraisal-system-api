@@ -1,0 +1,31 @@
+{{~ # Partial: สัญญาเช่า at the end of section 4 as the SHORT FORM (ฉบับย่อ), on a page of its own. Replaces book-lb-leases: the same agreements (a property group's leases are taken once, even when it holds a leasehold AND a profit-rent page) with the same fields; one block per agreement, headed "สัญญาเช่าที่ N" when there are several. Registration and pledge are two boxes ticked from the Thai text the loader already derives from the stored yes / no. ~}}
+{{ lease_list = []; lease_groups = [] }}
+{{ for sec in model.leasehold_sections }}{{ if !(lease_groups | array.contains sec.group_number) }}{{ lease_groups = lease_groups | array.add sec.group_number }}{{ for l in sec.leases }}{{ lease_list = lease_list | array.add l }}{{ end }}{{ end }}{{ end }}
+{{ for sec in model.profit_rent_sections }}{{ if !(lease_groups | array.contains sec.group_number) }}{{ lease_groups = lease_groups | array.add sec.group_number }}{{ for l in sec.leases }}{{ lease_list = lease_list | array.add l }}{{ end }}{{ end }}{{ end }}
+{{ if lease_list.size > 0 }}
+<div class="sf">
+<div class="bld">
+{{ sf_bar 'สัญญาเช่า' }}
+{{ for l in lease_list }}
+<div class="keep">
+{{ if lease_list.size > 1 }}<div class="vkh"><span class="u">สัญญาเช่าที่ {{ for.index + 1 }}</span><span>{{ l.contract_no }}</span></div>{{ end }}
+{{ sf_row2 'ผู้ให้เช่า' (sf_fld '' l.lessor_name null null true) 'ผู้เช่า' (sf_fld '' l.lessee_name null null true) }}
+{{ sf_row 'เลขที่สัญญา' (sf_fld '' l.contract_no null 40) }}
+{{ sf_row2 'วันเริ่มสัญญา' (sf_fld '' (l.lease_start_date ? thai.date l.lease_start_date : null) null null true) 'วันสิ้นสุดสัญญา' (sf_fld '' (l.lease_end_date ? thai.date l.lease_end_date : null) null null true) }}
+{{ sf_row 'ระยะเวลาตามสัญญา' (sf_fld '' (fx l.lease_period_as_contract) 'ปี' 22) }}
+{{ sf_row 'ระยะเวลาคงเหลือ ณ วันประเมิน' (sf_fld '' (fx l.remaining_lease_as_appraisal_date) 'ปี' 22) }}
+{{ sf_row 'ค่าเช่าตามสัญญา' (sf_fld '' (f2 l.lease_rent_fee) 'บาท' 36) }}
+{{ sf_row 'การปรับค่าเช่า' (sf_tx (l.rent_adjust != null ? (f2 l.rent_adjust) + (l.growth_text ? ' ' + l.growth_text : '') : l.growth_text)) }}
+{{ sf_row 'ค่าใช้จ่ายเพิ่มเติม' (sf_fld '' (f2 l.additional_expenses) 'บาท' 36) }}
+{{ sf_row 'เช่าช่วง' (sf_tx l.sublease) }}
+{{ sf_row 'การต่อสัญญา' (sf_tx l.contract_renewal) }}
+{{ sf_row 'การบอกเลิกสัญญา' (sf_tx (l.lease_terminate ? l.lease_terminate + (l.termination_of_lease ? ' ' + l.termination_of_lease : '') : l.termination_of_lease)) }}
+{{ sf_row 'เงื่อนไขที่กระทบการใช้ประโยชน์' (sf_tx l.rental_terms_impacting_property_use) }}
+{{ sf_row 'การจดทะเบียนการเช่า' (sf_yn 'จดทะเบียน' (l.registration_text == 'จดทะเบียน') 'ไม่จดทะเบียน' (l.registration_text == 'ไม่จดทะเบียน')) }}
+{{ sf_row 'นำสิทธิการเช่าเป็นหลักประกัน' (sf_yn 'ได้' (l.pledgeable_text == 'ได้') 'ไม่ได้' (l.pledgeable_text == 'ไม่ได้')) }}
+{{ sf_row 'หมายเหตุ' (sf_tx l.remark) }}
+</div>
+{{ end }}
+</div>
+</div>
+{{ end }}

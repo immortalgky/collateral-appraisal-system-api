@@ -94,7 +94,7 @@ public class GetReappraisalCandidateByIdQueryHandler(ISqlConnectionFactory conne
             const string unitSql = """
                 SELECT cu.ProjectAppraisalId, a.AppraisalNumber AS ProjectAppraisalNumber, p.ProjectType,
                        p.ProjectName, va.ValuationDate AS ProjectValuationDate, cu.MatchedUnits, cu.MatchedBy,
-                       u.TowerName, u.Floor, u.RoomNumber, u.CondoRegistrationNumber, u.UsableArea,
+                       u.TowerName, u.FloorNumber, u.FloorLevel, u.RoomNumber, u.CondoRegistrationNumber, u.UsableArea,
                        u.ModelType, u.HouseNumber, u.PlotNumber, u.LandArea,
                        pr.TotalAppraisalValueRounded AS UnitPrice
                 FROM collateral.vw_ReappraisalCandidateUnits cu

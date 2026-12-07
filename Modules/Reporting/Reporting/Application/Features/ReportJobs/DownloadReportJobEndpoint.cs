@@ -1,3 +1,4 @@
+using Microsoft.Net.Http.Headers;
 using Reporting.Data;
 using Shared.Identity;
 
@@ -8,8 +9,10 @@ namespace Reporting.Application.Features.ReportJobs;
 ///
 /// Streams the generated PDF artifact to the caller.
 ///
-/// IDOR guard: same owner-only check as GetReportJobStatusEndpoint — returns 404 for unknown
-/// or foreign jobs rather than 403 so the existence of the jobId is not leaked.
+/// IDOR guard: the job's owner only (as GetReportJobStatusEndpoint) — returns 404 for unknown
+/// or foreign jobs rather than 403 so the existence of the jobId is not leaked. The one exception is the
+/// appraisal book: its previews are shared by everyone who can open the appraisal's report book
+/// (see <see cref="CanRead"/>).
 ///
 /// Path safety: the StoragePath used to read the file is exclusively the value stored in the
 /// database row (a Guid-named file written by ReportGenerationJob). No client-supplied path is
@@ -31,23 +34,42 @@ public sealed class DownloadReportJobEndpoint : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        app.MapGet("/reports/jobs/{jobId:guid}/download", HandleAsync)
-            .RequireAuthorization()
-            .WithTags("Reports")
-            .WithName("DownloadReportJob")
-            .WithSummary("Download the generated PDF for a completed async report job")
-            .Produces(200, contentType: "application/pdf")
-            .Produces(404)
-            .Produces(409)
-            .Produces(410)
-            .Produces(401);
+        // The second route carries a cosmetic file name in the URL path: Chromium's PDF viewer names
+        // the tab and "Save as" after the last path segment, ignoring Content-Disposition. The
+        // segment is ignored by the server; the header name always comes from the job row.
+        foreach (var route in new[]
+                 {
+                     "/reports/jobs/{jobId:guid}/download",
+                     "/reports/jobs/{jobId:guid}/download/{fileName}"
+                 })
+        {
+            app.MapGet(route, HandleAsync)
+                .RequireAuthorization()
+                .WithTags("Reports")
+                .WithName(route.EndsWith("{fileName}") ? "DownloadReportJobNamed" : "DownloadReportJob")
+                .WithSummary("Download the generated PDF for a completed async report job")
+                .Produces(200, contentType: "application/pdf")
+                .Produces(404)
+                .Produces(409)
+                .Produces(410)
+                .Produces(401);
+        }
     }
+
+    /// <summary>
+    /// A job is the owner's, except an appraisal-book preview: the report-book page shows the last preview whoever made it, and any signed-in user can
+    /// already generate the same book (GET /reports/appraisal-book/{id} is login-only), so reading a colleague's preview of it exposes nothing new.
+    /// </summary>
+    internal static bool CanRead(string reportTypeKey, string requestedBy, string userCode) =>
+        requestedBy == userCode || reportTypeKey == "appraisal-book";
 
     private static async Task<IResult> HandleAsync(
         Guid jobId,
+        HttpContext httpContext,
         ReportingDbContext dbContext,
         ICurrentUserService currentUserService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool inline = false)
     {
         // An authenticated principal with no resolvable bank code can neither own nor read a
         // job — reject rather than bucketing it under a shared "anonymous" owner.
@@ -57,8 +79,8 @@ public sealed class DownloadReportJobEndpoint : ICarterModule
 
         var job = await dbContext.ReportJobs.FindAsync([jobId], cancellationToken);
 
-        // IDOR guard: 404 for unknown OR foreign jobs (owner-only).
-        if (job is null || job.RequestedBy != userCode)
+        // IDOR guard: 404 for unknown OR foreign jobs (owner-only, except appraisal-book previews).
+        if (job is null || !CanRead(job.ReportTypeKey, job.RequestedBy, userCode))
         {
             return Results.NotFound(new { error = "Report job not found." });
         }
@@ -99,10 +121,33 @@ public sealed class DownloadReportJobEndpoint : ICarterModule
             bufferSize: 64 * 1024,
             useAsync: true);
 
+        if (!inline)
+        {
+            return Results.File(
+                stream,
+                contentType: "application/pdf",
+                fileDownloadName: fileName,
+                enableRangeProcessing: true);
+        }
+
+        // Inline (iframe preview): show the PDF in place, but still carry the name so the viewer's
+        // save/print title is readable. `filename` is an ASCII fallback; `filename*` (RFC 5987) holds
+        // the real UTF-8 name.
+        var disposition = new ContentDispositionHeaderValue("inline")
+        {
+            FileName = $"{job.ReportTypeKey}.pdf",
+            FileNameStar = fileName
+        };
+        httpContext.Response.Headers.ContentDisposition = disposition.ToString();
+        // no-cache = always revalidate, so a remount still passes the auth + owner check (a stored
+        // copy must not outlive logout) yet gets a cheap 304 from the validators below.
+        httpContext.Response.Headers.CacheControl = "private, no-cache";
+
         return Results.File(
             stream,
             contentType: "application/pdf",
-            fileDownloadName: fileName,
+            lastModified: new DateTimeOffset(File.GetLastWriteTimeUtc(job.StoragePath), TimeSpan.Zero),
+            entityTag: new EntityTagHeaderValue($"\"{job.Id}\""),
             enableRangeProcessing: true);
     }
 }

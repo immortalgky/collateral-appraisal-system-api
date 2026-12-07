@@ -76,7 +76,13 @@ public record GetDecisionSummaryResult(
     ConstructionSummaryData? ConstructionSummary,
 
     // Appraisal date — most recent non-cancelled appointment date
-    DateTime? AppraisalDate
+    DateTime? AppraisalDate,
+
+    // ทุนประกันภัยเครื่องจักร, separate from BuildingInsurance / BuildingInsuranceReview (buildings + condos only).
+    // MachineryInsurance is computed live; MachineryInsuranceReview is the stored figure. Null = no priced machinery
+    // (always null for a block appraisal).
+    decimal? MachineryInsurance = null,
+    decimal? MachineryInsuranceReview = null
 );
 
 public record ApproachMatrixGroup(

@@ -83,6 +83,10 @@ public class Appraisal : Aggregate<Guid>
     // Soft Delete
     public SoftDelete SoftDelete { get; private set; } = SoftDelete.NotDeleted();
 
+    // Withholds a Completed appraisal from external result retrieval. Not a status on purpose: Status stays
+    // Completed, so every other feature treats it as a normal Completed appraisal.
+    public bool IsSuspended { get; private set; }
+
     // Private constructor for EF Core
     private Appraisal()
     {
@@ -475,6 +479,7 @@ public class Appraisal : Aggregate<Guid>
         else if (source.PropertyType == PropertyType.Condo)
         {
             newProperty.SetCondoDetail(CondoAppraisalDetail.CopyFrom(source.CondoDetail!, newProperty.Id));
+            CopyRentedOutLeaseInfo(source, newProperty);
         }
         else if (source.PropertyType == PropertyType.Vehicle)
         {
@@ -524,12 +529,12 @@ public class Appraisal : Aggregate<Guid>
     }
 
     /// <summary>
-    /// Copy lease agreement &amp; rental info for a rented-out plain Land / Land &amp; Building property.
-    /// Leasehold property types copy these unconditionally; plain land only when IsRentedOut is set.
+    /// Copy lease agreement &amp; rental info for a rented-out plain Land / Land &amp; Building / Condo property.
+    /// Leasehold property types copy these unconditionally; the plain types only when IsRentedOut is set.
     /// </summary>
     private static void CopyRentedOutLeaseInfo(AppraisalProperty source, AppraisalProperty newProperty)
     {
-        if (source.LandDetail?.IsRentedOut != true)
+        if ((source.LandDetail?.IsRentedOut ?? source.CondoDetail?.IsRentedOut) != true)
             return;
 
         if (source.LeaseAgreementDetail is not null)
@@ -849,6 +854,22 @@ public class Appraisal : Aggregate<Guid>
         SettleSlaStatus(completedAt);
 
         AddDomainEvent(new AppraisalCompletedEvent(this));
+    }
+
+    public void Suspend()
+    {
+        ValidateStatus(AppraisalStatus.Completed, "suspend");
+        if (IsSuspended)
+            throw new InvalidAppraisalStateException("Appraisal is already suspended.");
+        IsSuspended = true;
+    }
+
+    public void Reactivate()
+    {
+        ValidateStatus(AppraisalStatus.Completed, "reactivate");
+        if (!IsSuspended)
+            throw new InvalidAppraisalStateException("Appraisal is not suspended.");
+        IsSuspended = false;
     }
 
     /// <summary>

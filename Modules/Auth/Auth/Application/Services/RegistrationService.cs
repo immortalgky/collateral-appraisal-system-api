@@ -38,7 +38,6 @@ public class RegistrationService(
             Position = registerUserDto.Position,
             Department = registerUserDto.Department,
             CompanyId = registerUserDto.CompanyId,
-            AoCode = registerUserDto.AoCode,
             EmployeeId = registerUserDto.EmployeeId,
             AuthSource = registerUserDto.AuthSource,
             IsTemporaryAccess = registerUserDto.IsTemporaryAccess,

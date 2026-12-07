@@ -1,4 +1,5 @@
 using System.Data;
+using Reporting.Application.Formatting;
 using Reporting.Application.Models.Sections;
 
 namespace Reporting.Application.Providers.Sections;
@@ -44,8 +45,7 @@ internal static class MachineSectionLoader
         // Both statements are parameterised only on @AppraisalId.
         //
         // QS1 column notes (MachineryAppraisalSummaryConfiguration.cs, no HasColumnName):
-        //   Assignment, ValuationPurpose, PropertyCharacteristics (book intro narrative,
-        //   FSD §2.1.2.7 section 1), InIndustrial,
+        //   InIndustrial,
         //   SurveyedNumber→SurveyedCount, AppraisalNumber→EvaluatedCount (count of
         //   evaluated machines, not the book number), InstalledAndUseCount→InstalledInUseCount,
         //   AppraisalScrapCount→WreckageCount, AppraisedByDocumentCount,
@@ -65,9 +65,6 @@ internal static class MachineSectionLoader
         const string batchSql = """
             -- RS01: QS1 — Machinery appraisal summary (appraisal-level, 1:1)
             SELECT
-                mas.Assignment               AS Assignment,
-                mas.ValuationPurpose         AS ValuationPurpose,
-                mas.PropertyCharacteristics  AS PropertyCharacteristics,
                 mas.InIndustrial             AS InIndustrial,
                 mas.SurveyedNumber           AS SurveyedCount,
                 mas.AppraisalNumber          AS EvaluatedCount,
@@ -80,6 +77,8 @@ internal static class MachineSectionLoader
                 mas.Performance              AS Efficiency,
                 mas.MarketDemandAvailable    AS MarketDemandAvailable,
                 mas.MarketDemand             AS MarketDemand,
+                mas.MarketDemandLevel        AS MarketDemandLevel,
+                mas.MarketDemandLevelOther   AS MarketDemandLevelOther,
                 mas.Proprietor               AS Proprietor,
                 mas.Owner                    AS OwnerName,
                 mas.MachineAddress           AS MachineLocation,
@@ -89,7 +88,7 @@ internal static class MachineSectionLoader
             WHERE mas.AppraisalId = @AppraisalId;
 
             -- RS02: QS2 — Per-machine detail rows
-            -- Ordered by PropertyGroup then SequenceInGroup for stable printed sequence.
+            -- Ordered by the group's number (not its Guid), registered machines first, then SequenceInGroup: the same group and registration order as the cost tables (CostMachineSectionLoader). Those break a remaining tie by the cost item's own DisplaySequence, which needs the selected cost method's item; this list has no such join, so it ends on the property's sequence.
             SELECT
                 -- The form writes PropertyName and no longer writes MachineName, while rows
                 -- created before that carry the name in MachineName only. Resolve here so the
@@ -114,16 +113,26 @@ internal static class MachineSectionLoader
                 mad.MachineCondition,
                 mad.Remark,
                 mad.Other,
-                mad.AppraiserOpinion
+                mad.AppraiserOpinion,
+                -- The property group the machine sits in (the summary paragraph counts per group).
+                pg.GroupNumber,
+                pg.GroupName
             FROM appraisal.MachineryAppraisalDetails mad
             JOIN appraisal.AppraisalProperties ap ON ap.Id = mad.AppraisalPropertyId
             LEFT JOIN appraisal.PropertyGroupItems pgi ON pgi.AppraisalPropertyId = ap.Id
+            LEFT JOIN appraisal.PropertyGroups pg ON pg.Id = pgi.PropertyGroupId
             WHERE ap.AppraisalId = @AppraisalId
-            ORDER BY pgi.PropertyGroupId, pgi.SequenceInGroup, ap.SequenceNumber;
+            ORDER BY COALESCE(pg.GroupNumber, 0), CASE WHEN mad.RegistrationStatus = 1 THEN 0 ELSE 1 END, pgi.SequenceInGroup, ap.SequenceNumber, ap.Id;
+
+            -- RS03: สภาพการใช้งาน — ConditionUse code -> Thai (01 = ใช้งานอยู่)
+            SELECT [code] AS Code, [description] AS Description
+            FROM parameter.Parameters
+            WHERE [group] = 'ConditionUse' AND [language] = 'TH' AND [isactive] = 1;
             """;
 
         SummaryRow? summary;
         List<DetailRow> detailRows;
+        Dictionary<string, string?> conditionUse;
 
         using (var multi = await connection.QueryMultipleAsync(batchSql, p))
         {
@@ -132,11 +141,18 @@ internal static class MachineSectionLoader
 
             // RS02: QS2 — per-machine detail rows
             detailRows = (await multi.ReadAsync<DetailRow>()).ToList();
+
+            // RS03: ConditionUse code -> Thai
+            conditionUse = (await multi.ReadAsync<(string Code, string? Description)>())
+                .ToDictionary(r => r.Code, r => r.Description, StringComparer.OrdinalIgnoreCase);
         }
 
         // Return null when neither summary nor detail data exists (machinery not applicable)
         if (summary is null && detailRows.Count == 0)
             return null;
+
+        // ประเทศผู้ผลิต: Manufacturer holds a code of the Country group; an unknown code prints as is.
+        var countryNames = await CostMachineSectionLoader.LoadParameterNamesAsync(connection, "Country", ct);
 
         // ── Build MachineRow list (1-based Sequence) ─────────────────────────────
         var machines = detailRows
@@ -145,13 +161,13 @@ internal static class MachineSectionLoader
                 Sequence          = i + 1,
                 Quantity          = r.Quantity,
                 MachineName       = r.MachineName,
-                RegistrationNumber = r.RegistrationNumber,
+                RegistrationNumber = MachineRegistrationFormatter.Format(r.RegistrationNumber),
                 Brand             = r.Brand,
                 Model             = r.Model,
                 Series            = r.Series,
                 Type              = r.Series,
                 SerialNo          = r.SerialNo,
-                Manufacturer      = r.Manufacturer,
+                Manufacturer      = ParameterCodeFormatter.Translate(r.Manufacturer, countryNames),
                 YearOfManufacture = r.YearOfManufacture,
                 MachineAge        = r.MachineAge,
                 Location          = r.Location,
@@ -160,7 +176,8 @@ internal static class MachineSectionLoader
                 UsagePurpose      = r.UsagePurpose,
                 Capacity          = r.Capacity,
                 MachineParts      = r.MachineParts,
-                ConditionUse      = r.ConditionUse,
+                ConditionUse      = ParameterCodeFormatter.Translate(r.ConditionUse, conditionUse),
+                Choices           = new Dictionary<string, StoredChoice> { ["ConditionUse"] = StoredChoice.Of(r.ConditionUse) },
                 MachineCondition  = r.MachineCondition,
                 Remark            = r.Remark,
                 Other             = r.Other,
@@ -171,9 +188,6 @@ internal static class MachineSectionLoader
         // ── Build section ─────────────────────────────────────────────────────────
         return new MachineSection
         {
-            Assignment                = summary?.Assignment,
-            ValuationPurpose          = summary?.ValuationPurpose,
-            PropertyCharacteristics   = summary?.PropertyCharacteristics,
             InIndustrial              = summary?.InIndustrial,
             SurveyedCount             = summary?.SurveyedCount,
             EvaluatedCount            = summary?.EvaluatedCount,
@@ -186,11 +200,15 @@ internal static class MachineSectionLoader
             Efficiency                = summary?.Efficiency,
             MarketDemandAvailable     = summary?.MarketDemandAvailable,
             MarketDemand              = summary?.MarketDemand,
+            MarketDemandLevel         = StoredChoice.Of(summary?.MarketDemandLevel, summary?.MarketDemandLevelOther),
             Proprietor                = summary?.Proprietor,
             OwnerName                 = summary?.OwnerName,
             MachineLocation           = summary?.MachineLocation,
             Obligation                = summary?.Obligation,
             Other                     = summary?.Other,
+            SummaryText               = MachineSummaryText.Build(
+                summary?.InIndustrial,
+                detailRows.Select(r => new MachineSummaryText.Row(r.GroupNumber, r.GroupName, r.Quantity, r.ConditionUse)).ToList()),
             Machines                  = machines
         };
     }
@@ -199,9 +217,6 @@ internal static class MachineSectionLoader
 
     private sealed class SummaryRow
     {
-        public string? Assignment { get; init; }
-        public string? ValuationPurpose { get; init; }
-        public string? PropertyCharacteristics { get; init; }
         public string? InIndustrial { get; init; }
         public int? SurveyedCount { get; init; }
         public int? EvaluatedCount { get; init; }
@@ -214,6 +229,8 @@ internal static class MachineSectionLoader
         public string? Efficiency { get; init; }
         public bool? MarketDemandAvailable { get; init; }
         public string? MarketDemand { get; init; }
+        public string? MarketDemandLevel { get; init; }
+        public string? MarketDemandLevelOther { get; init; }
         public string? Proprietor { get; init; }
         public string? OwnerName { get; init; }
         public string? MachineLocation { get; init; }
@@ -244,5 +261,7 @@ internal static class MachineSectionLoader
         public string? Remark { get; init; }
         public string? Other { get; init; }
         public string? AppraiserOpinion { get; init; }
+        public int? GroupNumber { get; init; }
+        public string? GroupName { get; init; }
     }
 }

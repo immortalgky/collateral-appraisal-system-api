@@ -1,0 +1,8 @@
+<div class="bk-keep">
+<div class="bk-h2"><span>{{ s1_no ?? 2 }}.1</span><span>ที่ตั้งทรัพย์สินที่ประเมิน</span></div>
+{{ pic = appx_img 'BRIEF_MAP' 'DETAILED_MAP' 'EARTH_MAP' }}{{ if pic && pic.img_src }}<div class="bk-img"><img alt="" src="{{ pic.img_src }}"/>{{ if pic.caption }}<div class="cap">{{ pic.caption }}</div>{{ end }}</div>{{ end }}
+<div class="vk">
+  {{ vk 'สถานที่ตั้งเครื่องจักร' ms.machine_location }}
+  {{ vk 'พิกัด' model.gps }}
+</div>
+</div>

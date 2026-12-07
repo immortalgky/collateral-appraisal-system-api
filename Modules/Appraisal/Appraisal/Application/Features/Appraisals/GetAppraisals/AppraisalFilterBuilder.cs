@@ -290,10 +290,13 @@ internal static class AppraisalFilterBuilder
         // date in the requested direction. Same in both directions. Also covers RemainingHours, which was
         // translated to SLADueDate above. Status is unambiguous in every caller's FROM (the search
         // derived table exposes only AppraisalId), exactly like the filters' unqualified Status.
+        // AppraisalDate is NULL until a valuation date exists, so it gets the same NULLs-last rule (no closed-status part).
         var nullsLast = column.Equals("SLADueDate", StringComparison.OrdinalIgnoreCase)
             ? $"CASE WHEN Status IN {AppraisalSla.ClosedStatusesSql} THEN 1 ELSE 0 END, "
               + "CASE WHEN SLADueDate IS NULL THEN 1 ELSE 0 END, "
-            : "";
+            : column.Equals("AppraisalDate", StringComparison.OrdinalIgnoreCase)
+                ? "CASE WHEN AppraisalDate IS NULL THEN 1 ELSE 0 END, "
+                : "";
 
         // Unqualified on purpose: `s` in the search FROM exposes only AppraisalId, so Id resolves
         // to the view (or the base table) in every statement that uses this clause.

@@ -21,6 +21,13 @@ public class MeetingQueueItem : Entity<Guid>
     public MeetingQueueItemStatus Status { get; private set; }
     public DateTime EnqueuedAt { get; private set; }
 
+    // Set only when the verifier chose a tier above the criterion (CriterionTier = the tier the value
+    // alone would have picked).
+    public int? CriterionTier { get; private set; }
+    public string? OverrideReason { get; private set; }
+    public string? OverriddenBy { get; private set; }
+    public DateTime? OverriddenAt { get; private set; }
+
     private MeetingQueueItem() { }
 
     public static MeetingQueueItem CreateQueued(
@@ -43,6 +50,14 @@ public class MeetingQueueItem : Entity<Guid>
             Status = MeetingQueueItemStatus.Queued,
             EnqueuedAt = DateTime.Now
         };
+    }
+
+    public void StampTierOverride(int criterionTier, string reason, string by, DateTime at)
+    {
+        CriterionTier = criterionTier;
+        OverrideReason = reason;
+        OverriddenBy = by;
+        OverriddenAt = at;
     }
 
     public void UpdateAppraisalValue(decimal appraisalValue)

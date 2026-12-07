@@ -1,0 +1,3 @@
+{{~ # Partial: the custom sections that print at cp_key (a system part key, or 'end' = before the appendix of a block / construction book): the one that REPLACES that system part first, then those inserted after it, in print order. Prints nothing when there is none. book-main-layout has already set placed / is_rep / number on each. ~}}
+{{- for c in model.custom_sections -}}{{- if c.placed == cp_key && c.is_rep -}}{{- cur = c -}}{{- include 'partials/book-custom-part' -}}{{- end -}}{{- end -}}
+{{- for c in model.custom_sections -}}{{- if c.placed == cp_key && !c.is_rep -}}{{- cur = c -}}{{- include 'partials/book-custom-part' -}}{{- end -}}{{- end -}}

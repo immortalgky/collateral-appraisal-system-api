@@ -43,25 +43,28 @@ internal class SearchRequestorsQueryHandler(
     /// Projects a page of users into <see cref="RequestorItemDto"/> by joining the Officer and
     /// CostCenter reference tables. Both joins are left-outer so the result is never filtered out
     /// when reference data is missing or the AO-code / cost-center-code mismatch applies.
+    /// AoCode is <c>Officers.OfficerCode</c>, resolved via EmployeeId == OfficerId.
     /// </summary>
     internal async Task<List<RequestorItemDto>> BuildRequestorItemsAsync(
         List<ApplicationUser> users,
         CancellationToken cancellationToken)
     {
-        var aoCodes = users
-            .Where(u => u.AoCode != null)
-            .Select(u => u.AoCode!)
+        var employeeIds = users
+            .Where(u => !string.IsNullOrWhiteSpace(u.EmployeeId))
+            .Select(u => u.EmployeeId!.Trim())
             .Distinct()
             .ToList();
 
-        // Left-join Officers on AoCode. Tolerate empty aoCodes list.
-        var officerMap = aoCodes.Count == 0
-            ? new Dictionary<string, (string? CostCenterCode, bool IsActive)>(StringComparer.OrdinalIgnoreCase)
+        // Left-join Officers on AspNetUsers.EmployeeId == Officers.OfficerId (unique per officer).
+        // The AO code shown is Officers.OfficerCode.
+        // SQL ignores trailing spaces when comparing, C# does not: trim both sides of the dictionary lookup. Tolerate empty employeeIds list.
+        var officerMap = employeeIds.Count == 0
+            ? new Dictionary<string, (string OfficerCode, string? CostCenterCode)>(StringComparer.OrdinalIgnoreCase)
             : await dbContext.Officers
-                .Where(o => aoCodes.Contains(o.OfficerCode))
+                .Where(o => o.OfficerId != null && employeeIds.Contains(o.OfficerId))
                 .ToDictionaryAsync(
-                    o => o.OfficerCode,
-                    o => (o.CostCenterCode, o.IsActive),
+                    o => o.OfficerId!.Trim(),
+                    o => (o.OfficerCode, o.CostCenterCode),
                     StringComparer.OrdinalIgnoreCase,
                     cancellationToken);
 
@@ -86,9 +89,11 @@ internal class SearchRequestorsQueryHandler(
 
         return users.Select(u =>
         {
-            var costCenterCode = u.AoCode != null && officerMap.TryGetValue(u.AoCode, out var officer)
-                ? officer.CostCenterCode
-                : null;
+            (string OfficerCode, string? CostCenterCode)? officer =
+                !string.IsNullOrWhiteSpace(u.EmployeeId) && officerMap.TryGetValue(u.EmployeeId.Trim(), out var o)
+                    ? o
+                    : null;
+            var costCenterCode = officer?.CostCenterCode;
 
             var costCenterDesc = costCenterCode != null && costCenterMap.TryGetValue(costCenterCode, out var desc)
                 ? desc
@@ -99,7 +104,7 @@ internal class SearchRequestorsQueryHandler(
                 Name: $"{u.FirstName} {u.LastName}".Trim(),
                 Email: u.Email,
                 ContactNo: u.PhoneNumber,
-                AoCode: u.AoCode,
+                AoCode: officer?.OfficerCode,
                 CostCenterCode: costCenterCode,
                 CostCenterDescription: costCenterDesc,
                 Department: u.Department);

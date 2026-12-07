@@ -2041,7 +2041,8 @@ public class CollateralMasterUpsertService(
                 ? ProjectUnit.CreateCondo(
                     collateralMasterId: collateralMasterId,
                     sequenceNumber: dto.SequenceNumber,
-                    floor: dto.Floor,
+                    floorNumber: dto.FloorNumber,
+                    floorLevel: dto.FloorLevel,
                     towerName: dto.TowerName,
                     condoRegistrationNumber: dto.CondoRegistrationNumber,
                     roomNumber: dto.RoomNumber,

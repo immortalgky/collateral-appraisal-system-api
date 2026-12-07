@@ -1,0 +1,43 @@
+{{~ # Partial: the per-machine table (FSD 2.3): ลำดับ | จำนวน | ชื่อและรายละเอียด, one row per machine, never split across pages. Caller sets ms = model.machine_section; needs nz from book-funcs. ~}}
+{{- func mkv(l, v); ret '<div class="kv"><span>' + l + '</span><span>:</span><span>' + (nz v) + '</span></div>'; end -}}
+{{- func mblk(l, v); ret '<div class="blk"><u>' + l + '</u><div>' + (nz v) + '</div></div>'; end -}}
+<style>
+.mt td.d { padding:4px 8px 8px; }
+.mt .nm { border-bottom:1px solid #000; margin:-4px -8px 4px; padding:2px 8px; }
+.mt .kv { display:grid; grid-template-columns:140px 12px 1fr; line-height:1.4; }
+.mt .kv > span:last-child { min-width:0; overflow-wrap:anywhere; white-space:pre-line; }
+.mt .blk { margin-top:3px; line-height:1.4; }
+.mt .blk > u { display:block; }
+.mt .blk > div { padding-left:14px; white-space:pre-line; overflow-wrap:anywhere; }
+</style>
+<table class="vt mt">
+  <colgroup><col style="width:46px"/><col style="width:56px"/><col/></colgroup>
+  <thead><tr><th>ลำดับ</th><th>จำนวน</th><th>ชื่อและรายละเอียดของเครื่องจักรพร้อมอุปกรณ์</th></tr></thead>
+  <tbody>
+    {{ for m in ms.machines }}
+    <tr>
+      <td class="c">{{ m.sequence }}</td>
+      <td class="c">{{ nz m.quantity }}</td>
+      <td class="d">
+        <div class="nm">{{ nz m.machine_name }}</div>
+        {{ mkv 'หมายเลขทะเบียน' m.registration_number }}
+        {{ mkv 'ตำแหน่งที่ตั้ง' m.location }}
+        {{ mkv 'สภาพการใช้งาน' m.condition_use }}
+        {{ mkv 'ยี่ห้อ' m.brand }}
+        {{ mkv 'แบบ' m.type }}
+        {{ mkv 'รุ่น' (m.model ? m.model + (m.year_of_manufacture ? ' , ปี ' + m.year_of_manufacture : '') : null) }}
+        {{ mkv 'ขนาดเครื่อง' m.machine_dimensions }}
+        {{ mkv 'พลังงานที่ใช้' m.energy_use }}
+        {{ mkv 'หมายเลขเครื่อง' m.serial_no }}
+        {{ mkv 'ใช้ในการ' m.usage_purpose }}
+        {{ mkv 'ขนาดความสามารถ' m.capacity }}
+        {{ mkv 'ประเทศผู้ผลิต' m.manufacturer }}
+        {{ mkv 'อื่นๆ' m.other }}
+        {{ mblk 'ส่วนประกอบของเครื่องจักร' m.machine_parts }}
+        {{ mblk 'หมายเหตุ' m.remark }}
+        {{ mblk 'ความเห็นผู้ประเมิน' m.appraiser_opinion }}
+      </td>
+    </tr>
+    {{ end }}
+  </tbody>
+</table>

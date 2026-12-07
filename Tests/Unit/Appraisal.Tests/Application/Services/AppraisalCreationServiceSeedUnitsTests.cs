@@ -17,7 +17,7 @@ public class AppraisalCreationServiceSeedUnitsTests
     private static ProjectMasterUnitDto Unit(string? towerName = "A") => new(
         SequenceNumber: 1, IsSold: false, PurchaseBy: null, LoanBankName: null,
         ModelType: "TypeA", UsableArea: 35m, SellingPrice: 2_000_000m,
-        Floor: 3, TowerName: towerName, CondoRegistrationNumber: "1/2567", RoomNumber: "301",
+        FloorNumber: "3", FloorLevel: 3, TowerName: towerName, CondoRegistrationNumber: "1/2567", RoomNumber: "301",
         PlotNumber: null, HouseNumber: null, NumberOfFloors: null, LandArea: null);
 
     // The seed method only touches unitOfWork, logger and sender; the rest are never used.

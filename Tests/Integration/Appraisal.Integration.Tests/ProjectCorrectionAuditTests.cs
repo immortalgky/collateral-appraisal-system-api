@@ -43,7 +43,7 @@ public class ProjectCorrectionAuditTests(IntegrationTestFixture fixture) : Integ
 
         var project = Project.Create(appraisal.Id, ProjectType.Condo, projectName: "Before", landOffice: "Office A");
         var tower = project.AddTower("Tower A");
-        var unit = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, 1, "A", "9/1", "101", "T1", 30m, 1m);
+        var unit = ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, "1", 1, "A", "9/1", "101", "T1", 30m, 1m);
         project.ImportUnits("units.xlsx", null, [unit]);
         project.SetCondoPricingAssumption("AdjustPriceSqm", 0m, 0m, 0m, 0m, 0m, null, null, 70);
         db.Projects.Add(project);

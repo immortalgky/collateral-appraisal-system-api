@@ -26,6 +26,7 @@ public record GetAppraisalByIdResult
     public string? SLAStatus { get; set; }
     public int? ActualHoursToComplete { get; set; }
     public bool? IsWithinSLA { get; set; }
+    public bool IsSuspended { get; set; }
     public int PropertyCount { get; set; }
     public int GroupCount { get; set; }
     public int AssignmentCount { get; set; }

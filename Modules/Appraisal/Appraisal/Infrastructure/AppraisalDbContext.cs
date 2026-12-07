@@ -44,6 +44,8 @@ public class AppraisalDbContext : DbContext
     public DbSet<VesselAppraisalDetail> VesselAppraisalDetails => Set<VesselAppraisalDetail>();
     public DbSet<MachineryAppraisalDetail> MachineryAppraisalDetails => Set<MachineryAppraisalDetail>();
     public DbSet<MachineryAppraisalSummary> MachineryAppraisalSummaries => Set<MachineryAppraisalSummary>();
+    public DbSet<AppraisalReportBook> AppraisalReportBooks => Set<AppraisalReportBook>();
+    public DbSet<AppraisalReportSection> AppraisalReportSections => Set<AppraisalReportSection>();
 
     // =====================================================
     // Valuation Entities
@@ -232,6 +234,9 @@ public class AppraisalDbContext : DbContext
 
     public DbSet<Domain.Appraisals.AppraisalPropertyCorrectionLog> AppraisalPropertyCorrectionLogs =>
         Set<Domain.Appraisals.AppraisalPropertyCorrectionLog>();
+
+    public DbSet<Domain.Appraisals.AppraisalSuspensionLog> AppraisalSuspensionLogs =>
+        Set<Domain.Appraisals.AppraisalSuspensionLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

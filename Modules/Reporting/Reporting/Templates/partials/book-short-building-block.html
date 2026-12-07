@@ -1,0 +1,40 @@
+{{~ # Partial: ONE building as the SHORT FORM (ฉบับย่อ) checkbox pages (caller sets b, bld_k and sf_bi = the building's place in its group; the second one on starts a new page). General details, structure and materials, floor by floor, doors / windows / systems and the present use. ~}}
+<div{{ if sf_bi > 1 }} class="bld"{{ end }}>
+<div class="vkh"><span class="u">{{ if b.is_appraisable == false }}สิ่งปลูกสร้าง (ไม่ประเมินมูลค่า){{ else }}สิ่งปลูกสร้างรายการที่ {{ bld_k }}{{ end }}</span><span>{{ b.building_type_text }}{{ if b.number_of_floors }} {{ fx b.number_of_floors }} ชั้น{{ end }}</span></div>
+{{ if b.photo_src }}<div class="img bld-photo"><img alt="" src="{{ b.photo_src }}"/></div>{{ end }}
+{{ sfb = b.short_rows }}
+{{ sf_bar 'รายละเอียดทั่วไป' }}
+{{ sf_row 'ขนาดอาคาร (กว้าง x ยาว)' ((sf_fld 'กว้าง' (f2 b.building_width) 'เมตร' 16) + (sf_fld 'ยาว' (f2 b.building_length) 'เมตร' 16)) }}
+{{ sf_row 'พื้นที่ใช้สอยรวม' (sf_fld '' (f2 b.usable_area) 'ตารางเมตร' 22) }}
+{{ sf_row 'การแบ่งพื้นที่ใช้ประโยชน์' (sf_tx b.space_division) }}
+{{ sf_row 'สภาพอาคาร' (sf_opts sfb['BuildingCondition']) }}
+{{ sf_row 'รูปแบบอาคาร' (sf_opts sfb['BuildingStyle']) }}
+{{ sf_row 'คุณภาพของวัสดุก่อสร้าง' (sf_opts sfb['BuildingMaterial']) }}
+{{ sf_row 'อายุอาคารประมาณ' (sf_fld '' b.building_age 'ปี' 14) }}
+{{ sf_row 'การดูแล บำรุงรักษา' (sf_opts sfb['BuildingMaintenance']) }}
+{{ sf_row 'การตกแต่ง' (sf_opts sfb['Decoration']) }}
+{{ sf_row 'รูปแบบการตกแต่ง / ลักษณะการก่อสร้าง' (sf_opts sfb['ConstructionType']) }}
+{{ sf_bar 'โครงสร้างและวัสดุอาคาร' }}
+{{ sf_row 'โครงสร้างอาคาร' (sf_opts sfb['GeneralStructure']) }}
+{{ sf_row 'โครงหลังคา' (sf_opts sfb['RoofFrame']) }}
+{{ sf_row 'วัสดุมุงหลังคา' (sf_opts sfb['Roof']) }}
+{{ sf_row 'ฝ้าเพดาน' (sf_opts sfb['Ceiling']) }}
+{{ sf_row 'ผนังภายนอก' (sf_opts sfb['Exterior']) }}
+{{ sf_row 'ผนังภายใน' (sf_opts sfb['Interior']) }}
+{{ sf_bar 'พื้นและวัสดุปูผิวพื้น (ทีละชั้น)' }}
+{{ for f in b.floors }}
+<div class="subhd">ชั้น {{ f.from_floor }}{{ if f.to_floor != f.from_floor }} - {{ f.to_floor }}{{ end }}</div>
+{{ sff = f.short_rows }}
+{{ sf_row 'ประเภทชั้น' (sf_opts sff['FloorType']) }}
+{{ sf_row 'โครงสร้างพื้น' (sf_opts sff['FloorStructure']) }}
+{{ sf_row 'วัสดุปูผิวพื้น' (sf_opts sff['FloorSurface']) }}
+{{ end }}
+{{ sf_bar 'ประตู หน้าต่าง และงานระบบ' }}
+{{ sf_row 'ประตู' (sf_opts sfb['Door']) }}
+{{ sf_row 'หน้าต่าง' (sf_opts sfb['Window']) }}
+{{ sf_row 'ห้องน้ำและสุขภัณฑ์' (sf_opts sfb['Sanitary']) }}
+{{ sf_row 'งานระบบในอาคาร' (sf_opts sfb['BuildingSystem']) }}
+{{ sf_bar 'การใช้ประโยชน์' }}
+{{ sf_row 'การใช้ประโยชน์ปัจจุบัน' (sf_opts sfb['Utilization']) }}
+{{ if b.remark }}{{ sf_row 'หมายเหตุ' (sf_tx b.remark) }}{{ end }}
+</div>

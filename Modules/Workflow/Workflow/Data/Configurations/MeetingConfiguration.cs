@@ -82,6 +82,7 @@ public class MeetingItemConfiguration : IEntityTypeConfiguration<MeetingItem>
         builder.Property(i => i.Kind).HasConversion<string>().HasMaxLength(30).IsRequired()
             .HasDefaultValue(MeetingItemKind.Decision);
         builder.Property(i => i.AppraisalType).HasMaxLength(50);
+        builder.Property(i => i.AgendaOverride).HasMaxLength(50);
         builder.Property(i => i.AcknowledgementGroup).HasMaxLength(100);
         builder.Property(i => i.SourceAppraisalDecisionId);
         builder.Property(i => i.ItemDecision).HasConversion<string>().HasMaxLength(20).IsRequired()

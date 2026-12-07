@@ -65,7 +65,6 @@ public class MeQueryHandler(
             user.AvatarUrl,
             user.Position,
             user.Department,
-            user.AoCode,
             user.EmployeeId,
             user.CompanyId,
             companyName,

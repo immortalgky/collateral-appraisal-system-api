@@ -16,11 +16,12 @@ namespace Reporting.Application.Providers;
 ///   - parameter.Parameters       → code→Thai descriptions (AppraisalPurpose / PropertyType /
 ///                                  BuildingType / FeePaymentMethod groups)
 ///   - parameter.Title{Provinces,Districts,SubDistricts} → address geocode→Thai name
+///   - auth.AspNetUsers → auth.Officers (EmployeeId = OfficerId) → auth.Departments / auth.CostCenters
+///                                  → requestor Department and Cost Center (FSD 2, 4)
 ///
-/// Fields the FSD shows but the Request schema does NOT carry are intentionally left null and
-/// render as blank fill-in lines: the requestor org block (Section/Department/Line-of-work/
-/// Cost Center, FSD 1–4), the referrer (5–6), the administrative-jurisdiction address (22–28,
-/// only one address exists), and the checker (33–34, no checker role on requests).
+/// Only the requestor Section (FSD 1) and Line-of-work (3) are left blank (rendered "-"):
+/// there is no mapping for them. The referrer (5–6), the administrative address (22–28) and
+/// the checker (33–34) are filled from their own sources.
 /// </summary>
 public sealed class AppointmentQuotationDataProvider(
     ISqlConnectionFactory connectionFactory,
@@ -49,10 +50,15 @@ public sealed class AppointmentQuotationDataProvider(
                 r.CreatorName          AS RequesterMakerName,
                 r.RequestorName        AS ReferrerName,
                 ru.PhoneNumber         AS ReferrerTel,
-                rd.PrevAppraisalNumber AS PrevAppraisalNumber
+                rd.PrevAppraisalNumber AS PrevAppraisalNumber,
+                COALESCE(dep.Description, ru.Department)  AS RequestorDepartment,
+                COALESCE(cc.Description, rof.CostCenterCode) AS RequestorCostCenter
             FROM request.Requests r
             LEFT JOIN request.RequestDetails rd ON rd.RequestId = r.Id
             LEFT JOIN auth.AspNetUsers ru ON ru.UserName = r.Requestor
+            LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '')
+            LEFT JOIN auth.Departments dep ON dep.Code = rof.DepartmentCode
+            LEFT JOIN auth.CostCenters cc ON cc.Code = rof.CostCenterCode
             OUTER APPLY (
                 SELECT TOP 1 c.Name FROM request.RequestCustomers c
                 WHERE c.RequestId = r.Id ORDER BY c.Id
@@ -232,11 +238,12 @@ public sealed class AppointmentQuotationDataProvider(
         // ── Build model (Dash → "-" for any null/empty text value) ──────────────
         var model = new AppointmentQuotationFormModel
         {
-            // Requestor org block (1–4) still has no data source → "-".
+            // Requestor org block (1–4) ← the RM Requestor's Officer row (EmployeeId = OfficerId).
+            // Division and Line-of-work have no source → "-".
             Division = Dash(null),
-            Department = Dash(null),
+            Department = Dash(header.RequestorDepartment),
             LineOfWork = Dash(null),
-            CostCenter = Dash(null),
+            CostCenter = Dash(header.RequestorCostCenter),
 
             // Referrer (5–6) ← the request's Requestor (name + auth phone).
             ReferrerName = Dash(header.ReferrerName),
@@ -320,6 +327,8 @@ public sealed class AppointmentQuotationDataProvider(
         public string? ReferrerName { get; init; }
         public string? ReferrerTel { get; init; }
         public string? PrevAppraisalNumber { get; init; }
+        public string? RequestorDepartment { get; init; }
+        public string? RequestorCostCenter { get; init; }
     }
 
     private sealed class DetailRow

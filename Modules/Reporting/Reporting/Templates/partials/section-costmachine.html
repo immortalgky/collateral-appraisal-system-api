@@ -1,7 +1,7 @@
 {{- # caller sets: cms = sec (one CostMachineSection) -}}
 
 <!-- Methodology cover page (portrait) — FSD "รายละเอียดวิธีการประเมินมูลค่าทรัพย์สิน" -->
-<div class="cm-cover">
+<div class="cm-cover"{{ if cm_book }} style="break-before:page;"{{ end }}>
   <div class="cm-cover-title">รายละเอียดวิธีการประเมินมูลค่าทรัพย์สิน</div>
 
   <p>การประเมินมูลค่าทรัพย์นี้ บริษัทได้พิจารณาจากสภาพของเครื่องจักรและอุปกรณ์ ณ วันสำรวจ
@@ -34,79 +34,124 @@
   </div>
 </div>
 
+{{~ # Numbered book only: the machine list (name, RCN, FMV of every machine of this section) on its own portrait page after the cover. ~}}
+{{ if cm_book && cms.groups.size > 0 }}
+<div style="break-before:page;">
+  <table class="vt" style="width:100%; margin-left:0;">
+    <thead><tr><th style="width:46px;">ลำดับ</th><th>เครื่องจักร</th><th>RCN (บาท)</th><th>FMV (บาท)</th></tr></thead>
+    <tbody>
+      {{ mk = 0; trcn = 0; tfmv = 0 }}
+      {{ for lg in cms.groups }}{{ for lr in lg.rows }}
+      {{ mk = mk + 1; trcn = trcn + (lr.rcn ?? 0); tfmv = tfmv + (lr.fmv ?? 0) }}
+      <tr><td class="c">{{ mk }}</td><td>{{ lr.machine_name ?? lr.machine_detail }}</td><td class="r">{{ nz (f0 lr.rcn) }}</td><td class="r">{{ nz (f0 lr.fmv) }}</td></tr>
+      {{ end }}{{ end }}
+      <tr class="tot"><td colspan="2" class="r">รวม</td><td class="r">{{ f0 trcn }}</td><td class="r">{{ f0 tfmv }}</td></tr>
+    </tbody>
+  </table>
+</div>
+{{ end }}
+
 <!-- Calculation tables (landscape) — one table per machine property group -->
 {{ if cms.groups.size > 0 }}
 <div class="landscape-page">
+  {{ if cm_h32 }}<div class="bk-h2" style="padding-left:0;"><span>3.2</span><span>ตารางการประเมินมูลค่าเครื่องจักร (วิธีคิดจากต้นทุน · RCN × P × F × E)</span></div>{{ end }}
+
 
   {{ for grp in cms.groups }}
   <div class="section-bar">{{ if grp.group_name }}{{ grp.group_name }}{{ else }}เครื่องจักรและอุปกรณ์{{ end }}</div>
 
+  {{~ # Figures never wrap (a split "-4.0" reads as two numbers); the name and หมายเหตุ columns take the squeeze. ~}}
+  <style>.cm-cost-table td.nw { white-space:nowrap; } .cm-cost-table { table-layout:fixed; } .cm-cost-table td.cm-reg { word-break:break-all; } .cm-cost-table td.cm-note { overflow-wrap:anywhere; } .cm-cost-table .cm-n { padding-left:1px; padding-right:1px; } .cm-cost-table tbody tr:not(.cm-bucket-total):not(.grp-total) td.ctr, .cm-cost-table tbody tr:not(.cm-bucket-total):not(.grp-total) td.num { vertical-align:middle; } .cm-cost-table tr.cm-miss td { color:#C00000; }</style>
+  {{~ # Fixed layout: widths come from the colgroup (px, 18 columns). The name column has none and takes the rest; the registration number (up to 25 characters) wraps inside its column (overflow-wrap:anywhere from table.grid), never overflows; หมายเหตุ gets real width so notes stay 2-3 lines. ~}}
+  {{~ # One table per non-empty registration bucket (registered first), its caption above it; the group total closes the last one. ลำดับที่ runs 1..N across the tables. ~}}
+  {{ last_reg = grp.unregistered.row_count > 0 ? false : true }}
+  {{ for reg in [true, false] }}{{ bk = reg ? grp.registered : grp.unregistered }}{{ if bk.row_count > 0 }}
+  <div class="cm-bucket-cap" style="font-weight:700; margin:10px 0 3px; break-after:avoid;">{{ reg ? '(1) เครื่องจักรที่จดทะเบียนกรรมสิทธิ์แล้ว' : '(2) เครื่องจักรที่ยังไม่จดทะเบียนกรรมสิทธิ์' }}</div>
   <table class="grid cm-cost-table">
+    <colgroup><col style="width:52px"><col style="width:46px"><col><col style="width:90px"><col style="width:56px"><col style="width:78px"><col style="width:46px"><col style="width:33px"><col style="width:33px"><col style="width:33px"><col style="width:33px"><col style="width:33px"><col style="width:33px"><col style="width:33px"><col style="width:80px"><col style="width:80px"><col style="width:66px"><col style="width:120px"></colgroup>
     <thead>
       <tr>
-        <th rowspan="2" style="width:22px;">ลำดับที่</th>
-        <th rowspan="2" style="width:30px;">จำนวน</th>
-        <th rowspan="2">ชื่อและรายละเอียดเครื่องจักรพร้อมอุปกรณ์</th>
-        <th rowspan="2" style="width:70px;">หมายเลขทะเบียนเครื่องจักร</th>
-        <th rowspan="2" style="width:52px;">ประเทศผู้ผลิต/ผู้ประกอบ</th>
-        <th rowspan="2" style="width:52px;">สภาพการใช้งาน</th>
-        <th rowspan="2" style="width:42px;">ปีที่เริ่มใช้งาน (พ.ศ.)</th>
-        <th rowspan="2" style="width:26px;">N (ปี)</th>
-        <th rowspan="2" style="width:26px;">n (ปี)</th>
-        <th rowspan="2" style="width:26px;">R (ปี)</th>
-        <th colspan="4">ค่าเสื่อมราคา</th>
-        <th rowspan="2" style="width:72px;">มูลค่าทดแทน RCN (บาท)</th>
-        <th rowspan="2" style="width:72px;">มูลค่าตามสภาพ FMV (บาท)</th>
-        <th rowspan="2" style="width:50px;">ความต้องการตลาด ใช้งานได้/ใช้งานไม่ได้</th>
+        <th scope="col" rowspan="2" style="white-space:nowrap;">ลำดับที่</th>
+        <th scope="col" rowspan="2" style="white-space:nowrap;">จำนวน</th>
+        <th scope="col" rowspan="2">ชื่อและรายละเอียด<br>เครื่องจักร<br>พร้อมอุปกรณ์</th>
+        <th scope="col" rowspan="2">หมายเลขทะเบียน<br>เครื่องจักร</th>
+        <th scope="col" rowspan="2">ประเทศ<br>ผู้ผลิต/<br>ผู้ประกอบ</th>
+        <th scope="col" rowspan="2">สภาพ<br>การใช้งาน</th>
+        <th scope="col" rowspan="2">ปีที่เริ่ม<br>ใช้งาน<br>(พ.ศ.)</th>
+        <th scope="col" rowspan="2" class="cm-n">N<br>(ปี)</th>
+        <th scope="col" rowspan="2" class="cm-n">n<br>(ปี)</th>
+        <th scope="col" rowspan="2" class="cm-n">R<br>(ปี)</th>
+        <th colspan="4" scope="colgroup">ค่าเสื่อมราคา</th>
+        <th scope="col" rowspan="2">มูลค่าทดแทน<br>RCN (บาท)</th>
+        <th scope="col" rowspan="2">มูลค่าตามสภาพ<br>FMV (บาท)</th>
+        <th scope="col" rowspan="2">ความต้องการ<br>ตลาด<br>ใช้งานได้/<br>ใช้งานไม่ได้</th>
+        <th scope="col" rowspan="2">หมายเหตุ</th>
       </tr>
       <tr>
-        <th style="width:30px;">C</th>
-        <th style="width:30px;">P</th>
-        <th style="width:30px;">F</th>
-        <th style="width:30px;">E</th>
+        <th scope="col" class="cm-n">C</th>
+        <th scope="col" class="cm-n">P</th>
+        <th scope="col" class="cm-n">F</th>
+        <th scope="col" class="cm-n">E</th>
       </tr>
     </thead>
     <tbody>
-      {{ for row in grp.rows }}
-      <tr>
-        <td class="ctr">{{ row.sequence }}</td>
+      {{ for row in grp.rows }}{{ if row.is_registered == reg }}
+      <tr{{ if row.not_valued }} class="cm-miss"{{ end }}>
+        <td class="ctr nw">{{ row.sequence }}</td>
         <td class="ctr">{{ row.quantity }}</td>
         <td>{{ row.machine_detail }}</td>
-        <td class="ctr">{{ row.registration_number }}</td>
+        <td class="ctr cm-reg">{{ row.registration_number }}</td>
         <td class="ctr">{{ row.manufacturer_country }}</td>
         <td class="ctr">{{ row.condition_use }}</td>
         <td class="ctr">{{ row.year_of_use }}</td>
-        <td class="ctr">{{ if row.life_span_n != null; row.life_span_n | math.format "N1"; end }}</td>
-        <td class="ctr">{{ if row.age_n != null; row.age_n | math.format "N1"; end }}</td>
-        <td class="ctr">{{ if row.remaining_r != null; row.remaining_r | math.format "N1"; end }}</td>
-        <td class="ctr">{{ if row.condition_factor_c != null; row.condition_factor_c | math.format "N2"; end }}</td>
-        <td class="ctr">{{ if row.physical_p != null; row.physical_p | math.format "N2"; end }}</td>
-        <td class="ctr">{{ if row.functional_f != null; row.functional_f | math.format "N2"; end }}</td>
-        <td class="ctr">{{ if row.economic_e != null; row.economic_e | math.format "N2"; end }}</td>
-        <td class="num">{{ if row.rcn != null; row.rcn | math.format "N2"; end }}</td>
-        <td class="num">{{ if row.fmv != null; row.fmv | math.format "N2"; end }}</td>
-        <td class="ctr">{{ row.market_demand }}</td>
+        <td class="ctr nw cm-n">{{ if row.life_span_n != null; row.life_span_n | math.format "N1"; end }}</td>
+        <td class="ctr nw cm-n">{{ if row.age_n != null; row.age_n | math.format "N1"; end }}</td>
+        <td class="ctr nw cm-n">{{ if row.remaining_r != null; row.remaining_r | math.format "N1"; end }}</td>
+        <td class="ctr nw cm-n">{{ if row.condition_factor_c != null; row.condition_factor_c | math.format "N2"; end }}</td>
+        <td class="ctr nw cm-n">{{ if row.physical_p != null; row.physical_p | math.format "N2"; end }}</td>
+        <td class="ctr nw cm-n">{{ if row.functional_f != null; row.functional_f | math.format "N2"; end }}</td>
+        <td class="ctr nw cm-n">{{ if row.economic_e != null; row.economic_e | math.format "N2"; end }}</td>
+        {{ if row.not_valued }}<td class="ctr" colspan="2">สำรวจไม่พบ / ไม่ประเมินมูลค่า</td>{{ else }}
+        <td class="num nw">{{ if row.rcn != null; row.rcn | math.format "N2"; end }}</td>
+        <td class="num nw">{{ if row.fmv != null; row.fmv | math.format "N2"; end }}</td>{{ end }}
+        <td class="ctr nw">{{ row.market_demand }}</td>
+        <td class="cm-note">{{ if row.notes }}{{ row.notes }}{{ else }}-{{ end }}</td>
       </tr>
-      {{ end }}
+      {{ end }}{{ end }}
+      <tr class="cm-bucket-total">
+        <td colspan="14" style="text-align:right;">รวม {{ reg ? '(1)' : '(2)' }} จำนวน {{ bk.count }} เครื่อง</td>
+        <td class="num nw">{{ if bk.rcn != null; bk.rcn | math.format "N2"; end }}</td>
+        <td class="num nw">{{ if bk.fmv != null; bk.fmv | math.format "N2"; end }}</td>
+        <td></td><td></td>
+      </tr>
+      {{ if reg == last_reg }}
       <tr class="grp-total">
-        <td class="ctr">รวม</td>
+        <td class="ctr nw">รวม</td>
         <td class="ctr">{{ grp.surveyed_count }}</td>
         <td colspan="12" style="text-align:right;">
           รวมมูลค่าเครื่องจักรและอุปกรณ์ จำนวน {{ grp.machine_count }} เครื่อง&nbsp;&nbsp;
           สำรวจพบ {{ grp.surveyed_count }} เครื่อง&nbsp;&nbsp;เป็นเงิน
         </td>
-        <td class="num">{{ if grp.total_rcn != null; grp.total_rcn | math.format "N2"; end }}</td>
-        <td class="num">{{ if grp.total_fmv != null; grp.total_fmv | math.format "N2"; end }}</td>
-        <td></td>
+        <td class="num nw">{{ if grp.total_rcn != null; grp.total_rcn | math.format "N2"; end }}</td>
+        <td class="num nw">{{ if grp.total_fmv != null; grp.total_fmv | math.format "N2"; end }}</td>
+        <td></td><td></td>
       </tr>
+      {{ end }}
     </tbody>
   </table>
+  {{ end }}{{ end }}
+  {{ subs = grp.rcn_sources }}{{ include 'partials/book-sub-analyses' }}
+  {{ if grp.remark && !cm_book }}
+  <div class="pad" style="margin-top:4px;">
+    <div class="kv"><span class="k kw">หมายเหตุและสมมติฐาน :</span><span class="v" style="white-space:pre-line;">{{ grp.remark }}</span></div>
+  </div>
+  {{ end }}
   {{ end }}
 
-  <div class="cm-notes">
+  {{ if !cm_book }}<div class="cm-notes">
     <div class="lbl">หมายเหตุ :</div>
     <div>(1) มูลค่าทดแทนเป็นมูลค่าที่ไม่รวมภาษีมูลค่าเพิ่ม 7 %</div>
-  </div>
+  </div>{{ end }}
 
 </div>
 {{ end }}

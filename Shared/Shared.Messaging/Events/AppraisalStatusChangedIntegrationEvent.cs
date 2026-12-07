@@ -10,4 +10,7 @@ public record AppraisalStatusChangedIntegrationEvent : IntegrationEvent
 
     /// <summary>Internal AppraisalStatus name (e.g. "Submitted", "InProgress", "Completed").</summary>
     public string Status { get; init; } = null!;
+
+    /// <summary>The cancel remark when Status is Cancelled, otherwise null.</summary>
+    public string? Reason { get; init; }
 }

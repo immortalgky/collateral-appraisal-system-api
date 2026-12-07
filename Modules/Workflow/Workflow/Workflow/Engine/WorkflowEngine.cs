@@ -24,6 +24,8 @@ public class WorkflowEngine : IWorkflowEngine
     private readonly IWorkflowStateManager _stateManager;
     private readonly IWorkflowDefinitionVersionRepository _versionRepository;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IEnumerable<IResumeInputHook> _resumeInputHooks;
+    private readonly IEnumerable<INextActivityRedirector> _nextActivityRedirectors;
     private readonly ILogger<WorkflowEngine> _logger;
 
     public WorkflowEngine(
@@ -34,6 +36,8 @@ public class WorkflowEngine : IWorkflowEngine
         IWorkflowStateManager stateManager,
         IWorkflowDefinitionVersionRepository versionRepository,
         IDateTimeProvider dateTimeProvider,
+        IEnumerable<IResumeInputHook> resumeInputHooks,
+        IEnumerable<INextActivityRedirector> nextActivityRedirectors,
         ILogger<WorkflowEngine> logger)
     {
         _activityFactory = activityFactory;
@@ -43,6 +47,8 @@ public class WorkflowEngine : IWorkflowEngine
         _stateManager = stateManager;
         _versionRepository = versionRepository;
         _dateTimeProvider = dateTimeProvider;
+        _resumeInputHooks = resumeInputHooks;
+        _nextActivityRedirectors = nextActivityRedirectors;
         _logger = logger;
     }
 
@@ -146,6 +152,7 @@ public class WorkflowEngine : IWorkflowEngine
         Dictionary<string, RuntimeOverride>? nextAssignmentOverrides = null,
         CancellationToken cancellationToken = default)
     {
+        BadRequestException? hookRejection = null;
         try
         {
             _logger.LogInformation(
@@ -200,10 +207,28 @@ public class WorkflowEngine : IWorkflowEngine
             if (!resumeInput.ContainsKey("completedBy") && !string.IsNullOrEmpty(completedBy))
                 resumeInput["completedBy"] = completedBy;
 
+            // 4b. Hooks may validate, strip or add to the input before the activity sees it. Each returns
+            // the input to use: the same instance when it changed nothing. Hooks must not mutate the input
+            // they are given (the completedBy injection above predates that rule and is idempotent).
+            var inputBeforeHooks = resumeInput;
+            var resumeContext = new ResumeContext(workflowSchema, workflowInstance, currentActivity, completedBy);
+            try
+            {
+                foreach (var hook in _resumeInputHooks)
+                    resumeInput = await hook.BeforeActivityAsync(resumeContext, resumeInput, cancellationToken);
+            }
+            catch (BadRequestException ex)
+            {
+                hookRejection = ex; // lets the outer filter pass THIS rejection through as a 400
+                throw;
+            }
+
             // Resume the workflow execution using enhanced ExecuteWorkflowAsync
             var executionResult = await ExecuteWorkflowAsync(workflowSchema, workflowInstance,
                 currentActivity,
                 resumeInput, true, cancellationToken);
+            if (!ReferenceEquals(resumeInput, inputBeforeHooks))
+                executionResult.StagedInput = resumeInput;
 
             _logger.LogInformation("ORCHESTRATION: Complete workflow resume finished with status {Status}",
                 executionResult.Status);
@@ -233,6 +258,14 @@ public class WorkflowEngine : IWorkflowEngine
             _logger.LogWarning(
                 "ORCHESTRATION: Approval round cannot resolve on workflow instance {WorkflowInstanceId} after {ActivityId}; refusing the submit: {Reason}",
                 workflowInstanceId, activityId, ex.Message);
+            throw;
+        }
+        catch (BadRequestException ex) when (ReferenceEquals(ex, hookRejection))
+        {
+            // Input rejected by a resume-input hook: a 400 for the caller, not a terminal Failed instance.
+            // The caller's transaction rolls back the DB writes; tracked in-memory changes are NOT undone,
+            // so the scope this ran in must be discarded (a request scope ends right after the 400).
+            // (A BadRequestException from anywhere else keeps the old Failed path below.)
             throw;
         }
         catch (Exception ex)
@@ -569,8 +602,9 @@ public class WorkflowEngine : IWorkflowEngine
                 throw new InvalidOperationException(errorMessage);
             }
 
-            nextActivity = await RedirectToRoutedBackMeetingAsync(
-                context, currentActivity.Id, nextActivity, cancellationToken);
+            foreach (var redirector in _nextActivityRedirectors)
+                nextActivity = await redirector.RedirectAsync(
+                    context, currentActivity.Id, nextActivity, cancellationToken);
             nextActivityId = nextActivity.Id;
 
             // Advance workflow to the next activity
@@ -587,60 +621,6 @@ public class WorkflowEngine : IWorkflowEngine
 
             throw;
         }
-    }
-
-    /// <summary>
-    /// An appraisal routed back from a meeting must return to that same meeting, whatever its
-    /// reworked value. The tier switch picks by value, so a rework that drops below the meeting
-    /// threshold would route straight to approval and orphan the meeting item as RoutedBack —
-    /// the meeting could then never end. When the next step is an approval and this instance still
-    /// has an open item on a live meeting, steer to the meeting activity instead; MeetingActivity re-enters on
-    /// the item and the secretary releases it with that meeting's roster and committee.
-    /// Only follows an edge the schema already has, so the graph is never jumped.
-    /// </summary>
-    private async Task<ActivityDefinition> RedirectToRoutedBackMeetingAsync(
-        WorkflowExecutionContext context,
-        string currentActivityId,
-        ActivityDefinition next,
-        CancellationToken cancellationToken)
-    {
-        if (next.Type != ActivityTypes.ApprovalActivity)
-            return next;
-
-        // Meeting activities this step can reach. None (every non-meeting workflow, and every
-        // approval entered straight from its meeting) → no DB lookup at all.
-        // Several conditional edges may lead to the same meeting, so match on activity ids
-        // (unique) rather than keying a dictionary by transition target.
-        var targets = context.Schema.Transitions
-            .Where(t => t.From == currentActivityId)
-            .Select(t => t.To)
-            .ToHashSet();
-        var reachableMeetings = context.Schema.Activities
-            .Where(a => a.Type == ActivityTypes.MeetingActivity && targets.Contains(a.Id))
-            .ToList();
-        if (reachableMeetings.Count == 0)
-            return next;
-
-        var meetingActivityId = await _persistenceService.GetOpenMeetingItemActivityIdAsync(
-            context.WorkflowInstance.Id, cancellationToken);
-        if (meetingActivityId is null)
-            return next;
-
-        var meeting = reachableMeetings.FirstOrDefault(a => a.Id == meetingActivityId);
-        if (meeting is null)
-        {
-            _logger.LogWarning(
-                "ENGINE: Instance {InstanceId} has an open meeting item at {MeetingActivityId} but " +
-                "{CurrentActivityId} has no transition to it; continuing to {NextActivityId}",
-                context.WorkflowInstance.Id, meetingActivityId, currentActivityId, next.Id);
-            return next;
-        }
-
-        _logger.LogInformation(
-            "ENGINE: Instance {InstanceId} redirected from {NextActivityId} to {MeetingActivityId} — " +
-            "returning to the meeting it was routed back from",
-            context.WorkflowInstance.Id, next.Id, meetingActivityId);
-        return meeting;
     }
 
     /// <summary>

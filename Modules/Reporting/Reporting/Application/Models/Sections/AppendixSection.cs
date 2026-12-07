@@ -16,6 +16,9 @@ public sealed class AppendixSection
     /// Ordered by AppraisalAppendices.SortOrder.
     /// </summary>
     public IReadOnlyList<AppendixGroup> Groups { get; init; } = [];
+
+    /// <summary>A hash of what decides the appendix's pagination (groups, photos per row, the documents they print): see BookOutlineBuilder.Fingerprint.</summary>
+    public string? StateHash { get; init; }
 }
 
 /// <summary>One appendix type group, e.g. "แผนที่สังเขป".</summary>
@@ -27,6 +30,20 @@ public sealed class AppendixGroup
     /// Null when neither source is available.
     /// </summary>
     public string? TypeNameThai { get; init; }
+
+    /// <summary>
+    /// AppendixTypes.Code of a formal appendix group (BRIEF_MAP, LAND_PLAN, CITY_PLAN …); null for a Photos-tab topic.
+    /// The land + building book places the first image of some types inside its own sections (map under ที่ตั้ง,
+    /// plan under รายละเอียดที่ดิน …) as well as in the appendix.
+    /// </summary>
+    public string? TypeCode { get; init; }
+
+    /// <summary>
+    /// True when the group belongs under เอกสารแนบท้าย (copies of documents) rather than ภาคผนวก (maps, plans, photos) —
+    /// decided by the appendix type code, see AppendixSectionLoader.AttachmentTypeCodes; a type with no rule falls back
+    /// to the file format (a group holding PDFs only is an attachment).
+    /// </summary>
+    public bool IsAttachment { get; init; }
 
     /// <summary>
     /// Number of columns for the CSS image grid. Source: AppraisalAppendices.LayoutColumns.
@@ -47,6 +64,21 @@ public sealed class AppendixGroup
     /// are merged immediately under the group, not at the end of the document.
     /// </summary>
     public string SlotName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// AppraisalAppendices.Id of a formal appendix group (the id the appendices API returns); null for a Photos-tab topic, which has no such row.
+    /// The book's outline keys the group's page range by it.
+    /// </summary>
+    public Guid? AppendixId { get; init; }
+
+    /// <summary>appraisal.PhotoTopics.Id (the id GET /appraisals/{id}/photo-topics returns) of a Photos-tab topic group; null for a formal appendix group.</summary>
+    public Guid? PhotoTopicId { get; init; }
+
+    /// <summary>The part key the book template writes for this group (only when the outline is asked for): see <see cref="CustomSections.BookPartKeys"/>. Null when the group has no id.</summary>
+    public string? OutlineKey =>
+        AppendixId is { } a ? CustomSections.BookPartKeys.AppendixGroupPrefix + a
+        : PhotoTopicId is { } t ? CustomSections.BookPartKeys.PhotoTopicPrefix + t
+        : null;
 }
 
 /// <summary>One image entry inside an appendix group.</summary>
@@ -60,4 +92,7 @@ public sealed class AppendixImage
 
     /// <summary>Caption text from AppraisalGallery.Caption. Null when absent.</summary>
     public string? Caption { get; init; }
+
+    /// <summary>The document behind the image (document.Documents.Id); part of the appendix's state hash.</summary>
+    public Guid? DocumentId { get; init; }
 }

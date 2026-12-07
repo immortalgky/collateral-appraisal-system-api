@@ -3,6 +3,7 @@ using Appraisal.Infrastructure;
 using Integration.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Time;
 
 namespace Integration.Appraisal.Integration.Tests;
 
@@ -79,10 +80,11 @@ public class AssignmentEmailTransitionsSqlTests(IntegrationTestFixture fixture)
         using (var scope = CreateScope())
         {
             var repo = scope.ServiceProvider.GetRequiredService<IAssignmentEmailRepository>();
-            await repo.DeletePendingCreatedUpToAsync(assignmentId, DateTime.Now.AddMinutes(1), Ct);
+            var now = scope.ServiceProvider.GetRequiredService<IDateTimeProvider>().ApplicationNow;
+            await repo.DeletePendingCreatedUpToAsync(assignmentId, now.AddMinutes(1), Ct);
             // A Pending row created after the cutoff belongs to the next attempt.
             var next = await SeedAsync(assignmentId, queued: false);
-            await repo.DeletePendingCreatedUpToAsync(assignmentId, DateTime.Now.AddHours(-1), Ct);
+            await repo.DeletePendingCreatedUpToAsync(assignmentId, now.AddHours(-1), Ct);
 
             using var check = CreateScope();
             var db = check.ServiceProvider.GetRequiredService<AppraisalDbContext>();

@@ -50,9 +50,6 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
         RuleFor(x => x.Department)
             .MaximumLength(100).WithMessage("Department cannot exceed 100 characters.")
             .When(x => x.Department != null);
-        RuleFor(x => x.AoCode)
-            .MaximumLength(10).WithMessage("AO Code cannot exceed 10 characters.")
-            .When(x => x.AoCode != null);
         // 50 matches ApplicationUser.EmployeeId's column length.
         RuleFor(x => x.EmployeeId)
             .MaximumLength(50).WithMessage("Employee ID cannot exceed 50 characters.")

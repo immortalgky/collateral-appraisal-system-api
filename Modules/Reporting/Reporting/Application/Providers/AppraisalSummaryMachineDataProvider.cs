@@ -23,7 +23,9 @@ namespace Reporting.Application.Providers;
 ///     so the DB column is "MachineAge".
 ///   - YearOfManufacture and Quantity are int? on the entity; no HasColumnName override.
 ///   - The FSD §2.1.3.3 "ประเภทเครื่องจักร" field maps to InIndustrial (industry category).
-///   - "สภาพความต้องการของตลาด" maps to MachineryAppraisalSummary.MarketDemand.
+///   - "สภาพความต้องการของตลาด" is a short sentence from MarketDemandAvailable/Level/LevelOther
+///     (see <see cref="BuildMarketDemandConditions"/>); the long MarketDemand narrative is not
+///     printed here (the cell is small), and a null availability flag prints nothing.
 ///   - Per FSD: พื้นที่/จำนวน and ราคาต่อหน่วย columns are BLANK for machine groups.
 ///     A subtotal row "รวมมูลค่าเครื่องจักร" is added after all group rows.
 /// </summary>
@@ -44,17 +46,42 @@ public sealed class AppraisalSummaryMachineDataProvider(
 
         var forceSaleRateDefault = await configReader.GetDecimalAsync("ForceSaleRateDefaultPct", 70m, cancellationToken);
 
+        var model = await BuildAsync(connection, appraisalId, forceSaleRateDefault, includePropertyRemarks: true, cancellationToken);
+
+        logger.LogDebug(
+            "AppraisalSummaryMachine model assembled for appraisal {AppraisalId}: " +
+            "{GroupCount} groups, {ApproverCount} approvers, showMeeting={ShowMeeting}",
+            appraisalId, model.Groups.Count, model.Approvers.Count, model.ShowMeeting);
+
+        return model;
+    }
+
+    /// <summary>
+    /// Builds the machine summary model from an open connection. Called by <see cref="GetModelAsync"/> (standalone
+    /// form) and by <c>AppraisalBookDataProvider</c> (the internal book's front page).
+    /// <paramref name="includePropertyRemarks"/> is false for the book, whose property sections already print
+    /// each property's หมายเหตุ: the batch then selects NULL for it (same switch as the land-building form).
+    /// </summary>
+    internal static async Task<AppraisalSummaryModel> BuildAsync(
+        System.Data.IDbConnection connection,
+        Guid appraisalId,
+        decimal forceSaleRateDefault,
+        bool includePropertyRemarks,
+        CancellationToken cancellationToken)
+    {
         // ── Common data (Q1–Q14 + ColTypeMap) ───────────────────────────────────
         var common = await AppraisalSummaryCommonLoader.LoadAsync(connection, appraisalId, forceSaleRateDefault, cancellationToken);
         if (common is null)
-            throw new NotFoundException("Appraisal", entityId);
+            throw new NotFoundException("Appraisal", appraisalId.ToString());
 
         // ── Batch: 2 machine-specific result sets, single round-trip ─────────────
         const string batchSql = """
             -- RS01: QM1 — Machinery appraisal summary (appraisal-level)
             SELECT
                 mas.InIndustrial,
-                mas.MarketDemand,
+                mas.MarketDemandAvailable,
+                mas.MarketDemandLevel,
+                mas.MarketDemandLevelOther,
                 mas.Proprietor,
                 mas.Owner,
                 mas.MachineAddress,
@@ -93,7 +120,7 @@ public sealed class AppraisalSummaryMachineDataProvider(
                 mad.InstallationStatus,
                 mad.IsPriceCertified,
                 mad.ConditionUse,
-                mad.Remark,
+                CASE WHEN @IncludePropertyRemarks = 1 THEN mad.Remark END AS Remark,
                 mv.FairMarketValue AS AppraisedValue
             FROM appraisal.PropertyGroupItems pgi
             JOIN appraisal.AppraisalProperties ap ON ap.Id = pgi.AppraisalPropertyId
@@ -141,6 +168,7 @@ public sealed class AppraisalSummaryMachineDataProvider(
 
         var p = new DynamicParameters();
         p.Add("AppraisalId", appraisalId);
+        p.Add("IncludePropertyRemarks", includePropertyRemarks);
 
         MachSummaryRow? machSummary;
         List<GroupMachineDetailRow> groupMachineRows;
@@ -228,11 +256,10 @@ public sealed class AppraisalSummaryMachineDataProvider(
             common.GroupMethodTypes,
             machineGroupList.Select(g => g.GroupId));
 
-        // ทุนประกันภัยเครื่องจักร is the machinery appraisal value, so the totals block prints the
-        // same figure twice. It deliberately does NOT use common.BuildingCoverageAmount
-        // (ValuationAnalyses.InsuranceValue): BuildingInsuranceCalculator sums buildings and condos
-        // only, so a machinery-only appraisal gets 0, and on a mixed appraisal that column carries
-        // the BUILDING coverage — which has no business appearing on the machine form.
+        // ทุนประกันภัยเครื่องจักร is ValuationAnalyses.MachineryInsuranceValue (the typed value, else FMV, per machine of
+        // a selected machinery cost method, else the group value). It deliberately does NOT use
+        // common.BuildingCoverageAmount (InsuranceValue: buildings and condos only). A row not saved since that
+        // column existed has none (null), and then it is the machine appraisal value, as it always was.
         //
         // Null (the totals row prints "-") when not one machine group carries a figure, and NOT the
         // Count > 0 fallback TotalAppraisalValue keeps below. Two reasons: common.TotalAppraisalValue
@@ -243,6 +270,7 @@ public sealed class AppraisalSummaryMachineDataProvider(
         decimal? machineAppraisalValue = summaryGroups.Any(g => g.AppraisalValue.HasValue)
             ? summaryGroups.Sum(g => g.AppraisalValue ?? 0m)
             : null;
+        decimal? machineInsurance = common.MachineryInsuranceValue ?? machineAppraisalValue;
 
         // ราคาบังคับขาย is the machines' own too, for the same reason the two rows above it are:
         // common.ForcedSaleValue is appraisal-wide, so on a mixed appraisal this form printed a
@@ -299,8 +327,9 @@ public sealed class AppraisalSummaryMachineDataProvider(
             LoanValue = common.LoanValue,
             Groups = summaryGroups,
             TotalAppraisalValue = summaryGroups.Count > 0 ? machineAppraisalValue ?? 0m : common.TotalAppraisalValue,
-            BuildingCoverageAmount = machineAppraisalValue,
+            BuildingCoverageAmount = machineInsurance,
             ForcedSaleValue = machineForcedSaleValue,
+            ForceSaleRate = common.ForceSaleRate,
             Condition = common.Condition,
             Remark = common.Remark,
             // กรรมสิทธิ์เครื่องจักร = registered title holder. Prefer the appraisal-level
@@ -321,7 +350,11 @@ public sealed class AppraisalSummaryMachineDataProvider(
             GovernmentAssessedValue = null,
             Utilization = null,
             MachineType = machSummary?.InIndustrial,
-            MarketDemandConditions = machSummary?.MarketDemand,
+            MarketDemandConditions = machSummary is null
+                ? null
+                : BuildMarketDemandConditions(
+                    machSummary.MarketDemandAvailable, machSummary.MarketDemandLevel,
+                    machSummary.MarketDemandLevelOther),
             IsWqs = methodFlags.IsWqs,
             IsSaleGrid = methodFlags.IsSaleGrid,
             IsCost = methodFlags.IsCost,
@@ -330,6 +363,7 @@ public sealed class AppraisalSummaryMachineDataProvider(
             IsLeasehold = methodFlags.IsLeasehold,
             IsProfitRent = methodFlags.IsProfitRent,
             AppraiserComment = common.AppraiserComment,
+            AdditionalAssumptions = common.AdditionalAssumptions,
             AppraisalStaffName = common.StaffName,
             AppraisalStaffPosition = common.StaffPosition,
             AppraisalCheckerName = common.CheckerName,
@@ -345,11 +379,6 @@ public sealed class AppraisalSummaryMachineDataProvider(
             Approvers = common.Approvers,
             ApproverSummaryComment = common.CommitteeOpinion
         };
-
-        logger.LogDebug(
-            "AppraisalSummaryMachine model assembled for appraisal {AppraisalId}: " +
-            "{GroupCount} groups, {ApproverCount} approvers, showMeeting={ShowMeeting}",
-            appraisalId, summaryGroups.Count, common.Approvers.Count, common.ShowMeeting);
 
         return model;
     }
@@ -384,10 +413,9 @@ public sealed class AppraisalSummaryMachineDataProvider(
         // reported as not installed rather than as registered. The first two buckets therefore
         // exclude it explicitly — nothing is dropped and nothing is counted twice.
         //
-        // Counts are ROWS, matching the numbered list underneath, so a reader can check a heading
-        // against the items below it. (Quantity is deliberately not summed here: the cost-approach
-        // section reports that separately as สำรวจพบ, and mixing the two units in one cell would
-        // make the heading disagree with the list.)
+        // The heading counts MACHINES (เครื่อง): the sum of Quantity over the set, a blank one counting 1 —
+        // the same rule as MachineCountText and the พื้นที่ / จำนวน cell of the subtotal row. A row holding a
+        // registration range carries Quantity 10, so the numbered list underneath can be shorter than the count.
         var buckets = new (string Heading, Func<GroupMachineDetailRow, bool> Match)[]
         {
             ("เครื่องจักรและอุปกรณ์ที่ได้จดทะเบียนกรรมสิทธิ์",
@@ -408,8 +436,7 @@ public sealed class AppraisalSummaryMachineDataProvider(
             if (members.Count == 0)
                 continue;
 
-            // Described first: a machine with nothing recorded on it prints no line, and a heading
-            // that counted it would claim more than the list beneath it shows.
+            // Described first: a machine with nothing recorded on it prints no line.
             var described = members
                 .Select(m => new SummaryItemRow { Description = DescribeMachine(m), Remark = SummaryRemark.From(m.Remark) })
                 .Where(t => t.Description!.Length > 0).ToList();
@@ -424,14 +451,10 @@ public sealed class AppraisalSummaryMachineDataProvider(
             if (described.Count == 0)
                 continue;
 
-            // The money is summed over EVERY machine in the set, including any the line above
-            // dropped — deliberately a different denominator from จำนวน N เครื่อง.
-            // The two answer to different things. The count answers to the list printed under it,
-            // which a reader can check. The total answers to the group's subtotal row, which is the
-            // method's sum over all its cost items: leave a priced-but-nameless machine out and the
-            // sections visibly fail to add up to the row printed directly beneath them, on the same
-            // page. Nothing prints a per-machine price, so no reader can catch the total counting a
-            // machine the list does not show — but everyone can catch the columns not adding up.
+            // The money, and the machine count in the heading and the subtotal row, cover EVERY machine in
+            // the set, including any the line above dropped. The total answers to the group's subtotal row,
+            // which is the method's sum over all its cost items: leave a priced-but-nameless machine out and
+            // the sections visibly fail to add up to the row printed directly beneath them, on the same page.
             // A set where not one machine has been priced gets no total at all: summing to 0.00
             // would read as "these are worth nothing" rather than "nobody has priced these yet".
             decimal? total = members.Any(m => m.AppraisedValue.HasValue)
@@ -440,9 +463,10 @@ public sealed class AppraisalSummaryMachineDataProvider(
 
             sections.Add(new SummaryMachineSection
             {
-                Heading = $"{heading} จำนวน {described.Count} เครื่อง",
+                Heading = $"{heading} จำนวน {members.Sum(m => m.Quantity ?? 1)} เครื่อง",
                 Items = described,
-                TotalValue = total
+                TotalValue = total,
+                QuantityTotal = members.Sum(m => m.Quantity ?? 1)
             });
         }
 
@@ -461,7 +485,7 @@ public sealed class AppraisalSummaryMachineDataProvider(
         if (!string.IsNullOrWhiteSpace(m.Model))
             parts.Add($"รุ่น {m.Model}");
         if (!string.IsNullOrWhiteSpace(m.RegistrationNumber))
-            parts.Add($"ทะเบียนเลขที่ {m.RegistrationNumber}");
+            parts.Add($"หมายเลขทะเบียน {MachineRegistrationFormatter.Format(m.RegistrationNumber)}");
         if (!string.IsNullOrWhiteSpace(m.SerialNo))
             parts.Add($"หมายเลขเครื่อง {m.SerialNo}");
         if (m.YearOfManufacture.HasValue)
@@ -484,12 +508,33 @@ public sealed class AppraisalSummaryMachineDataProvider(
         return string.Join(" ", parts);
     }
 
-    // ── Private flat DTOs for Dapper mapping ─────────────────────────────────────
+    /// <summary>
+    /// One-line market-demand sentence for the summary form. Null availability gives null (blank
+    /// cell); false gives "no demand"; true gives the level sentence, or the plain "has demand"
+    /// when no level resolves.
+    /// </summary>
+    internal static string? BuildMarketDemandConditions(bool? available, string? level, string? levelOther)
+    {
+        if (available is null) return null;
+        if (available == false) return "ไม่มีความต้องการของตลาด";
+
+        const string prefix = "มีความต้องการของตลาดอยู่ในระดับ";
+        switch (level?.Trim())
+        {
+            case "01": return prefix + "สูง";
+            case "02": return prefix + "ปานกลาง";
+            case "03": return prefix + "ต่ำ";
+            case "99" when !string.IsNullOrWhiteSpace(levelOther): return prefix + levelOther.Trim();
+            default: return "มีความต้องการของตลาด";
+        }
+    }
 
     private sealed class MachSummaryRow
     {
         public string? InIndustrial { get; init; }
-        public string? MarketDemand { get; init; }
+        public bool? MarketDemandAvailable { get; init; }
+        public string? MarketDemandLevel { get; init; }
+        public string? MarketDemandLevelOther { get; init; }
         public string? Proprietor { get; init; }
         public string? Owner { get; init; }
         public string? MachineAddress { get; init; }
