@@ -51,18 +51,19 @@ internal class SearchRequestorsQueryHandler(
     {
         var employeeIds = users
             .Where(u => !string.IsNullOrWhiteSpace(u.EmployeeId))
-            .Select(u => u.EmployeeId!)
+            .Select(u => u.EmployeeId!.Trim())
             .Distinct()
             .ToList();
 
         // Left-join Officers on AspNetUsers.EmployeeId == Officers.OfficerId (unique per officer).
-        // The AO code shown is Officers.OfficerCode. Tolerate empty employeeIds list.
+        // The AO code shown is Officers.OfficerCode.
+        // SQL ignores trailing spaces when comparing, C# does not: trim both sides of the dictionary lookup. Tolerate empty employeeIds list.
         var officerMap = employeeIds.Count == 0
             ? new Dictionary<string, (string OfficerCode, string? CostCenterCode)>(StringComparer.OrdinalIgnoreCase)
             : await dbContext.Officers
                 .Where(o => o.OfficerId != null && employeeIds.Contains(o.OfficerId))
                 .ToDictionaryAsync(
-                    o => o.OfficerId!,
+                    o => o.OfficerId!.Trim(),
                     o => (o.OfficerCode, o.CostCenterCode),
                     StringComparer.OrdinalIgnoreCase,
                     cancellationToken);
@@ -89,7 +90,7 @@ internal class SearchRequestorsQueryHandler(
         return users.Select(u =>
         {
             (string OfficerCode, string? CostCenterCode)? officer =
-                !string.IsNullOrWhiteSpace(u.EmployeeId) && officerMap.TryGetValue(u.EmployeeId, out var o)
+                !string.IsNullOrWhiteSpace(u.EmployeeId) && officerMap.TryGetValue(u.EmployeeId.Trim(), out var o)
                     ? o
                     : null;
             var costCenterCode = officer?.CostCenterCode;

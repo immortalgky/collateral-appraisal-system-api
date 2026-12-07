@@ -60,7 +60,7 @@ FROM appraisal.vw_AppraisalList v
          -- Requestor org attributes (AO code, department) for the RCAS003/011 filters.
          -- AO code = Officers.OfficerCode, resolved via AspNetUsers.EmployeeId = Officers.OfficerId.
          LEFT JOIN auth.AspNetUsers ru ON ru.UserName = v.RequestedBy
-         LEFT JOIN auth.Officers rof ON rof.OfficerId = ru.EmployeeId
+         LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '')
          -- A user may hold more than one role, so aggregate rather than picking one.
          -- Show the role DESCRIPTION (human-readable); fall back to Name when it is blank.
          OUTER APPLY (SELECT Role = STRING_AGG(COALESCE(NULLIF(r.Description, N''), r.Name), N', ')

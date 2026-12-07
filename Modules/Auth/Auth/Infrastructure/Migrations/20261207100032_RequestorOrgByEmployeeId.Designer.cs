@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Auth.Infrastructure.Migrations
 {
     [DbContext(typeof(AuthDbContext))]
-    [Migration("20261207083228_RequestorOrgByEmployeeId")]
+    [Migration("20261207100032_RequestorOrgByEmployeeId")]
     partial class RequestorOrgByEmployeeId
     {
         /// <inheritdoc />
@@ -920,7 +920,7 @@ namespace Auth.Infrastructure.Migrations
 
                     b.HasIndex("OfficerId")
                         .IsUnique()
-                        .HasFilter("[OfficerId] IS NOT NULL");
+                        .HasFilter("[OfficerId] IS NOT NULL AND [OfficerId] <> ''");
 
                     b.ToTable("Officers", "auth");
                 });

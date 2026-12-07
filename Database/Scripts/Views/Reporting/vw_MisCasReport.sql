@@ -405,7 +405,7 @@ LEFT JOIN Construction con ON con.AppraisalId = b.AppraisalId
 LEFT JOIN Earliest e ON e.AppraisalId = b.AppraisalId
 LEFT JOIN GovPrice gp ON gp.AppraisalId = b.AppraisalId
 LEFT JOIN auth.AspNetUsers ru ON ru.UserName = r.Requestor
-LEFT JOIN auth.Officers rof ON rof.OfficerId = ru.EmployeeId
+LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '')
 LEFT JOIN auth.Departments dep ON dep.Code = rof.DepartmentCode
 LEFT JOIN parameter.Dealers dl ON dl.DealerCode = rd.DealerCode
 OUTER APPLY (SELECT TOP 1 f.FeeNotes, f.TotalFeeBeforeVAT, f.VATAmount, f.TotalFeeAfterVAT

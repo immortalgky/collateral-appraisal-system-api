@@ -29,4 +29,4 @@ FROM appraisal.vw_AppraisalFeeList f
          INNER JOIN appraisal.AppraisalAssignments aa ON aa.Id = f.AssignmentId
          INNER JOIN appraisal.vw_AppraisalList v ON v.Id = f.AppraisalId
          LEFT JOIN auth.AspNetUsers ru ON ru.UserName = v.RequestedBy
-         LEFT JOIN auth.Officers rof ON rof.OfficerId = ru.EmployeeId;
+         LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '');

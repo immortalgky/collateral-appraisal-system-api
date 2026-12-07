@@ -54,7 +54,7 @@ FROM appraisal.AppraisalAssignments aa
                     FROM appraisal.AppraisalProperties ap2) ap
                    ON ap.AppraisalId = a.Id AND ap.rn = 1
          LEFT JOIN auth.AspNetUsers ru ON ru.UserName = a.RequestedBy
-         LEFT JOIN auth.Officers rof ON rof.OfficerId = ru.EmployeeId
+         LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '')
          LEFT JOIN auth.CostCenters rcc ON rcc.Code = rof.CostCenterCode
 WHERE aa.AssignmentStatus IN ('Verified', 'Completed')
   AND af.BankAbsorbAmount > 0

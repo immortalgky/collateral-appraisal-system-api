@@ -44,7 +44,7 @@ FROM appraisal.vw_AppraisalFeeList f
          INNER JOIN appraisal.AppraisalAssignments aa ON aa.Id = f.AssignmentId
          INNER JOIN appraisal.vw_AppraisalList v ON v.Id = f.AppraisalId
          LEFT JOIN auth.AspNetUsers ru ON ru.UserName = v.RequestedBy
-         LEFT JOIN auth.Officers rof ON rof.OfficerId = ru.EmployeeId
+         LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '')
          LEFT JOIN auth.CostCenters rcc ON rcc.Code = rof.CostCenterCode
          LEFT JOIN auth.AspNetUsers su ON su.NormalizedUserName = UPPER(v.AssigneeUserId)
          OUTER APPLY (SELECT TOP 1 Description FROM parameter.Parameters

@@ -157,9 +157,12 @@ public class UserLookupService(
         // Left-join Officer on EmployeeId (AspNetUsers.EmployeeId == Officers.OfficerId)
         Officer? officer = null;
         if (!string.IsNullOrWhiteSpace(user.EmployeeId))
+        {
+            var officerId = user.EmployeeId.Trim(); // SQL ignores trailing spaces, but keep the parameter clean
             officer = await db.Set<Officer>()
-                .Where(o => o.OfficerId == user.EmployeeId)
+                .Where(o => o.OfficerId == officerId)
                 .FirstOrDefaultAsync(ct);
+        }
 
         // Left-join CostCenter on Officer.CostCenterCode.
         // There is a known 8-digit vs 3-digit mismatch; a null result here is expected.

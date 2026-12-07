@@ -56,7 +56,7 @@ public sealed class AppointmentQuotationDataProvider(
             FROM request.Requests r
             LEFT JOIN request.RequestDetails rd ON rd.RequestId = r.Id
             LEFT JOIN auth.AspNetUsers ru ON ru.UserName = r.Requestor
-            LEFT JOIN auth.Officers rof ON rof.OfficerId = ru.EmployeeId
+            LEFT JOIN auth.Officers rof ON rof.OfficerId = NULLIF(ru.EmployeeId, '')
             LEFT JOIN auth.Departments dep ON dep.Code = rof.DepartmentCode
             LEFT JOIN auth.CostCenters cc ON cc.Code = rof.CostCenterCode
             OUTER APPLY (

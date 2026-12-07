@@ -21,7 +21,7 @@ namespace Auth.Infrastructure.Migrations
                 table: "Officers",
                 column: "OfficerId",
                 unique: true,
-                filter: "[OfficerId] IS NOT NULL");
+                filter: "[OfficerId] IS NOT NULL AND [OfficerId] <> ''");
         }
 
         /// <inheritdoc />

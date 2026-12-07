@@ -917,7 +917,7 @@ namespace Auth.Infrastructure.Migrations
 
                     b.HasIndex("OfficerId")
                         .IsUnique()
-                        .HasFilter("[OfficerId] IS NOT NULL");
+                        .HasFilter("[OfficerId] IS NOT NULL AND [OfficerId] <> ''");
 
                     b.ToTable("Officers", "auth");
                 });
