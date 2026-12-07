@@ -407,10 +407,6 @@ namespace Auth.Infrastructure.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
-                    b.Property<string>("AoCode")
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
-
                     b.Property<string>("AuthSource")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -918,6 +914,10 @@ namespace Auth.Infrastructure.Migrations
                     b.HasIndex("CostCenterCode");
 
                     b.HasIndex("DepartmentCode");
+
+                    b.HasIndex("OfficerId")
+                        .IsUnique()
+                        .HasFilter("[OfficerId] IS NOT NULL");
 
                     b.ToTable("Officers", "auth");
                 });

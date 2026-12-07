@@ -14,7 +14,6 @@ public record MeResult(
     string? AvatarUrl,
     string? Position,
     string? Department,
-    string? AoCode,
     string? EmployeeId,
     Guid? CompanyId,
     string? CompanyName,

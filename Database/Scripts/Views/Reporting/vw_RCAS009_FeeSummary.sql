@@ -32,7 +32,7 @@ SELECT f.Id,
            CAST(v.AssigneeUserId AS NVARCHAR(50))
        )                            AS InternalAppraisalStaff,
        inv.InvoiceNumber,
-       -- Cost Center of the REQUESTOR: AspNetUsers.AoCode -> Officers.OfficerCode -> CostCenterCode
+       -- Cost Center of the REQUESTOR: AspNetUsers.EmployeeId -> Officers.OfficerId -> CostCenterCode
        -- -> CostCenters.Description. NOTE a known 8-digit(SSONTH) vs 3-digit(G7CNTR) code mismatch
        -- means the CostCenters join often finds no description; fall back to the raw code.
        COALESCE(rcc.Description, rof.CostCenterCode) AS CostCenter,
@@ -44,7 +44,7 @@ FROM appraisal.vw_AppraisalFeeList f
          INNER JOIN appraisal.AppraisalAssignments aa ON aa.Id = f.AssignmentId
          INNER JOIN appraisal.vw_AppraisalList v ON v.Id = f.AppraisalId
          LEFT JOIN auth.AspNetUsers ru ON ru.UserName = v.RequestedBy
-         LEFT JOIN auth.Officers rof ON rof.OfficerCode = ru.AoCode
+         LEFT JOIN auth.Officers rof ON rof.OfficerId = ru.EmployeeId
          LEFT JOIN auth.CostCenters rcc ON rcc.Code = rof.CostCenterCode
          LEFT JOIN auth.AspNetUsers su ON su.NormalizedUserName = UPPER(v.AssigneeUserId)
          OUTER APPLY (SELECT TOP 1 Description FROM parameter.Parameters

@@ -154,11 +154,11 @@ public class UserLookupService(
 
         if (user is null) return null;
 
-        // Left-join Officer on AoCode (AoCode == OfficerCode)
+        // Left-join Officer on EmployeeId (AspNetUsers.EmployeeId == Officers.OfficerId)
         Officer? officer = null;
-        if (user.AoCode != null)
+        if (!string.IsNullOrWhiteSpace(user.EmployeeId))
             officer = await db.Set<Officer>()
-                .Where(o => o.OfficerCode == user.AoCode)
+                .Where(o => o.OfficerId == user.EmployeeId)
                 .FirstOrDefaultAsync(ct);
 
         // Left-join CostCenter on Officer.CostCenterCode.
@@ -176,7 +176,7 @@ public class UserLookupService(
             Name: $"{user.FirstName} {user.LastName}".Trim(),
             Email: user.Email,
             ContactNo: user.PhoneNumber,
-            AoCode: user.AoCode,
+            AoCode: officer?.OfficerCode,
             CostCenterCode: officer?.CostCenterCode,
             CostCenterDescription: costCenterDesc,
             Department: user.Department);

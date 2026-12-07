@@ -21,5 +21,7 @@ public class OfficerConfiguration : IEntityTypeConfiguration<Officer>
 
         builder.HasIndex(o => o.DepartmentCode);
         builder.HasIndex(o => o.CostCenterCode);
+        // Requestor org lookup: AspNetUsers.EmployeeId -> Officers.OfficerId (one officer per employee).
+        builder.HasIndex(o => o.OfficerId).IsUnique();
     }
 }
