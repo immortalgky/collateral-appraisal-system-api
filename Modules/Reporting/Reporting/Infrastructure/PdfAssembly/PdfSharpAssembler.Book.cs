@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
+using Reporting.Application.CustomSections;
 using Reporting.Application.Services;
 
 namespace Reporting.Infrastructure.PdfAssembly;
@@ -33,12 +34,13 @@ internal sealed partial class PdfSharpAssembler
         public byte[]? Pdf;                  // html item, rendered
         public List<byte[]>? Attachments;    // slot item
         public string? Caption;              // slot item: the title block (caption + report number) stamped on every page of the attached file
+        public BookPartMeta? Group;          // slot item: the appendix group its pages belong to (book only)
         public int Pages;
         public string?[] Labels = [];        // one per page; null = unnumbered
         public bool Stamped;                 // header/footer drawn on its pages
     }
 
-    private async Task<byte[]> AssembleBookAsync(
+    private async Task<AssembledBook> AssembleBookAsync(
         IReadOnlyList<RenderSegment> segments,
         CancellationToken cancellationToken)
     {
@@ -56,7 +58,7 @@ internal sealed partial class PdfSharpAssembler
                     // so the page numbering is laid out from what will really be imported.
                     var accepted = await LoadSlotPdfsAsync(slot, budget, cancellationToken);
                     if (accepted.Count > 0)
-                        items.Add(new BookItem { Attachments = accepted.Select(a => a.Bytes).ToList(), Pages = accepted.Sum(a => a.Pages), Caption = slot.Caption });
+                        items.Add(new BookItem { Attachments = accepted.Select(a => a.Bytes).ToList(), Pages = accepted.Sum(a => a.Pages), Caption = slot.Caption, Group = slot.Group });
                     break;
             }
         }
@@ -147,9 +149,10 @@ internal sealed partial class PdfSharpAssembler
                     logger.LogWarning("Book chrome overlay has {Overlay} pages for {Stamps} numbered pages", form.PageCount, stamps.Count);
             }
 
+            var pageCount = output.PageCount;   // a saved document no longer answers
             using var ms = new MemoryStream();
             await output.SaveAsync(ms);
-            return ms.ToArray();
+            return new AssembledBook(ms.ToArray(), Placements(items), pageCount);
         }
         finally
         {
@@ -265,10 +268,41 @@ internal sealed partial class PdfSharpAssembler
                     _ => null
                 };
 
-            if (item.Part?.Id is { } id && item.Pages > 0 && item.Labels[0] is { } label)
-                ids.TryAdd(id, label);
+            if (item.Pages > 0 && item.Labels[0] is { } label)
+            {
+                if (item.Part?.Id is { } id)
+                    ids.TryAdd(id, label);
+                // a section continued on this part's page is asked for by its own id, and starts on this part's first page (or later: see Placements)
+                foreach (var merged in item.Part?.Merged ?? [])
+                    if (merged.PartId is { } mergedId)
+                        ids.TryAdd(mergedId, label);
+            }
         }
         return ids;
+    }
+
+    /// <summary>
+    /// Where each keyed part of the book starts: its label, its 1-based page in the PDF and its page count. A section continued on another part's page
+    /// (<see cref="BookPartMeta.Merge"/>) reports that part's first page and page count, flagged approximate: the text may start further down.
+    /// </summary>
+    private static List<BookPartPlacement> Placements(List<BookItem> items)
+    {
+        var placements = new List<BookPartPlacement>();
+        var start = 1;
+        foreach (var item in items)
+        {
+            string? label = item.Pages > 0 && item.Labels.Length > 0 ? item.Labels[0] : null;
+            int? first = item.Pages > 0 ? start : null;
+            int? count = item.Pages > 0 ? item.Pages : null;
+            if (item.Part?.Meta is { } meta)
+                placements.Add(new BookPartPlacement(meta, label, first, count, false));
+            foreach (var merged in item.Part?.Merged ?? [])
+                placements.Add(new BookPartPlacement(merged, label, first, count, true));
+            if (item.Group is { } group)
+                placements.Add(new BookPartPlacement(group, label, first, count, false));
+            start += item.Pages;
+        }
+        return placements;
     }
 
     private static string ResolveTokens(string html, Dictionary<string, string>? ids) =>

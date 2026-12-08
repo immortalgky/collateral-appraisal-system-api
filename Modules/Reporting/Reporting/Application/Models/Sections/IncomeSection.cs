@@ -1,7 +1,7 @@
 namespace Reporting.Application.Models.Sections;
 
 /// <summary>
-/// Sub-model for the "วิธีรายได้ (DCF)" Income / Discounted Cash Flow pricing section.
+/// Sub-model for the "วิธีพิจารณาจากรายได้ (DCF)" Income / Discounted Cash Flow pricing section.
 ///
 /// Source: appraisal.IncomeAnalyses (FK: PricingAnalysisMethodId).
 /// Sections → categories → assumptions (appraisal.IncomeSections/Categories/Assumptions) and the

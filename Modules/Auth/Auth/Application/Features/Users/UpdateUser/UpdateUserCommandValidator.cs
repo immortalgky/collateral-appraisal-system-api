@@ -16,7 +16,6 @@ public class UpdateUserCommandValidator : AbstractValidator<UpdateUserCommand>
         RuleFor(x => x.PhoneNumber).MaximumLength(40);
         RuleFor(x => x.Position).MaximumLength(100);
         RuleFor(x => x.Department).MaximumLength(100);
-        RuleFor(x => x.AoCode).MaximumLength(10);
         // 50 matches ApplicationUser.EmployeeId's column length.
         RuleFor(x => x.EmployeeId).MaximumLength(50);
 

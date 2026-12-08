@@ -1,3 +1,5 @@
+using Reporting.Application.CustomSections;
+
 namespace Reporting.Application.Services;
 
 /// <summary>
@@ -12,6 +14,14 @@ public interface IPdfAssembler
     /// merges all pages, and returns the final PDF bytes.
     /// </summary>
     Task<byte[]> AssembleAsync(
+        IReadOnlyList<RenderSegment> segments,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <see cref="AssembleAsync"/> for the appraisal book, plus where each keyed part landed (see <see cref="BookPartPlacement"/>): the page labels and counts
+    /// the assembler lays out anyway. A report that is not a book returns no parts.
+    /// </summary>
+    Task<AssembledBook> AssembleWithLayoutAsync(
         IReadOnlyList<RenderSegment> segments,
         CancellationToken cancellationToken);
 

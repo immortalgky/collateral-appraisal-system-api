@@ -16,6 +16,9 @@ public sealed class AppendixSection
     /// Ordered by AppraisalAppendices.SortOrder.
     /// </summary>
     public IReadOnlyList<AppendixGroup> Groups { get; init; } = [];
+
+    /// <summary>A hash of what decides the appendix's pagination (groups, photos per row, the documents they print): see BookOutlineBuilder.Fingerprint.</summary>
+    public string? StateHash { get; init; }
 }
 
 /// <summary>One appendix type group, e.g. "แผนที่สังเขป".</summary>
@@ -61,6 +64,21 @@ public sealed class AppendixGroup
     /// are merged immediately under the group, not at the end of the document.
     /// </summary>
     public string SlotName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// AppraisalAppendices.Id of a formal appendix group (the id the appendices API returns); null for a Photos-tab topic, which has no such row.
+    /// The book's outline keys the group's page range by it.
+    /// </summary>
+    public Guid? AppendixId { get; init; }
+
+    /// <summary>appraisal.PhotoTopics.Id (the id GET /appraisals/{id}/photo-topics returns) of a Photos-tab topic group; null for a formal appendix group.</summary>
+    public Guid? PhotoTopicId { get; init; }
+
+    /// <summary>The part key the book template writes for this group (only when the outline is asked for): see <see cref="CustomSections.BookPartKeys"/>. Null when the group has no id.</summary>
+    public string? OutlineKey =>
+        AppendixId is { } a ? CustomSections.BookPartKeys.AppendixGroupPrefix + a
+        : PhotoTopicId is { } t ? CustomSections.BookPartKeys.PhotoTopicPrefix + t
+        : null;
 }
 
 /// <summary>One image entry inside an appendix group.</summary>
@@ -74,4 +92,7 @@ public sealed class AppendixImage
 
     /// <summary>Caption text from AppraisalGallery.Caption. Null when absent.</summary>
     public string? Caption { get; init; }
+
+    /// <summary>The document behind the image (document.Documents.Id); part of the appendix's state hash.</summary>
+    public Guid? DocumentId { get; init; }
 }

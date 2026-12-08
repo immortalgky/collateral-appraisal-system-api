@@ -29,9 +29,9 @@ public class UnitPriceSourceTotalsTests(IntegrationTestFixture fixture)
             var project = Project.Create(appraisal.Id, ProjectType.Condo, projectName: "Totals Test");
             var units = new List<ProjectUnit>
             {
-                ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, 1, "A", "9/1", "101", null, 30m, 1m),
-                ProjectUnit.CreateCondo(project.Id, Guid.Empty, 2, 1, "A", "9/2", "102", null, 30m, 1m),
-                ProjectUnit.CreateCondo(project.Id, Guid.Empty, 3, 1, "A", "9/3", "103", null, 30m, 1m),
+                ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, "1", 1, "A", "9/1", "101", null, 30m, 1m),
+                ProjectUnit.CreateCondo(project.Id, Guid.Empty, 2, "1", 1, "A", "9/2", "102", null, 30m, 1m),
+                ProjectUnit.CreateCondo(project.Id, Guid.Empty, 3, "1", 1, "A", "9/3", "103", null, 30m, 1m),
             };
             units[1].MarkSoldByReappraisal();
             project.ImportUnits("units.xlsx", null, units);

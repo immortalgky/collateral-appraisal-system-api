@@ -1,0 +1,16 @@
+{{~ # Partial: ส่วนพัฒนาอื่นๆ บนที่ดิน as the SHORT FORM (ฉบับย่อ). Caller sets dev_items and dev_photos; nothing prints without items. Same title rule as the full page: the parent building's type, else the item description. It follows the last building on the same page (the full book gives it a page of its own). ~}}
+{{ if dev_items.size > 0 }}
+<div class="gap"></div>
+<div>
+{{ if dev_photos.size > 0 }}<div class="bk-dev-photos">{{ for ph in dev_photos }}<img alt="" src="{{ ph }}"/>{{ end }}</div>{{ end }}
+<div class="vkh"><span class="u">ส่วนพัฒนาอื่นๆ บนที่ดิน</span></div>
+{{ sf_bar 'รายละเอียดทั่วไป' }}
+{{ for it in dev_items }}
+{{ ttl = it.building_type_text ? (it.building_type_text | string.strip) : '' }}
+<div class="vki">{{ nz (ttl != '' ? ttl : it.area_description) }}</div>
+{{ sf_row 'พื้นที่' (sf_fld 'ประมาณ' (f2 it.area) 'ตร.ม.' 20) }}
+{{ sf_row 'อายุประมาณ' (sf_fld '' it.age_years 'ปี' 14) }}
+{{ sf_row 'หมายเหตุ' (sf_fld '' it.remark null null true) }}
+{{ end }}
+</div>
+{{ end }}

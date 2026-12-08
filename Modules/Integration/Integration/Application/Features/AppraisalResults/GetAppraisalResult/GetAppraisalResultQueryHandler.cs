@@ -437,20 +437,38 @@ internal static class GetAppraisalResultSql
 
     // Block unit lookup. Identity lives on appraisal.ProjectUnits; the per-unit appraised value
     // lives on appraisal.ProjectUnitPrices (LEFT JOIN — a unit may have no price row yet).
+    //
+    // overrides (appraisal.ProjectUnitOverrides, 0..1 row per unit, null column = use the book) are
+    // applied HERE, so every column below is the EFFECTIVE value: the output mapping, the key match
+    // (WHERE clauses + MatchesKey) and the ticket all see the same thing. A room overridden to "9/9" is
+    // found by "9/9" only; the book's old room number no longer answers. Prices are never overridden.
+    // A condo unit answers to two room spellings, each overridden independently: the effective
+    // CondoRegistrationNumber (COALESCE(o.CondoRegistrationNumber, pu.CondoRegistrationNumber)) and the
+    // effective RoomNumber (COALESCE(o.RoomNumber, pu.RoomNumber)). Overriding one leaves the other's book
+    // value answering. BuildingNo is the effective building number (override ?? pu.TowerName).
     private const string BlockUnitSelect = """
                                            SELECT
                                                pu.Id AS ProjectUnitId,
-                                               pu.RoomNumber, pu.Floor, pu.TowerName,
-                                               pu.PlotNumber, pu.HouseNumber, pu.NumberOfFloors, pu.LandArea,
-                                               pu.UsableArea, pu.SellingPrice,
-                                               pu.CondoRegistrationNumber AS UnitRoomNo,   -- actually the room number (column to be renamed)
-                                               pt.CondoRegistrationNumber,                 -- tower-level condo registration → BuildingRegisterNo
-                                               pt.NumberOfFloors AS TowerFloors,           -- total floors of the building → FloorNumber
+                                               COALESCE(o.RoomNumber, pu.RoomNumber) AS RoomNumber,
+                                               COALESCE(o.FloorNumber, pu.FloorNumber) AS FloorNumber,
+                                               pu.FloorLevel,
+                                               COALESCE(o.BuildingNumber, pu.TowerName) AS TowerName,   -- → BuildingNo
+                                               COALESCE(o.PlotNumber, pu.PlotNumber) AS PlotNumber,
+                                               COALESCE(o.HouseNumber, pu.HouseNumber) AS HouseNumber,
+                                               COALESCE(o.NumberOfFloors, pu.NumberOfFloors) AS NumberOfFloors,
+                                               COALESCE(o.LandArea, pu.LandArea) AS LandArea,
+                                               COALESCE(o.UsableArea, pu.UsableArea) AS UsableArea,
+                                               pu.SellingPrice,
+                                               COALESCE(o.CondoRegistrationNumber, pu.CondoRegistrationNumber) AS UnitRoomNo,   -- actually the room number (column to be renamed)
+                                               COALESCE(o.BuildingRegisterNumber, pt.CondoRegistrationNumber) AS CondoRegistrationNumber,   -- tower-level condo registration → BuildingRegisterNo
+                                               COALESCE(o.BuildingNumberOfFloors, pt.NumberOfFloors) AS TowerFloors,   -- total floors of the building → FloorNumber
                                                pt.BuildingAge    AS TowerBuildingAge,
                                                COALESCE(pm.DecorationType, pt.DecorationType) AS DecorationType,
                                                modelApproach.ApproachType AS ModelApproachType,   -- selected approach of the unit's model → MethodOfAppraisal
-                                               pp.TotalAppraisalValueRounded, pp.ForceSellingPrice, pp.CoverageAmount
+                                               pp.TotalAppraisalValueRounded, pp.ForceSellingPrice, pp.CoverageAmount,
+                                               o.ProjectName AS ProjectName   -- override only; the project's own name is the fallback in C#
                                            FROM appraisal.ProjectUnits pu
+                                           LEFT JOIN appraisal.ProjectUnitOverrides o ON o.ProjectUnitId = pu.Id
                                            LEFT JOIN appraisal.ProjectUnitPrices pp ON pp.ProjectUnitId = pu.Id
                                            LEFT JOIN appraisal.ProjectTowers pt ON pt.Id = pu.ProjectTowerId
                                            LEFT JOIN appraisal.ProjectModels pm ON pm.Id = pu.ProjectModelId
@@ -470,15 +488,15 @@ internal static class GetAppraisalResultSql
     // pledged together are one collateral. Dapper expands the list into the IN clause.
     public const string BlockUnitByPlot = BlockUnitSelect + """
 
-                                              AND pu.PlotNumber IN @PlotNumbers
+                                              AND COALESCE(o.PlotNumber, pu.PlotNumber) IN @PlotNumbers
                                           ORDER BY pu.SequenceNumber
                                           """;
 
     public const string BlockUnitByRoomFloor = BlockUnitSelect + """
 
-                                                  AND (pu.CondoRegistrationNumber IN @RoomNumbers
-                                                       OR pu.RoomNumber IN @RoomNumbers)
-                                                  AND pu.Floor = @Floor
+                                                  AND (COALESCE(o.CondoRegistrationNumber, pu.CondoRegistrationNumber) IN @RoomNumbers
+                                                       OR COALESCE(o.RoomNumber, pu.RoomNumber) IN @RoomNumbers)
+                                                  AND COALESCE(o.FloorNumber, pu.FloorNumber) = @Floor
                                               ORDER BY pu.SequenceNumber
                                               """;
 }
@@ -636,7 +654,8 @@ internal sealed record ProjectRow(
 internal sealed record BlockUnitRow(
     Guid ProjectUnitId,
     string? RoomNumber,
-    int? Floor,
+    string? FloorNumber,
+    int? FloorLevel,
     string? TowerName,
     string? PlotNumber,
     string? HouseNumber,
@@ -652,7 +671,9 @@ internal sealed record BlockUnitRow(
     string? ModelApproachType,
     decimal? TotalAppraisalValueRounded,
     decimal? ForceSellingPrice,
-    decimal? CoverageAmount);
+    decimal? CoverageAmount,
+    // override of the project name for this unit; null = the project's own name.
+    string? ProjectName = null);
 
 internal static class AppraisalResultBuilder
 {
@@ -1018,14 +1039,14 @@ internal static class AppraisalResultBuilder
 
         if (ProjectType.IsCondoCode(project.ProjectType))
         {
-            // Condo requires room number(s) + a numeric FloorNumber (ProjectUnits.Floor is int).
+            // Condo requires room number(s) + the floor name as printed (ProjectUnits.FloorNumber, e.g. "12A").
             requested = SplitKeys(selector.RoomNumber);
-            if (requested.Count == 0 ||
-                !int.TryParse(selector.FloorNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out var floor))
+            var floor = selector.FloorNumber?.Trim();
+            if (requested.Count == 0 || string.IsNullOrEmpty(floor))
             {
                 if (strict)
                     throw new ValidationException(
-                        "roomNumber and a numeric floorNumber are required for a condo block appraisal.");
+                        "roomNumber and floorNumber are required for a condo block appraisal.");
                 return [];
             }
 
@@ -1097,7 +1118,11 @@ internal static class AppraisalResultBuilder
         return picked;
     }
 
-    /// <summary>Whether a resolved row is the one the caller named by <paramref name="key"/>.</summary>
+    /// <summary>
+    /// Whether a resolved row is the one the caller named by <paramref name="key"/>. The row already
+    /// holds EFFECTIVE values (override applied in BlockUnitSelect): either effective room spelling matches,
+    /// so overriding one spelling leaves the other's book value answering.
+    /// </summary>
     internal static bool MatchesKey(BlockUnitRow row, string key, ProjectRow project)
     {
         bool Same(string? a) => string.Equals(a?.Trim(), key.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -1183,7 +1208,7 @@ internal static class AppraisalResultBuilder
             Collaterals: collaterals);
     }
 
-    private static AppraisalResultCollateral BuildBlockCollateral(
+    internal static AppraisalResultCollateral BuildBlockCollateral(
         ProjectRow project,
         BlockUnitRow unit,
         bool isCompleted)
@@ -1277,7 +1302,7 @@ internal static class AppraisalResultBuilder
             // and pu.RoomNumber hold different values (CR-002 vs A-502), so this does not echo
             // back the roomNumber the caller selected with. Matching v1 was the explicit ask.
             RoomNo: isCondo ? unit.UnitRoomNo ?? unit.RoomNumber : null,
-            FloorNo: isCondo ? unit.Floor?.ToString(CultureInfo.InvariantCulture) : null,
+            FloorNo: isCondo ? unit.FloorNumber : null,
             BuildingNo: isCondo ? unit.TowerName : null,
             CondoRegistrationNumber: isCondo ? unit.CondoRegistrationNumber : null,
             AreaUtilize: unit.UsableArea,
@@ -1291,7 +1316,7 @@ internal static class AppraisalResultBuilder
             Village: null,
             CondoName: null,
             // The block's own name. v1 packs this into BuildingDetails alongside the two above.
-            ProjectName: NullIfBlank(project.ProjectName),
+            ProjectName: NullIfBlank(unit.ProjectName ?? project.ProjectName),
             Decorate: ParseDecorate(unit.DecorationType),
             VehicleRegistrationNo: null,
             VehicleBrand: null,

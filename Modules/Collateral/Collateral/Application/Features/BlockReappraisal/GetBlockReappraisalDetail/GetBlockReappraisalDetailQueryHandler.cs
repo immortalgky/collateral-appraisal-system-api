@@ -3,12 +3,16 @@ using Dapper;
 namespace Collateral.Application.Features.BlockReappraisal.GetBlockReappraisalDetail;
 
 /// <summary>
-/// Loads ProjectDetails + ProjectUnits for the given CollateralMaster and returns the
-/// due-list header fields from BlockReappraisalDue alongside the unit list.
+/// Loads ProjectDetails for the given CollateralMaster and returns the due-list header fields from
+/// BlockReappraisalDue alongside the unit list.
 ///
-/// Phase 1 removed StructureJson from ProjectDetails; this handler reads the first-class
-/// collateral.ProjectUnits rows instead and builds the same response shape so the frontend
-/// needs no change.
+/// The units, and the total / remaining counts, come from the master's latest book
+/// (appraisal.ProjectUnits), not from collateral.ProjectUnits: sale status is maintained on the book
+/// (Block Unit Maintenance), and collateral only holds a copy taken when an appraisal completes.
+/// "Latest book" = the appraisal of the master's newest CollateralEngagement - the same rule
+/// BlockReappraisalJob uses for OldAppraisalNumber / LastAppraisedDate, so the units shown always
+/// belong to the appraisal number shown. (ProjectDetails.LastAppraisalId no longer exists.)
+/// The response shape is unchanged, so the frontend needs no change.
 ///
 /// Returns null when no ProjectDetail row exists → endpoint returns 404.
 /// </summary>
@@ -31,15 +35,11 @@ public class GetBlockReappraisalDetailQueryHandler(
                 pd.Province,
                 pd.Latitude,
                 pd.Longitude,
-                pd.TotalUnits,
-                pd.RemainingUnits,
                 pd.ProjectSellingPrice,
                 brd.OldAppraisalNumber,
                 brd.LastAppraisedDate,
                 brd.DueDate,
                 brd.ProjectSellingPrice AS BrdProjectSellingPrice,
-                brd.TotalUnits        AS BrdTotalUnits,
-                brd.RemainingUnits    AS BrdRemainingUnits,
                 brd.Status,
                 brd.NotRequiredRemark
             FROM collateral.ProjectDetails pd
@@ -49,7 +49,8 @@ public class GetBlockReappraisalDetailQueryHandler(
                 AND pd.IsDeleted = 0
             """;
 
-        // Query 2: per-unit rows
+        // Query 2: per-unit rows of the master's latest book (see the class summary). LastAppraisedValue is the
+        // unit's appraised value on that book. Cross-schema SQL read, the same pattern as BlockReappraisalJob.
         const string unitsSql = """
             SELECT
                 pu.SequenceNumber,
@@ -57,7 +58,8 @@ public class GetBlockReappraisalDetailQueryHandler(
                 pu.ModelType,
                 pu.UsableArea,
                 pu.SellingPrice,
-                pu.Floor,
+                pu.FloorNumber,
+                pu.FloorLevel,
                 pu.TowerName,
                 pu.CondoRegistrationNumber,
                 pu.RoomNumber,
@@ -65,11 +67,17 @@ public class GetBlockReappraisalDetailQueryHandler(
                 pu.HouseNumber,
                 pu.NumberOfFloors,
                 pu.LandArea,
-                pu.LastAppraisedValue,
+                pp.TotalAppraisalValueRounded AS LastAppraisedValue,
                 pu.UpdatedAt,
                 pu.UpdatedBy
-            FROM collateral.ProjectUnits pu
-            WHERE pu.CollateralMasterId = @CollateralMasterId
+            FROM appraisal.ProjectUnits pu
+            JOIN appraisal.Projects p ON p.Id = pu.ProjectId
+            LEFT JOIN appraisal.ProjectUnitPrices pp ON pp.ProjectUnitId = pu.Id
+            WHERE p.AppraisalId = (
+                SELECT TOP 1 e.AppraisalId
+                FROM collateral.CollateralEngagements e
+                WHERE e.CollateralMasterId = @CollateralMasterId
+                ORDER BY e.AppraisalDate DESC, e.CreatedAt DESC, e.Id DESC)
             ORDER BY pu.SequenceNumber
             """;
 
@@ -85,6 +93,8 @@ public class GetBlockReappraisalDetailQueryHandler(
             unitsSql, new { query.CollateralMasterId })).AsList();
 
         var soldUnits = unitRows.Count(u => u.IsSold);
+        var totalUnits = unitRows.Count;
+        var remainingUnits = totalUnits - soldUnits;
 
         // Build Models and Towers from distinct non-null values in the unit list —
         // mirrors what the old StructureJson snapshot stored separately.
@@ -110,8 +120,8 @@ public class GetBlockReappraisalDetailQueryHandler(
             Province: headerRow.Province,
             Latitude: headerRow.Latitude,
             Longitude: headerRow.Longitude,
-            TotalUnits: headerRow.BrdTotalUnits ?? headerRow.TotalUnits,
-            RemainingUnits: headerRow.BrdRemainingUnits ?? headerRow.RemainingUnits,
+            TotalUnits: totalUnits,
+            RemainingUnits: remainingUnits,
             ProjectSellingPrice: headerRow.BrdProjectSellingPrice ?? headerRow.ProjectSellingPrice,
             Units: unitRows,
             Models: models,
@@ -123,8 +133,8 @@ public class GetBlockReappraisalDetailQueryHandler(
             ProjectName: headerRow.ProjectName,
             ProjectType: headerRow.ProjectType ?? string.Empty,
             ProjectSellingPrice: headerRow.BrdProjectSellingPrice ?? headerRow.ProjectSellingPrice,
-            TotalUnits: headerRow.BrdTotalUnits ?? headerRow.TotalUnits,
-            RemainingUnits: headerRow.BrdRemainingUnits ?? headerRow.RemainingUnits,
+            TotalUnits: totalUnits,
+            RemainingUnits: remainingUnits,
             LastAppraisedDate: headerRow.LastAppraisedDate,
             DueDate: headerRow.DueDate,
             SoldUnits: soldUnits,
@@ -144,16 +154,12 @@ public class GetBlockReappraisalDetailQueryHandler(
         public string? Province { get; init; }
         public decimal? Latitude { get; init; }
         public decimal? Longitude { get; init; }
-        public int TotalUnits { get; init; }
-        public int RemainingUnits { get; init; }
         public decimal? ProjectSellingPrice { get; init; }
         public string? OldAppraisalNumber { get; init; }
         public DateTime? LastAppraisedDate { get; init; }
         public DateTime? DueDate { get; init; }
         // From BlockReappraisalDue — preferred when available (snapshot at due-date creation)
         public decimal? BrdProjectSellingPrice { get; init; }
-        public int? BrdTotalUnits { get; init; }
-        public int? BrdRemainingUnits { get; init; }
         public string? Status { get; init; }
         public string? NotRequiredRemark { get; init; }
     }

@@ -1,0 +1,7 @@
+{{~ # Partial: ที่ตั้งทรัพย์สิน of a machinery-only book as the SHORT FORM (ฉบับย่อ). Replaces book-machine-s1: the same map, machine location and coordinates. Caller sets ms = model.machine_section. ~}}
+<div class="sf">
+{{ sf_bar 'ที่ตั้งทรัพย์สินที่ประเมิน' }}
+{{ sf_img 'BRIEF_MAP' 'DETAILED_MAP' 'EARTH_MAP' }}
+{{ sf_row 'สถานที่ตั้งเครื่องจักร' (sf_tx ms.machine_location) }}
+{{ sf_row 'พิกัด' (sf_fld '' model.gps null 60) }}
+</div>

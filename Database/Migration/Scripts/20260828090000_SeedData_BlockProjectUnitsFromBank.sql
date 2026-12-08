@@ -33,7 +33,7 @@
 -- NOT LOADED: usable area. The sheet has no column for it, and the export reads a condo's area
 -- from the appraisal's CondoAppraisalDetails rather than from the unit, so a value here would
 -- change nothing without a view change as well. 16 units have a non-numeric floor ('12A',
--- '12เอ'); ProjectUnits.Floor is an int, so those land as NULL.
+-- '12เอ'); ProjectUnits.FloorLevel is an int, so those land as NULL (FloorNumber, the printed name, is the level's text).
 --
 -- Idempotent: a room the project already carries is skipped, so re-running is a no-op. Rows whose
 -- history reaches no project are skipped and counted rather than failing the migration.
@@ -54,12 +54,12 @@ CREATE TABLE #As400Units
     RoomNumber      nvarchar(100) COLLATE DATABASE_DEFAULT NOT NULL,
     TowerName       nvarchar(400) COLLATE DATABASE_DEFAULT NULL,
     ModelType       nvarchar(400) COLLATE DATABASE_DEFAULT NULL,
-    Floor           int                                    NULL,
+    FloorLevel      int                                    NULL,
     SellingPrice    decimal(18,2)                          NULL,
     AppraisalValue  decimal(18,2)                          NOT NULL
 );
 
-INSERT #As400Units (AppraisalNumber, RoomNumber, TowerName, ModelType, Floor, SellingPrice, AppraisalValue)
+INSERT #As400Units (AppraisalNumber, RoomNumber, TowerName, ModelType, FloorLevel, SellingPrice, AppraisalValue)
 VALUES
 (N'63A02279', N'117/52', N'117', N'1C-1', 8, 3981800, 3700000),
 (N'63A02279', N'117/7', N'117', N'1C-1', 2, 3787400, 3590000),
@@ -760,7 +760,7 @@ SELECT
     u.RoomNumber,
     MAX(u.TowerName)      AS TowerName,
     MAX(u.ModelType)      AS ModelType,
-    MAX(u.Floor)          AS Floor,
+    MAX(u.FloorLevel)     AS FloorLevel,
     MAX(u.SellingPrice)   AS SellingPrice,
     MAX(u.AppraisalValue) AS AppraisalValue,
     ISNULL((SELECT MAX(pu.SequenceNumber) FROM appraisal.ProjectUnits pu WHERE pu.ProjectId = t.ProjectId), 0)
@@ -778,9 +778,9 @@ ALTER TABLE #New ADD UnitId uniqueidentifier NOT NULL DEFAULT NEWID();
 
 INSERT appraisal.ProjectUnits
     (Id, ProjectId, UploadBatchId, SequenceNumber, RoomNumber, TowerName, ModelType,
-     Floor, SellingPrice, IsSold, CreatedAt, CreatedBy)
+     FloorNumber, FloorLevel, SellingPrice, IsSold, CreatedAt, CreatedBy)
 SELECT n.UnitId, n.ProjectId, '00000000-0000-0000-0000-0000CA5B0001', n.SequenceNumber, n.RoomNumber,
-       n.TowerName, n.ModelType, n.Floor, n.SellingPrice, 0, SYSDATETIME(), 'SYSTEM'
+       n.TowerName, n.ModelType, CAST(n.FloorLevel AS nvarchar(10)), n.FloorLevel, n.SellingPrice, 0, SYSDATETIME(), 'SYSTEM'
 FROM #New n;
 
 INSERT appraisal.ProjectUnitPrices

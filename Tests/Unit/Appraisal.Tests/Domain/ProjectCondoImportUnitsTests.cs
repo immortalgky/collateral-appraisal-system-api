@@ -13,7 +13,7 @@ public class ProjectCondoImportUnitsTests
     {
         var project = Project.Create(Guid.NewGuid(), ProjectType.Condo);
         var unit = ProjectUnit.CreateCondo(
-            project.Id, Guid.Empty, 1, floor: 3, towerName: "A", roomNumber: "301", modelType: "TypeA");
+            project.Id, Guid.Empty, 1, floorNumber: "3", floorLevel: 3, towerName: "A", roomNumber: "301", modelType: "TypeA");
 
         project.ImportUnits("units.csv", documentId: null, [unit]);
 

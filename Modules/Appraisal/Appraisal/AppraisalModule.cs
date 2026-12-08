@@ -1,4 +1,5 @@
 using Appraisal.Application.Features.Appraisals.Shared;
+using Appraisal.Application.Features.BlockUnitMaintenance;
 using Appraisal.Infrastructure.Search;
 using Appraisal.Application.Features.Quotations.AutoAssign;
 using Appraisal.Application.Features.Quotations.Shared;
@@ -45,6 +46,10 @@ public static class AppraisalModule
 
         // Register Aggregate Repositories (only aggregates have repositories)
         services.AddScoped<IProjectRepository, ProjectRepository>();
+
+        // Block unit maintenance (overrides + sale status on the appraisal book)
+        services.AddScoped<BlockUnitBookReader>();
+        services.AddScoped<BlockUnitChangeWriter>();
         services.AddScoped<IAppraisalRepository, AppraisalRepository>();
         services.AddScoped<IPricingAnalysisRepository, PricingAnalysisRepository>();
         services.AddScoped<ICommitteeRepository, CommitteeRepository>();
@@ -81,6 +86,9 @@ public static class AppraisalModule
 
         // Register Appendix repository
         services.AddScoped<IAppraisalAppendixRepository, AppraisalAppendixRepository>();
+
+        // Register Report Book repository
+        services.AddScoped<IAppraisalReportBookRepository, AppraisalReportBookRepository>();
 
         // Register Appraisal Document (valuation document checklist) repository
         services.AddScoped<IAppraisalDocumentRepository, AppraisalDocumentRepository>();

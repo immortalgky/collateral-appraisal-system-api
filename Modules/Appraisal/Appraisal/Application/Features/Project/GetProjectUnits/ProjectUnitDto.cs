@@ -2,7 +2,7 @@ namespace Appraisal.Application.Features.Project.GetProjectUnits;
 
 /// <summary>
 /// DTO for a project unit.
-/// Condo-side fields (Floor, TowerName, CondoRegistrationNumber, RoomNumber) will be null for LB units.
+/// Condo-side fields (FloorNumber, FloorLevel, TowerName, CondoRegistrationNumber, RoomNumber) will be null for LB units.
 /// LB-side fields (PlotNumber, HouseNumber, NumberOfFloors, LandArea) will be null for Condo units.
 /// </summary>
 public record ProjectUnitDto(
@@ -15,7 +15,8 @@ public record ProjectUnitDto(
     decimal? UsableArea,
     decimal? SellingPrice,
     // Condo-side
-    int? Floor,
+    string? FloorNumber,
+    int? FloorLevel,
     string? TowerName,
     string? CondoRegistrationNumber,
     string? RoomNumber,

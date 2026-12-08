@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
+using Reporting.Application.CustomSections;
 using Reporting.Application.Services;
 using Shared.Configurations;
 
@@ -44,6 +45,11 @@ internal sealed partial class PdfSharpAssembler(
 
     public async Task<byte[]> AssembleAsync(
         IReadOnlyList<RenderSegment> segments,
+        CancellationToken cancellationToken) =>
+        (await AssembleWithLayoutAsync(segments, cancellationToken)).Pdf;
+
+    public async Task<AssembledBook> AssembleWithLayoutAsync(
+        IReadOnlyList<RenderSegment> segments,
         CancellationToken cancellationToken)
     {
         // A template that marks its regions with PART markers (the appraisal book) gets running headers/footers,
@@ -73,9 +79,10 @@ internal sealed partial class PdfSharpAssembler(
         if (output.PageCount == 0)
             output.AddPage();
 
+        var pageCount = output.PageCount;   // a saved document no longer answers
         using var ms = new MemoryStream();
         output.Save(ms);
-        return ms.ToArray();
+        return new AssembledBook(ms.ToArray(), [], pageCount);
     }
 
     public Task<byte[]> MergeAsync(

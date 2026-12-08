@@ -10,7 +10,7 @@ public class Officer
 {
     public string OfficerCode { get; private set; } = default!;   // SSOOFF
     public string? BranchNumber { get; private set; }             // SSOBRN
-    public string? OfficerId { get; private set; }                // SSOIDN (likely = AspNetUsers.UserName)
+    public string? OfficerId { get; private set; }                // SSOIDN (= AspNetUsers.EmployeeId, unique; requestor org lookup)
     public string? Name { get; private set; }                     // SSONAM
     public string? ShortName { get; private set; }                // SSOSNA
     public string? CostCenterCode { get; private set; }           // SSONTH (8-digit; see CostCenter mismatch note)

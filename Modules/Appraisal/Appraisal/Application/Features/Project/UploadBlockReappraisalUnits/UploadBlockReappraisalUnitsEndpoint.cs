@@ -70,6 +70,7 @@ public class UploadBlockReappraisalUnitsEndpoint : ICarterModule
                 "standard upload endpoint.")
             .WithTags("Project")
             .RequireAuthorization()
+            .AddEndpointFilter<RejectClosedAppraisalWriteFilter>()
             .DisableAntiforgery();
     }
 }

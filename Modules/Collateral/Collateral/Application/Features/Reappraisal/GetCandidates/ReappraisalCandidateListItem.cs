@@ -65,7 +65,8 @@ public class ReappraisalCandidateListItem
     /// <summary>Units matched for the row: 1 = found (the Unit* fields below), 0 = none, more = ambiguous.</summary>
     public int? UnitMatchedUnits { get; set; }
     public string? UnitTowerName { get; set; }
-    public int? UnitFloor { get; set; }
+    public string? UnitFloorNumber { get; set; }
+    public int? UnitFloorLevel { get; set; }
     public string? UnitRoomNumber { get; set; }
     public string? UnitHouseNumber { get; set; }
     public string? UnitPlotNumber { get; set; }

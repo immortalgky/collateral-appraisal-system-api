@@ -157,7 +157,7 @@ public class GetAppraisalBriefQueryTests(IntegrationTestFixture fixture) : Integ
             {
                 project.AddTower("A");
                 project.ImportUnits("u.xlsx", null,
-                    [ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, 1, "A", "9/1", "101", "T1", 30m, 1m)]);
+                    [ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, "1", 1, "A", "9/1", "101", "T1", 30m, 1m)]);
             }
             else
             {

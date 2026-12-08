@@ -73,31 +73,51 @@ public class GetAppraisalsQueryHandler(
             PageSize = Math.Clamp(query.PaginationRequest.PageSize, 1, MaxPageSize)
         };
 
-        var idPage = await connectionFactory.QueryPaginatedAsync<Guid>(
-            $"SELECT v.Id FROM {sqlFilter.ViewFrom}{sqlFilter.WhereClause}",
-            BuildCountSql(sqlFilter),
-            orderBy,
-            pagination,
-            sqlFilter.Parameters,
-            // Free text expands to a 17-way UNION of LIKE arms. Without a per-execution compile the
-            // optimizer plans them for an unknown pattern — i.e. a possible leading wildcard — and
-            // scans; without FORCE ORDER it re-runs the union once per view row. See
-            // AppraisalFilterSql.ViewFrom for the measurements.
-            freeTextSearch: sqlFilter.HasFreeTextSearch);
-
         var connection = connectionFactory.GetOpenConnection();
+
+        // "Group by match" is one statement for the page, the group sizes and the total — see
+        // LoadGroupedPageAsync. Every other request keeps the page + count pair it always had.
+        var groupedPage = sqlFilter.GroupedByMatch
+            ? await LoadGroupedPageAsync(connection, sqlFilter, orderBy, pagination, cancellationToken)
+            : null;
+
+        var idPage = groupedPage is not null
+            ? new PaginatedResult<Guid>(groupedPage.Rows.Select(r => r.Id).ToList(), groupedPage.Total,
+                pagination.PageNumber, pagination.PageSize)
+            : await connectionFactory.QueryPaginatedAsync<Guid>(
+                $"SELECT v.Id FROM {sqlFilter.ViewFrom}{sqlFilter.WhereClause}",
+                BuildCountSql(sqlFilter),
+                orderBy,
+                pagination,
+                sqlFilter.Parameters,
+                // Free text expands to a 17-way UNION of LIKE arms. Without a per-execution compile the
+                // optimizer plans them for an unknown pattern — i.e. a possible leading wildcard — and
+                // scans; without FORCE ORDER it re-runs the union once per view row. See
+                // AppraisalFilterSql.ViewFrom for the measurements.
+                freeTextSearch: sqlFilter.HasFreeTextSearch);
 
         // Enrich just this page. IN (@Ids) does not preserve order, so the sort is repeated here.
         // orderBy is safe to interpolate: BuildOrderBy only ever emits a whitelisted column plus
-        // ASC/DESC, and QueryPaginatedAsync above has already run it through ValidateOrderBy — a
-        // rejected clause throws before this line is reached.
+        // ASC/DESC, and it has already been validated before this line: by QueryPaginatedAsync on
+        // the plain path, by WithPagination inside LoadGroupedPageAsync on the grouped one. A rejected
+        // clause throws before this line is reached.
         var ids = idPage.Items.ToList();
         var rows = ids.Count == 0
             ? []
             : (await connection.QueryAsync<AppraisalDto>(new CommandDefinition(
-                $"SELECT * FROM {View} WHERE Id IN @Ids ORDER BY {orderBy}",
+                // Grouped: the page's own order (group, then sort) is not expressible on the view
+                // alone, so it is restored below from the id list.
+                $"SELECT * FROM {View} WHERE Id IN @Ids" + (groupedPage is null ? $" ORDER BY {orderBy}" : ""),
                 new { Ids = ids },
                 cancellationToken: cancellationToken))).ToList();
+
+        Dictionary<Guid, GroupedRow>? groupOf = null;
+        if (groupedPage is not null)
+        {
+            groupOf = groupedPage.Rows.ToDictionary(r => r.Id);
+            var position = groupedPage.Rows.Select((r, i) => (r.Id, i)).ToDictionary(x => x.Id, x => x.i);
+            rows = rows.OrderBy(r => position[r.Id]).ToList();
+        }
 
         var matches = sqlFilter.HasFreeTextSearch && ids.Count > 0
             ? await LoadMatchesAsync(connection, filter!.Search, addressMatch, ids, cancellationToken)
@@ -116,7 +136,12 @@ public class GetAppraisalsQueryHandler(
             {
                 ElapsedHours = elapsed,
                 RemainingHours = remaining,
-                MatchedOn = matches?[a.Id].ToList()
+                MatchedOn = matches?[a.Id].ToList(),
+                MatchGroup = groupOf is null ? null : AppraisalSearchPredicate.GroupKeyOf(groupOf[a.Id].Pri),
+                MatchGroupCount = groupOf?[a.Id].GroupCount,
+                MatchGroupContinued = groupOf is null
+                    ? null
+                    : groupedPage!.FirstGroupContinued && groupOf[a.Id].Pri == groupedPage.Rows[0].Pri
             });
         }
 
@@ -158,7 +183,7 @@ public class GetAppraisalsQueryHandler(
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2077:Formatting SQL queries is security-sensitive",
         Justification =
             "The only interpolated fragment is AppraisalSearchPredicate's UNION, assembled from string " +
-            "literals with the term bound as @SearchPattern/@NumberPattern; the ids are bound as @Ids.")]
+            "literals with the term bound as @SearchPattern/@SubstringPattern/@NumberPattern; the ids are bound as @Ids.")]
     private static async Task<ILookup<Guid, SearchMatch>?> LoadMatchesAsync(
         System.Data.IDbConnection connection, string? search, AddressNameMatch addressMatch,
         List<Guid> ids, CancellationToken cancellationToken)
@@ -181,7 +206,68 @@ public class GetAppraisalsQueryHandler(
             ORDER BY m.Rnk, m.Fld, m.Val
             """,
             parameters, cancellationToken: cancellationToken));
-        return rows.ToLookup(m => m.AppraisalId, m => m.ToMatch());
+        // Best group first, so the first reason on a row is the one its group header names. SQL has
+        // no notion of the group order (Rnk is only a 3-band rank); OrderBy is stable, so inside a
+        // group the (Fld, Val) order from SQL is kept.
+        return rows.OrderBy(m => AppraisalSearchPredicate.GroupPriority(m.Fld))
+            .ToLookup(m => m.AppraisalId, m => m.ToMatch());
+    }
+
+    /// <summary>One row of the grouped page statement.</summary>
+    private sealed class GroupedRow
+    {
+        public Guid Id { get; set; }
+        public int Pri { get; set; }
+        public int GroupCount { get; set; }
+        public int Total { get; set; }
+        public int? PrevPri { get; set; }
+    }
+
+    private sealed record GroupedPage(List<GroupedRow> Rows, int Total, bool FirstGroupContinued);
+
+    /// <summary>
+    /// The page for "group by match": ids in group order, each group's size across the whole result,
+    /// and the total — in ONE statement. Two statements (page, then counts) each pay the
+    /// <c>OPTION (RECOMPILE)</c> compile of the 17-arm text, ~100 ms apiece, which is as much as the
+    /// whole statement costs. FORCE ORDER stays for the reason given on <c>AppraisalFilterSql.ViewFrom</c>;
+    /// without it the grouped page doubles.
+    ///
+    /// <c>LAG(Pri)</c> over the same ordering is the previous row's group, evaluated before OFFSET, so on
+    /// the first row of a page it says whether that group began on an earlier page.
+    /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2077:Formatting SQL queries is security-sensitive",
+        Justification =
+            "Same fragments as the ungrouped page: ViewFrom and WhereClause come from AppraisalFilterBuilder " +
+            "with every value bound as a parameter, and the ORDER BY is BuildOrderBy's whitelisted column, " +
+            "validated again by WithPagination.")]
+    private static async Task<GroupedPage> LoadGroupedPageAsync(
+        System.Data.IDbConnection connection, AppraisalFilterSql sqlFilter, string orderBy,
+        PaginationRequest pagination, CancellationToken cancellationToken)
+    {
+        var groupedOrder = $"s.Pri, {orderBy}";
+        var sql = $"""
+            SELECT v.Id, s.Pri,
+                   COUNT(*) OVER (PARTITION BY s.Pri) AS GroupCount,
+                   COUNT(*) OVER () AS Total,
+                   LAG(s.Pri) OVER (ORDER BY {groupedOrder}) AS PrevPri
+            FROM {sqlFilter.ViewFrom}{sqlFilter.WhereClause}
+            """.WithPagination(groupedOrder, pagination) + sqlFilter.SearchQueryHint;
+
+        var rows = (await connection.QueryAsync<GroupedRow>(new CommandDefinition(
+            sql, sqlFilter.Parameters, cancellationToken: cancellationToken))).ToList();
+
+        // Total rides on the page rows, so a page past the end has nothing to read it from.
+        var total = rows.Count > 0
+            ? rows[0].Total
+            : pagination.PageNumber == 0
+                ? 0
+                : await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+                    // Same count as the ungrouped path: the base table when no filter needs the view.
+                    (BuildCountSql(sqlFilter) ?? $"SELECT COUNT(*) FROM {sqlFilter.ViewFrom}{sqlFilter.WhereClause}")
+                    + sqlFilter.SearchQueryHint,
+                    sqlFilter.Parameters, cancellationToken: cancellationToken));
+
+        return new GroupedPage(rows, total, rows.Count > 0 && rows[0].PrevPri == rows[0].Pri);
     }
 
     /// <summary>

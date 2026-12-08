@@ -5,7 +5,7 @@ namespace Appraisal.Application.Features.Project.UploadProjectUnits;
 /// Columns are resolved by header name in row 1 (case- and whitespace-insensitive,
 /// with a small alias list per logical field) so users can reorder or relabel columns.
 /// Branches on ProjectType for the expected header set:
-///   Condo:           Floor | TowerName | CondoRegNumber | RoomNumber | ModelType | UsableArea | SellingPrice
+///   Condo:           Floor Number | Floor Level (optional) | TowerName | CondoRegNumber | RoomNumber | ModelType | UsableArea | SellingPrice
 ///   LandAndBuilding: PlotNumber | HouseNumber | ModelName | NumberOfFloors | LandArea | UsableArea | SellingPrice
 ///   Land:            PlotNumber | LandArea | SellingPrice  (HouseNumber optional; no model/floors/usable area)
 /// The aggregate's ImportUnits method handles auto-creating towers/models and linking.

@@ -1,0 +1,11 @@
+{{~ # Partial: ทำเลที่ตั้งทรัพย์สิน of the condo book as the SHORT FORM (ฉบับย่อ). Replaces book-condo-s1: same address / map / coordinates, every option of the stored groups as a box with the stored codes ticked (rows built by CheckboxRows). ~}}
+<div class="sf">
+{{ cdr = cd.short_rows }}
+{{ sf_bar 'ที่ตั้งทรัพย์สินที่ประเมิน' }}
+{{ sf_img 'BRIEF_MAP' 'DETAILED_MAP' 'EARTH_MAP' }}
+{{ sf_row 'ที่ตั้ง' (sf_tx (model.collateral_address ?? model.collateral_location)) }}
+{{ if mx_mac }}{{ sf_row 'สถานที่ตั้งเครื่องจักร' (sf_tx ms.machine_location) }}{{ end }}
+{{ sf_row 'พิกัด' (sf_fld '' ((gps cd.latitude cd.longitude) ?? model.gps) null 60) }}
+{{ sf_row 'ระยะห่างจากถนนสายหลัก' (sf_fld '' cd.distance_text null 22) }}
+{{ include 'partials/book-short-condo-env' }}
+</div>

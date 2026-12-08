@@ -95,7 +95,7 @@ public class ProjectUnitPriceImportDomainTests
         // The assumption leaves the force-sale % blank: the supplied (resolved) one must still apply.
         project.SetCondoPricingAssumption(null, null, null, null, null, null, null, null, forceSalePercentage: null);
         project.ImportUnits("units.xlsx", null,
-            [ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, floor: 1, towerName: "A", roomNumber: "101",
+            [ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, floorNumber: "1", floorLevel: 1, towerName: "A", roomNumber: "101",
                 modelType: "T1", usableArea: 10m)]);
         var modelId = project.Models.Single().Id;
 
@@ -157,7 +157,7 @@ public class ProjectUnitPriceImportDomainTests
         var project = Project.Create(Guid.NewGuid(), ProjectType.Condo);
         project.SetCondoPricingAssumption(null, null, null, null, null, null, null, null, forceSalePercentage: 0m);
         project.ImportUnits("units.xlsx", null,
-            [ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, floor: 1, towerName: "A", roomNumber: "101",
+            [ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, floorNumber: "1", floorLevel: 1, towerName: "A", roomNumber: "101",
                 modelType: "T1", usableArea: 10m)]);
         var modelId = project.Models.Single().Id;
 
@@ -179,7 +179,7 @@ public class ProjectUnitPriceImportDomainTests
         var project = Project.Create(Guid.NewGuid(), ProjectType.Condo);
         project.SetCondoPricingAssumption(null, null, null, null, null, null, null, null, forceSalePercentage: 70m);
         project.ImportUnits("units.xlsx", null,
-            [ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, floor: 1, towerName: "A", roomNumber: "101",
+            [ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, floorNumber: "1", floorLevel: 1, towerName: "A", roomNumber: "101",
                 modelType: "T1", usableArea: 20.15m)]);
 
         var price = Assert.Single(project.CalculateUnitPrices(
@@ -221,7 +221,7 @@ public class ProjectUnitPriceImportDomainTests
         var project = Project.Create(Guid.NewGuid(), ProjectType.Condo);
         project.SetCondoPricingAssumption(null, null, null, null, null, null, null, null, forceSalePercentage: 70.1m);
         project.ImportUnits("units.xlsx", null,
-            [ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, floor: 1, towerName: "A", roomNumber: "101",
+            [ProjectUnit.CreateCondo(project.Id, Guid.Empty, 1, floorNumber: "1", floorLevel: 1, towerName: "A", roomNumber: "101",
                 modelType: "T1", usableArea: 1m)]);
 
         var price = Assert.Single(project.CalculateUnitPrices(

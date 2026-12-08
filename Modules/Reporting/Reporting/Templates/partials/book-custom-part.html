@@ -1,0 +1,7 @@
+{{~ # Partial: ONE custom section of the report book as a body part of its own (own number, title heading, own pages). Caller sets cur (a model.custom_sections item that book-main-layout has placed and numbered). StartNewPage = false and a portrait page: the KEY marker carries "merge" and the renderer continues the previous part with it (no page break) when it can. Landscape: the .landscape-page wrapper the cost-machine pages use. The body (cur.html) is the whitelist renderer's output, never raw user HTML. ~}}
+{{- cur_flags = ''; if cur.is_rep; cur_flags = 'replaces=' + cur.placed; end; cur_merge = !cur.start_new_page && !cur.is_landscape; if cur_merge; cur_flags = cur_flags + (cur_flags == '' ? '' : ',') + 'merge'; end -}}
+{{ part_kind = cur.is_rep && cur.placed == 'cover' ? 'raw' : (cur.is_rep && cur.placed == 'summary' ? 'front' : 'body'); part_id = cur.part_id; include 'partials/book-part' }}{{ if model.emit_part_keys }}{{ pkey cur.key cur.number cur.title cur_flags }}{{ end }}
+{{ if cur.is_landscape }}<div class="landscape-page">{{ end }}<div class="bk cs{{ if cur_merge }} m{{ end }}">
+{{ if cur.title != null && cur.title != '' && !cur.hide_heading }}<div class="bk-h1">{{ if cur.number }}<span>{{ cur.number }}.</span>{{ end }}<span>{{ cur.title }}</span></div>{{ end }}
+{{ cur.html }}
+</div>{{ if cur.is_landscape }}</div>{{ end }}

@@ -3,12 +3,13 @@ using Shared.Pagination;
 namespace Appraisal.Application.Features.Appraisals.GetAppraisalSuspensions;
 
 /// <summary>
-/// Completed appraisals for the Appraisal Suspension screen. <see cref="AppraisalNumber"/> (substring) and
-/// <see cref="Status"/> combine. Without a number, only <see cref="SuspensionFilter.Suspended"/> returns rows,
-/// so the screen never lists every Completed appraisal.
+/// Completed appraisals for the Appraisal Suspension screen. <see cref="Search"/> (substring of the
+/// appraisal number or of any customer name on the request) and <see cref="Status"/> combine. Without a
+/// search, only <see cref="SuspensionFilter.Suspended"/> returns rows, so the screen never lists every
+/// Completed appraisal.
 /// </summary>
 public record GetAppraisalSuspensionsQuery(
-    string? AppraisalNumber,
+    string? Search,
     SuspensionFilter Status,
     PaginationRequest Pagination
 ) : IQuery<PaginatedResult<AppraisalSuspensionRow>>;

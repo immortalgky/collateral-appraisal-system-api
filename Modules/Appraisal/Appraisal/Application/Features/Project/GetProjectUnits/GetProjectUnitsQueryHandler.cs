@@ -31,7 +31,7 @@ public class GetProjectUnitsQueryHandler(
             .Select(u => new ProjectUnitDto(
                 u.Id, u.ProjectId, u.UploadBatchId, u.SequenceNumber,
                 u.ModelType, u.UsableArea, u.SellingPrice,
-                u.Floor, u.TowerName, u.CondoRegistrationNumber, u.RoomNumber,
+                u.FloorNumber, u.FloorLevel, u.TowerName, u.CondoRegistrationNumber, u.RoomNumber,
                 u.PlotNumber, u.HouseNumber, u.NumberOfFloors, u.LandArea, u.IsSold,
                 u.ProjectTowerId, u.ProjectModelId))
             .AsNoTracking()

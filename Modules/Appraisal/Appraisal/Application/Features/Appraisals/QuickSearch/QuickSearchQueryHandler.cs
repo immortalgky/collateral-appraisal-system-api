@@ -119,6 +119,10 @@ public class QuickSearchQueryHandler(
             // shared/api/search.ts and features/appraisal/api/appraisalSearch.ts), so a superseded
             // keystroke is cancelled rather than left running, which is the protection that
             // actually works. Measured: prefix 91 ms, substring 1.05 s on 105k appraisals.
+            // customerName, requestNumber and appraisalNumber match anywhere, as in the list (the user
+            // chose consistency over speed): three scans cost ~+170 ms per statement on 105k
+            // appraisals (93 -> 280 ms for 'ashi', 96 -> 288 'ทดสอบ', 116 -> 274 'Siri', 98 -> 293
+            // for a full request number; arm cap 200, median of 10, machine loaded).
             sql, parameters, cancellationToken: cancellationToken));
 
         var matched = await grid.ReadSingleAsync<int>();
@@ -165,7 +169,7 @@ public class QuickSearchQueryHandler(
     {
         var byAppraisal = matches
             .GroupBy(m => m.AppraisalId)
-            .ToDictionary(g => g.Key, g => g.OrderBy(m => m.Rnk).ToList());
+            .ToDictionary(g => g.Key, g => g.OrderBy(m => AppraisalSearchPredicate.GroupPriority(m.Fld)).ToList());
 
         var groups = new List<SearchGroup>();
         var index = new Dictionary<(string Field, string Label), List<SearchAppraisal>>();

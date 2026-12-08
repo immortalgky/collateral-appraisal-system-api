@@ -28,6 +28,7 @@ public class ProjectUnitConfiguration : IEntityTypeConfiguration<ProjectUnit>
         builder.Property(e => e.SellingPrice).HasPrecision(18, 2);
 
         // Condo-side
+        builder.Property(e => e.FloorNumber).HasMaxLength(10);
         builder.Property(e => e.TowerName).HasMaxLength(200);
         builder.Property(e => e.CondoRegistrationNumber).HasMaxLength(100);
         builder.Property(e => e.RoomNumber).HasMaxLength(50);

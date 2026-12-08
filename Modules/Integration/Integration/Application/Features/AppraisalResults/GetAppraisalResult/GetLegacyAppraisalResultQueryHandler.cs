@@ -293,7 +293,7 @@ internal static class LegacyResultMapper
             // Block method = the selected approach of the unit's model (defaults to Market when none).
             MethodOfAppraisal = MapMethod(unit.ModelApproachType),
             // Project-level descriptors.
-            BuildingDetails = Str(project.ProjectName),
+            BuildingDetails = Str(unit.ProjectName ?? project.ProjectName),
             Developer = Str(project.Developer),
             TitleNo = Str(project.BuiltOnTitleDeedNumber),
             LandOffice = Str(project.LandOfficeName),
@@ -305,8 +305,8 @@ internal static class LegacyResultMapper
             LandNo = isCondo ? "" : Str(unit.PlotNumber),
             HouseNo = isCondo ? "" : Str(unit.HouseNumber),
             RoomNo = isCondo ? Str(unit.UnitRoomNo ?? unit.RoomNumber) : "",
-            FloorNo = isCondo ? IntStr(unit.Floor) : "",                       // the unit's own floor
-            FloorNumber = FloorNumberStr(unit.TowerFloors ?? unit.NumberOfFloors, isCondo ? IntStr(unit.Floor) : ""),   // total floors from tower (default from FloorNo)
+            FloorNo = isCondo ? Str(unit.FloorNumber) : "",                       // the unit's own floor
+            FloorNumber = FloorNumberStr((unit.TowerFloors is > 0 ? unit.TowerFloors : null) ?? (unit.NumberOfFloors is > 0 ? unit.NumberOfFloors : null) ?? unit.FloorLevel, isCondo ? Str(unit.FloorNumber) : ""),   // total floors from tower (default from FloorNo)
             BuildingAge = unit.TowerBuildingAge ?? 0,
             BuildingNo = isCondo ? Str(unit.TowerName) : "",
             BuildingRegisterNo = isCondo ? Str(unit.CondoRegistrationNumber) : "",
@@ -428,9 +428,6 @@ internal static class LegacyResultMapper
         string.Equals(status, "Completed", StringComparison.OrdinalIgnoreCase);
 
     private static string Str(string? value) => value ?? string.Empty;
-
-    private static string IntStr(int? value) =>
-        value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
 
     // Formats a numeric count as a string, dropping the decimal part when it is a whole number.
     private static string NumStr(decimal? value) =>

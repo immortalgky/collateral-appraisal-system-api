@@ -18,7 +18,6 @@ public class UpdateUserEndpoint : ICarterModule
                         request.Department,
                         request.CompanyId,
                         request.AuthSource,
-                        request.AoCode,
                         request.EmployeeId,
                         request.IsTemporaryAccess);
                     await sender.Send(command, cancellationToken);
