@@ -491,6 +491,10 @@ Process: `docs/deployment/release-process.md`. `main` is the trunk; `release/vX.
 4. Adding a feature to, or removing one from, a release branch that is already cut follows §4.8 and only
    happens when the user asks.
 
+Every PR body, including one written with the `mattpocock-skills:pr` skill, ends with a `## Deploy notes` section:
+what a UAT/PRD deploy must do (DB scripts or migrations, new config keys, IIS settings, data scripts that
+delete or overwrite data), or `None`. `deploy/Get-DeployNotes.ps1` (API repo) collects it into `DEPLOY-NOTES.md` in the release zip.
+
 ## Claude rules
 1. First, think through the problem, read the codebase for relevant files, and write a plan.
 2. The plan should have a list of todo items that you can check off as you complete them.
