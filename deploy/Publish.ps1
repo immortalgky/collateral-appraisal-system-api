@@ -14,6 +14,9 @@
                     optional fallback; omit with -SkipDbTool
         tools/      CasSecretTool — run on the app server to encrypt config
                     secrets (produces ENC:v1: values for appsettings.Production.json)
+        DEPLOY-NOTES.md  what to do at deploy: changed migrations/scripts/config files plus the
+                    "## Deploy notes" of every PR since the last PRD tag (release versions only;
+                    see -DeployNotesSince)
 
     Framework-dependent publish is portable: build on macOS, run on the Windows
     server (which needs the ASP.NET Core 9 Hosting Bundle installed).
@@ -45,7 +48,10 @@ param(
     # Mach-O binary with no .exe at all, and the CasSecretTool operator manual
     # tells the server operator to run `.\CasSecretTool.exe`.
     # Pass '' to publish portable (no apphost) instead.
-    [string]$RuntimeIdentifier = 'win-x64'
+    [string]$RuntimeIdentifier = 'win-x64',
+    # Older ref for DEPLOY-NOTES.md. Default: the highest vX.Y.Z tag (no -rc) below $Version, i.e. the last
+    # build that reached PRD. Release versions only.
+    [string]$DeployNotesSince
 )
 
 $ErrorActionPreference = 'Stop'
@@ -81,6 +87,23 @@ function Get-SourceInfo {
     } catch {
         "$head$Path  (could not read repository info)"
     } finally { $global:LASTEXITCODE = 0 }   # don't let git's exit code trip Invoke-Step
+}
+
+# --- Frontend env check, first, so a bad -FrontendMode fails in seconds instead of after the backend build ---
+# The SPA reads VITE_API_URL at BUILD time (src/config/index.ts), so the env file
+# for the target environment must exist and carry the public API URL. A missing
+# value silently falls back to http://localhost:3000/api and the deployed SPA
+# cannot reach the backend — fail the build instead.
+$feFull = (Resolve-Path $FrontendRepo -ErrorAction SilentlyContinue).Path
+if (-not $feFull) { throw "Frontend repo '$FrontendRepo' not found. Pass -FrontendRepo <path>." }
+$envFile = Join-Path $feFull ".env.$FrontendMode"
+if (-not (Test-Path $envFile)) {
+    $modes = @(Get-ChildItem -Path $feFull -Filter '.env.*' -File -Force | Where-Object Name -ne '.env.example' |
+        ForEach-Object { $_.Name.Substring(5) } | Sort-Object) -join ', '
+    throw "Missing $envFile. Create it on the build box with VITE_API_URL / VITE_APP_URL for the target environment (see .env.example), or pass -FrontendMode <name>. Available: $modes"
+}
+if (-not (Select-String -Path $envFile -Pattern '^\s*VITE_API_URL\s*=\s*\S' -Quiet)) {
+    throw "VITE_API_URL is not set in $envFile — the SPA would fall back to http://localhost:3000/api."
 }
 
 $sourceInfo = @(Get-SourceInfo 'Backend ' $repoRoot) + @(Get-SourceInfo 'Frontend' $FrontendRepo)
@@ -135,6 +158,40 @@ $webOut = Join-Path $stage 'web'
 
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
+
+# --- Deploy notes: what must be done at deploy, harvested from git + PR bodies -> DEPLOY-NOTES.md ---
+# Release versions only. Warn-only like the port check: a failure never blocks the build.
+# A non-rc tag means "reached PRD", so the base is the highest such tag below this version.
+function Get-DefaultNotesBase {
+    param([string]$Repo, [string]$Version)
+    $cur = [version]($Version -replace '^v(\d+\.\d+\.\d+).*$', '$1')
+    git -C $Repo tag --list 'v*' | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' -and [version]$_.Substring(1) -lt $cur } |
+        Sort-Object { [version]$_.Substring(1) } | Select-Object -Last 1
+}
+if ($Version -match '^v(\d+)\.(\d+)\.\d+(-rc\d+)?$') {
+    $notes = @()
+    foreach ($repo in @($repoRoot, $FrontendRepo)) {
+        try {
+            $repoFull = (Resolve-Path $repo -ErrorAction SilentlyContinue).ProviderPath
+            if (-not $repoFull) { throw "repo path '$repo' not found" }
+            $since = if ($DeployNotesSince) { $DeployNotesSince } else { Get-DefaultNotesBase $repoFull $Version }
+            if (-not $since) { throw "no earlier vX.Y.Z tag in $repoFull; pass -DeployNotesSince" }
+            Write-Host "==> Deploy notes ($since..HEAD, $repoFull)" -ForegroundColor Cyan
+            $global:LASTEXITCODE = 0
+            $notes += @(& "$PSScriptRoot/Get-DeployNotes.ps1" -RepoPath $repoFull -From $since -To HEAD) + ''
+            if ($LASTEXITCODE -ne 0) { throw "Get-DeployNotes.ps1 failed for $repoFull (see the error above)" }
+        } catch {
+            Write-Warning "Deploy notes for '$repo' could not be generated: $($_.Exception.Message)"
+            $notes += "# Deploy notes: $repo", '', "Could not be generated: $($_.Exception.Message)", ''
+        }
+    }
+    $global:LASTEXITCODE = 0   # the script's exit code must not trip Invoke-Step
+    $notesFile = Join-Path $stage 'DEPLOY-NOTES.md'
+    Set-Content -Path $notesFile -Value $notes -Encoding utf8
+    Write-Host "==> Deploy notes written to $notesFile (read it before deploying)" -ForegroundColor Cyan
+} else {
+    Write-Host "==> Deploy notes skipped (version '$Version' is not vX.Y.Z[-rcN])" -ForegroundColor DarkGray
+}
 
 # Framework-dependent, but RID-qualified so the Windows apphosts (*.exe) are
 # emitted regardless of which OS built the bundle. --self-contained false keeps
@@ -195,18 +252,7 @@ if (Test-Path $rollbackSrc) {
 }
 
 # --- Frontend ------------------------------------------------------------
-# The SPA reads VITE_API_URL at BUILD time (src/config/index.ts), so the env file
-# for the target environment must exist and carry the public API URL. A missing
-# value silently falls back to http://localhost:3000/api and the deployed SPA
-# cannot reach the backend — fail the build instead.
-$feFull = (Resolve-Path $FrontendRepo).Path
-$envFile = Join-Path $feFull ".env.$FrontendMode"
-if (-not (Test-Path $envFile)) {
-    throw "Missing $envFile. Create it on the build box with VITE_API_URL / VITE_APP_URL for the target environment (see .env.example), or pass -FrontendMode <name>."
-}
-if (-not (Select-String -Path $envFile -Pattern '^\s*VITE_API_URL\s*=\s*\S' -Quiet)) {
-    throw "VITE_API_URL is not set in $envFile — the SPA would fall back to http://localhost:3000/api."
-}
+# (.env.<FrontendMode> was validated at the top of the script.)
 Invoke-Step "Build frontend (Vite, mode=$FrontendMode)" {
     Push-Location $feFull
     try {
@@ -237,7 +283,7 @@ Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
 Write-Host ""
 Write-Host "Built $zip" -ForegroundColor Green
 $sourceInfo | Write-Host
-Write-Host "  contains: api/  web/  tools/  db/$(if (Test-Path (Join-Path $stage 'rollback')) { '  rollback/' })$(if (-not $SkipDbTool) { '  database/' })   (version $Version)"
+Write-Host "  contains: api/  web/  tools/  db/$(if (Test-Path (Join-Path $stage 'DEPLOY-NOTES.md')) { '  DEPLOY-NOTES.md' })$(if (Test-Path (Join-Path $stage 'rollback')) { '  rollback/' })$(if (-not $SkipDbTool) { '  database/' })   (version $Version)"
 if ($portWarning) { Write-PortBanner $portWarning }
 Write-Host ""
 Write-Host "Next:"
