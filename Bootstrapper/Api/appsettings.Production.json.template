@@ -225,6 +225,12 @@
       "Position": "title"
     }
   },
+  // Deed/condo title OCR preview. MaxConcurrent = how many uploads are read at the same moment; the others queue
+  // and are told to try again after 2 minutes. One page already uses several cores, so keep this at about a
+  // quarter of the server's cores (2 is right for 8).
+  "Ocr": {
+    "MaxConcurrent": 2
+  },
   "FileStorage": {
     "Mode": "Nas",
     "NasBasePath": "#{FILESTORAGE_NAS_PATH}#",

@@ -9,6 +9,16 @@
     <ItemGroup>
         <!-- Explicit: the title bulk-import parser/template builder uses ClosedXML. -->
         <PackageReference Include="ClosedXML"/>
+        <!-- Deed OCR preview: ONNX Runtime runs the two OCR models, SkiaSharp decodes/crops images, PDFtoImage
+             (PDFium) renders PDF pages. Native assets for win-x64 and osx-arm64 ship inside these packages. -->
+        <PackageReference Include="Microsoft.ML.OnnxRuntime"/>
+        <PackageReference Include="PDFtoImage"/>
+        <PackageReference Include="SkiaSharp"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- iApp OpenThai2.0-OCR-Text (Apache-2.0); see Infrastructure/Ocr/Model/NOTICE. -->
+        <Content Include="Infrastructure\Ocr\Model\*" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 
     <ItemGroup>
