@@ -226,11 +226,11 @@ internal static partial class DeedParser
 
         // A label match with a tail is not enough: a look-alike row above the real one ("ระหว่าง") must not win. The first hit whose
         // shape gives Read wins; failing that, the tail with the most digits (ties by order), else the first with any text, is the suggestion.
-        ParsedField? suggestion = null, anyTail = null;
-        var bestDigits = 0;
-        foreach (var (row, k, hit) in FindLabel(rows, Rawang, 1, 1))
+        var candidates = new RawangCandidates();
+
+        // One label hit's tail: the Read field if its shape is a rawang, else null after noting it as a suggestion.
+        ParsedField? Evaluate(string tail, List<OcrLine> parts)
         {
-            var (tail, parts) = AfterLabel(row, k, hit.End, t => t.Count(ThaiDigits.IsDigit) >= 8, Stop);
             var raw = ThaiDigits.ToArabic(tail);
             var value = Regex.Replace(new string(raw.Select(c => c is '.' or ';' or ':' ? ' ' : c)
                 .Where(c => c is (>= '0' and <= '9') or '-' or ',' or ' ' or 'I' or 'l' or '|' or '!' or 'V').ToArray()).Trim(), @"\s+", " ", RegexOptions.None, RegexTimeout);
@@ -244,14 +244,111 @@ internal static partial class DeedParser
             if (quadrant is "I" or "II" or "III" or "IV")
                 return new ParsedField($"{m.Groups[1].Value} {quadrant} {m.Groups[3].Value}-{m.Groups[4].Value}", OcrFieldStatus.Read, parts);
             var asRead = Regex.Replace(raw, @"\s+", " ", RegexOptions.None, RegexTimeout).Trim(' ', '.', ':', ';', ',', '_', '|', '-');
-            if (asRead.Length == 0) continue;
-            var found = new ParsedField(asRead, OcrFieldStatus.Uncertain, parts);
-            anyTail ??= found;
-            var digits = asRead.Count(char.IsAsciiDigit);
-            if (digits > bestDigits) (suggestion, bestDigits) = (found, digits); // most digits first, ties by order: a words row or a row with few digits ranks below
+            if (asRead.Length == 0) return null;
+            candidates.Add(new ParsedField(asRead, OcrFieldStatus.Uncertain, parts));
+            return null;
         }
 
-        return suggestion ?? anyTail ?? ParsedField.NotFound;
+        static bool Enough(string t) => t.Count(ThaiDigits.IsDigit) >= 8;
+        var hits = FindLabel(rows, Rawang, 1, 1).ToList();
+        var sawDigits = false;
+        foreach (var (row, k, hit) in hits)
+        {
+            var (tail, parts) = AfterLabel(row, k, hit.End, Enough, Stop);
+            sawDigits |= HasDigit(tail);
+            if (Evaluate(tail, parts) is { } read) return read;
+        }
+
+        // Only when no label read any digit on its own row: a value the reading order put on another row (see BesideLabel).
+        // Asked after every hit has been read, so a look-alike label can never out-rank the real label's own tail.
+        if (!sawDigits)
+            foreach (var (row, k, _) in hits)
+                if (BesideLabel(rows, row[k], Enough, Stop) is { } beside && Evaluate(beside.Tail, beside.Parts) is { } read)
+                    return read;
+
+        return candidates.Best;
+    }
+
+    // The rawang tails that were not a full shape: the suggestion is the one with the most digits (ties by order: a words
+    // row or a row with few digits ranks below), else the first with any text.
+    private sealed class RawangCandidates
+    {
+        private ParsedField? _suggestion, _anyTail;
+        private int _bestDigits;
+
+        public void Add(ParsedField found)
+        {
+            _anyTail ??= found;
+            var digits = found.Value!.Count(char.IsAsciiDigit);
+            if (digits <= _bestDigits) return;
+            _suggestion = found;
+            _bestDigits = digits;
+        }
+
+        public ParsedField Best => _suggestion ?? _anyTail ?? ParsedField.NotFound;
+    }
+
+    // The value split around its quadrant: the first 4 digits, whatever stands before the 4 digits that precede the dash
+    // (the quadrant as read, even glued to the first group as "74211I"), the sheet "3366-13" and the rest as read.
+    // Only an ASCII '-' is seen here: ReadRawang's value filter keeps no other dash, and a value that lost its dash that way is left as read.
+    [GeneratedRegex(@"^(\d{4})(.*?)(\d{4}-\d{1,2})(.*)$", RegexOptions.None, 1000)]
+    private static partial Regex RawangParts();
+
+    /// <summary>
+    /// The recogniser cannot spell III (see <see cref="QuadrantStrokes"/>), so the quadrant of a rawang is also counted
+    /// from the ink. <paramref name="strokes"/> is that count, or null when it cannot be trusted: then the field is
+    /// returned exactly as read, and so is one whose OCR quadrant holds a V. A count of 1-3 replaces the quadrant, written I / II / III with single spaces and the
+    /// rest of the value as read. The status stays what it was only when the OCR's own quadrant was the same count;
+    /// any disagreement (a different count, a glued or missing quadrant) makes the value a suggestion to check.
+    /// </summary>
+    internal static ParsedField ApplyQuadrantStrokes(ParsedField rawang, int? strokes)
+    {
+        if (strokes is not (>= 1 and <= 3) || rawang.Value is null) return rawang;
+        var m = RawangParts().Match(rawang.Value);
+        if (!m.Success) return rawang;
+
+        // the OCR's own count: only bars (1 l | !) make a count, anything else in the quadrant slot (V, a dot, nothing) is none
+        var read = m.Groups[2].Value.Replace(" ", "", StringComparison.Ordinal);
+        // an IV is never counted down to I. The value was filtered to digits, dashes and I/V on its way here, so a v, Ⅳ or ⅳ is
+        // already gone from it: look at the text of the lines it was read from.
+        if (QuadrantStrokes.HasV(read) || rawang.Source?.Any(l => QuadrantStrokes.HasV(l.Text)) == true) return rawang;
+        // only the quadrant slot is rewritten: anything in it but bars and dots (a digit the first group lost, as in
+        // "74216 III 3366-13", a letter), or more than 3 characters ("74211 III 3366-13", "7421 III 13366-13": a digit
+        // beside the numeral), is a value that must not be dropped, so the field stays as read. A dot does reach here: a
+        // value that is not a full rawang shape is returned as read, and a dot is kept in it ("7421 . 3366-13").
+        if (read.Length > 3 || !read.All(c => c is '1' or 'I' or 'l' or '|' or '!' or '.')) return rawang;
+        var ocr = read.Length > 0 && !read.Contains('.') ? read.Length : (int?)null;
+        var roman = new string('I', strokes.Value);
+        var status = ocr == strokes ? rawang.Status : OcrFieldStatus.Uncertain;
+        return rawang with { Value = $"{m.Groups[1].Value} {roman} {m.Groups[3].Value}{m.Groups[4].Value}", Status = status };
+    }
+
+    // The reading order can put a label and its value on different rows (a skewed scan, or a line of handwriting between
+    // them), and then the label's own row holds no value. The value is still the kept line to the right of the label at
+    // its height, whatever row it was put on. It stops at the same lines the row reading does (the next label, a line
+    // another field took). Null when those lines hold no digit.
+    private static (string Tail, List<OcrLine> Parts)? BesideLabel(
+        List<List<OcrLine>> rows, OcrLine label, Func<string, bool> hasValue, Func<OcrLine, bool> stopAt)
+    {
+        static float Top(OcrLine l) => l.Box.Min(p => p.Y);
+        static float Bottom(OcrLine l) => l.Box.Max(p => p.Y);
+        static float Left(OcrLine l) => l.Box.Min(p => p.X);
+        var height = Bottom(label) - Top(label);
+        var beside = rows.SelectMany(r => r)
+            .Where(l => l != label && l.DropReason is null && Left(l) >= label.Box.Max(p => p.X) - 0.5 * height
+                        && Math.Min(Bottom(label), Bottom(l)) - Math.Max(Top(label), Top(l)) > 0.5 * Math.Min(height, Bottom(l) - Top(l)))
+            .OrderBy(Left).ToList();
+
+        var found = new List<OcrLine> { label };
+        var text = new System.Text.StringBuilder();
+        foreach (var l in beside)
+        {
+            if (stopAt(l) || found.Count >= 3 || hasValue(text.ToString())) break;
+            text.Append(' ').Append(l.Text);
+            found.Add(l);
+        }
+
+        return HasDigit(text.ToString()) ? (text.ToString(), found) : null;
     }
 
     // "เล่ม ๒๕๕๔ หน้า ๑๕": the book number must be there for the page to count.

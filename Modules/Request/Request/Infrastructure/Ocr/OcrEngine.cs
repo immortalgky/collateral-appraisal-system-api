@@ -8,6 +8,9 @@ namespace Request.Infrastructure.Ocr;
 /// <summary>One recognised text line. Boxes are in the coordinates of <see cref="OcrPage.Image"/>.</summary>
 internal sealed record OcrLine(string Text, float Confidence, Vector2[] Box, int Row, string? DropReason = null);
 
+/// <summary>One recognised character and the pixel columns [X0, X1) of the 48 px high line image its CTC frames cover.</summary>
+internal readonly record struct CharSpan(string Ch, int X0, int X1);
+
 /// <summary>
 /// What the engine read from one page. <see cref="Image"/> is the page as it was read (turned upright
 /// and levelled if it needed it), so boxes can be cropped from it directly.
@@ -163,6 +166,19 @@ internal sealed class OcrEngine : IDisposable
     {
         var (text, conf) = Recognize([crop])[0];
         return (ThaiText.FixScripts(ThaiText.Canonical(text)), conf);
+    }
+
+    /// <summary>
+    /// Recognise one detected line box on its own and keep where each character sits. The positions are the CTC
+    /// frames (8 px of the 48 px high <c>Line</c> image each), so they are coarse: enough to find the gap between two
+    /// digit groups, not to cut a glyph.
+    /// </summary>
+    public (string Text, IReadOnlyList<CharSpan> Spans, Raster Line) ReadLineSpans(Raster page, Vector2[] box)
+    {
+        var crop = CropLine(page, box);
+        var spans = new List<CharSpan>[1];
+        var text = Recognize([crop], spans)[0].Text;
+        return (text, spans[0], LineImage(crop));
     }
 
     private sealed record PageRead(List<List<int>> Rows, List<(string Text, float Conf)> Rec, List<Vector2[]> Boxes, double Angle);
@@ -445,10 +461,10 @@ internal sealed class OcrEngine : IDisposable
     }
 
     /// <summary>Greedy CTC over batches of crops grouped by width. Crops are resized to 48 px high in colour, then greyed and flattened.</summary>
-    private List<(string Text, float Conf)> Recognize(IReadOnlyList<Raster> crops)
+    private List<(string Text, float Conf)> Recognize(IReadOnlyList<Raster> crops, List<CharSpan>[]? spans = null)
     {
         var m = _models.Value;
-        var flat = crops.Select(cr => Flatten(cr.Resize((int)Math.Ceiling(RecHeight * cr.Width / (double)Math.Max(cr.Height, 1)), RecHeight).Gray)).ToList();
+        var flat = crops.Select(LineImage).ToList();
         var ratios = flat.Select(cr => cr.Width / (double)Math.Max(cr.Height, 1)).ToList();
         var order = Enumerable.Range(0, flat.Count).OrderBy(i => ratios[i]).ToList();
         var output = new (string, float)[flat.Count];
@@ -474,14 +490,36 @@ internal sealed class OcrEngine : IDisposable
             var classes = probs.Dimensions[2];
             var flatProbs = probs.ToArray();
             for (var n = 0; n < idx.Count; n++)
-                output[idx[n]] = Ctc(flatProbs, n * t * classes, t, classes, m.Chars);
+            {
+                var frames = spans is null ? null : new List<CharSpan>();
+                output[idx[n]] = Ctc(flatProbs, n * t * classes, t, classes, m.Chars, frames);
+                if (frames is not null)
+                {
+                    var stride = width / (double)t;
+                    spans![idx[n]] = [.. frames.Select(f => new CharSpan(f.Ch, (int)(f.X0 * stride), (int)Math.Ceiling(f.X1 * stride)))];
+                }
+            }
         }
 
         return [.. output];
     }
 
-    /// <summary>Collapse repeats, drop blanks; confidence is the mean over the kept characters.</summary>
-    internal static (string Text, float Confidence) Ctc(float[] p, int offset, int steps, int classes, string[] chars)
+    /// <summary>
+    /// The crop at the recogniser's height in colour, then greyed and flattened (dark text on white), squeezed to the
+    /// recogniser's maximum width if it is wider. This is exactly the image the model sees, so the columns of
+    /// <see cref="CharSpan"/> index it directly.
+    /// </summary>
+    internal static Raster LineImage(Raster crop)
+    {
+        var flat = Flatten(crop.Resize((int)Math.Ceiling(RecHeight * crop.Width / (double)Math.Max(crop.Height, 1)), RecHeight).Gray);
+        return flat.Width > RecMaxWidth ? flat.Resize(RecMaxWidth, RecHeight) : flat;
+    }
+
+    /// <summary>
+    /// Collapse repeats, drop blanks; confidence is the mean over the kept characters. With <paramref name="spans"/>
+    /// each kept character is also added with the frames [X0, X1) it was the best class in (frame numbers, not pixels).
+    /// </summary>
+    internal static (string Text, float Confidence) Ctc(float[] p, int offset, int steps, int classes, string[] chars, List<CharSpan>? spans = null)
     {
         var sb = new System.Text.StringBuilder();
         double sum = 0;
@@ -499,9 +537,19 @@ internal sealed class OcrEngine : IDisposable
                     best = c;
                 }
 
-            if (best != prev && best != 0)
+            if (best == prev)
             {
-                if (best < chars.Length) sb.Append(chars[best]);
+                // the same character carries on: widen its span when the previous frame was in it (a blank or an unknown class never is)
+                if (spans is { Count: > 0 } && spans[^1].X1 == t) spans[^1] = spans[^1] with { X1 = t + 1 };
+            }
+            else if (best != 0)
+            {
+                if (best < chars.Length)
+                {
+                    sb.Append(chars[best]);
+                    spans?.Add(new CharSpan(chars[best], t, t + 1));
+                }
+
                 sum += conf;
                 n++;
             }
