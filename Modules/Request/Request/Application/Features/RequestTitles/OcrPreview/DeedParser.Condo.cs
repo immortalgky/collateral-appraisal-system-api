@@ -79,7 +79,7 @@ internal static partial class DeedParser
     private static ParsedField CondoToken(string tail, List<OcrLine> parts, bool nameLike = false)
     {
         var text = tail.Trim(' ', '.', ':', ',', ';', '_', '|', '-', '\'', '"');
-        if (nameLike) return text.Length >= 2 ? new ParsedField(Regex.Replace(text, @"\s+", " "), OcrFieldStatus.Uncertain, parts) : ParsedField.NotFound;
+        if (nameLike) return text.Length >= 2 ? new ParsedField(Regex.Replace(text, @"\s+", " ", RegexOptions.None, RegexTimeout), OcrFieldStatus.Uncertain, parts) : ParsedField.NotFound;
 
         // The first word is the value when it has the shape of a number (digits and "/"): Read. Otherwise the whole trimmed
         // text after the label, as read, is a suggestion; only an empty tail is no value.
@@ -87,7 +87,7 @@ internal static partial class DeedParser
         if (token is null) return ParsedField.NotFound;
         var value = ThaiDigits.ToArabic(token).Trim('.', ',', ':', ';');
         if (value.Length > 0 && SlashedNumber().IsMatch(value)) return new ParsedField(value, OcrFieldStatus.Read, parts);
-        var asRead = Regex.Replace(ThaiDigits.ToArabic(text), @"\s+", " ").Trim();
+        var asRead = Regex.Replace(ThaiDigits.ToArabic(text), @"\s+", " ", RegexOptions.None, RegexTimeout).Trim();
         return asRead.Length == 0 ? ParsedField.NotFound : new ParsedField(asRead, OcrFieldStatus.Uncertain, parts);
     }
 
@@ -147,7 +147,7 @@ internal static partial class DeedParser
         {
             if (LabelAtStart(row[k].Text, CondoArea, 2) is not var (end, _)) continue;
             var (tail, parts) = AfterLabel(row, k, end, HasDigit);
-            var m = Regex.Match(ThaiDigits.ToArabic(tail), @"^[^\d]{0,3}(\d+(?:\.\d+)?)(.*)$");
+            var m = Regex.Match(ThaiDigits.ToArabic(tail), @"^[^\d]{0,3}(\d+(?:\.\d+)?)(.*)$", RegexOptions.None, RegexTimeout);
             if (!m.Success) continue;
             var unit = FuzzyText.Find(m.Groups[2].Value, "ตารางเมตร", 2, 3) is not null;
             return new ParsedField(m.Groups[1].Value, unit ? OcrFieldStatus.Read : OcrFieldStatus.Uncertain, parts);
@@ -188,7 +188,7 @@ internal static partial class DeedParser
             }
 
             var numbers = texts.OrderBy(t => t.Row).ThenBy(t => t.X)
-                .SelectMany(t => Regex.Matches(ThaiDigits.ToArabic(t.Text), @"\d+").Select(m => m.Value)).ToList();
+                .SelectMany(t => Regex.Matches(ThaiDigits.ToArabic(t.Text), @"\d+", RegexOptions.None, RegexTimeout).Select(m => m.Value)).ToList();
             if (numbers.Count == 0) continue;
             foreach (var l in found) claimed.Add(l);
             // one source and no way to cross-check it: a suggestion with its crop

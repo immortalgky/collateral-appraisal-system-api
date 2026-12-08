@@ -43,6 +43,9 @@ internal sealed record ParsedDeed(
 /// </summary>
 internal static partial class DeedParser
 {
+    // Sonar S6444: every static Regex call below passes this timeout.
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
     /// <summary>
     /// Lines starting this far right (share of page width) are the sidebar for the PARENT deed ("แยกจากโฉนด": its
     /// เล่ม/หน้า/หน้าสำรวจ), not this deed. The sidebar starts at 84-87 % on the scans seen; the real right-hand
@@ -230,9 +233,9 @@ internal static partial class DeedParser
             var (tail, parts) = AfterLabel(row, k, hit.End, t => t.Count(ThaiDigits.IsDigit) >= 8, Stop);
             var raw = ThaiDigits.ToArabic(tail);
             var value = Regex.Replace(new string(raw.Select(c => c is '.' or ';' or ':' ? ' ' : c)
-                .Where(c => c is (>= '0' and <= '9') or '-' or ',' or ' ' or 'I' or 'l' or '|' or '!' or 'V').ToArray()).Trim(), @"\s+", " ");
-            value = Regex.Replace(value, @"(?<!\d),|,(?!\d)", " ").Trim(); // a comma only stays between two digits ("37,4")
-            value = Regex.Replace(value, @"\s+", " ");
+                .Where(c => c is (>= '0' and <= '9') or '-' or ',' or ' ' or 'I' or 'l' or '|' or '!' or 'V').ToArray()).Trim(), @"\s+", " ", RegexOptions.None, RegexTimeout);
+            value = Regex.Replace(value, @"(?<!\d),|,(?!\d)", " ", RegexOptions.None, RegexTimeout).Trim(); // a comma only stays between two digits ("37,4")
+            value = Regex.Replace(value, @"\s+", " ", RegexOptions.None, RegexTimeout);
 
             // The shape can only upgrade a value to Read. Anything else is the text after the label as it was read (up to the
             // next label or a line another field took), for the user to check; only an empty tail is no value.
@@ -240,7 +243,7 @@ internal static partial class DeedParser
             var quadrant = m.Success ? m.Groups[2].Value.Replace('1', 'I').Replace('l', 'I').Replace('|', 'I').Replace('!', 'I') : "";
             if (quadrant is "I" or "II" or "III" or "IV")
                 return new ParsedField($"{m.Groups[1].Value} {quadrant} {m.Groups[3].Value}-{m.Groups[4].Value}", OcrFieldStatus.Read, parts);
-            var asRead = Regex.Replace(raw, @"\s+", " ").Trim(' ', '.', ':', ';', ',', '_', '|', '-');
+            var asRead = Regex.Replace(raw, @"\s+", " ", RegexOptions.None, RegexTimeout).Trim(' ', '.', ':', ';', ',', '_', '|', '-');
             if (asRead.Length == 0) continue;
             var found = new ParsedField(asRead, OcrFieldStatus.Uncertain, parts);
             anyTail ??= found;
@@ -416,11 +419,11 @@ internal static partial class DeedParser
         foreach (var line in lines)
         {
             var text = ThaiDigits.ToArabic(line.Text);
-            var wa = Regex.Match(text, @"(\d+(?:\.\d+)?)\s*ตารางวา");
+            var wa = Regex.Match(text, @"(\d+(?:\.\d+)?)\s*ตารางวา", RegexOptions.None, RegexTimeout);
             if (!wa.Success) continue;
 
-            var rai = Regex.Match(text, @"(\d{1,5})\s*ไร่");
-            var ngan = Regex.Match(text, @"(\d)\s*งาน");
+            var rai = Regex.Match(text, @"(\d{1,5})\s*ไร่", RegexOptions.None, RegexTimeout);
+            var ngan = Regex.Match(text, @"(\d)\s*งาน", RegexOptions.None, RegexTimeout);
             ParsedField Of(Match m) => m.Success ? new(m.Groups[1].Value, OcrFieldStatus.Uncertain, [line]) : ParsedField.NotFound;
             return (Of(rai), Of(ngan), new(wa.Groups[1].Value, OcrFieldStatus.Uncertain, [line])); // as read: no range check, no reformatting
         }
@@ -566,7 +569,7 @@ internal static partial class DeedParser
     private static string CleanName(string s)
     {
         var kept = new string(s.Where(c => c is (>= 'ก' and <= '๎') or ' ').ToArray());
-        return Regex.Replace(kept, @"\s+", " ").Trim();
+        return Regex.Replace(kept, @"\s+", " ", RegexOptions.None, RegexTimeout).Trim();
     }
 
     // ── Title number ──────────────────────────────────────────────────────────
