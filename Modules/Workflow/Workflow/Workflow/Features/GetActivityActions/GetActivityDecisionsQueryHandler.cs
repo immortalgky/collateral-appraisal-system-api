@@ -1,38 +1,47 @@
 using Workflow.Workflow.Engine.Expression;
-using Workflow.Workflow.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Workflow.Data;
 
 namespace Workflow.Workflow.Features.GetActivityActions;
 
 public class GetActivityActionsQueryHandler
     : IRequestHandler<GetActivityActionsQuery, GetActivityActionsResponse>
 {
-    private readonly IWorkflowInstanceRepository _instanceRepository;
+    private readonly WorkflowDbContext _dbContext;
     private readonly IExpressionEvaluator _expressionEvaluator;
 
     public GetActivityActionsQueryHandler(
-        IWorkflowInstanceRepository instanceRepository,
+        WorkflowDbContext dbContext,
         IExpressionEvaluator expressionEvaluator)
     {
-        _instanceRepository = instanceRepository;
+        _dbContext = dbContext;
         _expressionEvaluator = expressionEvaluator;
     }
 
     public async Task<GetActivityActionsResponse> Handle(
         GetActivityActionsQuery request, CancellationToken cancellationToken)
     {
-        var instance = await _instanceRepository.GetByIdAsync(request.WorkflowInstanceId, cancellationToken)
+        // Only the two columns this read needs, untracked.
+        var instance = await _dbContext.WorkflowInstances.AsNoTracking()
+                           .Where(i => i.Id == request.WorkflowInstanceId)
+                           .Select(i => new { i.WorkflowDefinitionVersionId, i.Variables })
+                           .FirstOrDefaultAsync(cancellationToken)
                        ?? throw new InvalidOperationException(
                            $"Workflow instance {request.WorkflowInstanceId} not found");
 
-        var definition = instance.WorkflowDefinition;
-        if (definition is null || string.IsNullOrEmpty(definition.JsonDefinition))
+        // The version pinned on the instance, never the header row (see GetActivityFormSchemaQueryHandler).
+        var jsonSchema = await _dbContext.WorkflowDefinitionVersions.AsNoTracking()
+            .Where(v => v.Id == instance.WorkflowDefinitionVersionId)
+            .Select(v => v.JsonSchema)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (string.IsNullOrEmpty(jsonSchema))
             return new GetActivityActionsResponse
             {
                 ActivityId = request.ActivityId,
                 ActivityName = request.ActivityId
             };
 
-        using var doc = JsonDocument.Parse(definition.JsonDefinition);
+        using var doc = JsonDocument.Parse(jsonSchema);
         var root = doc.RootElement;
 
         var activity = FindActivity(root, request.ActivityId);

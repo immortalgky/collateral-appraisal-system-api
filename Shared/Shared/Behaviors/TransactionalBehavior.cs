@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Shared.CQRS;
 using Shared.Data;
+using Shared.Exceptions;
 
 namespace Shared.Behaviors;
 
@@ -66,7 +67,7 @@ public class TransactionalBehavior<TRequest, TResponse>(
             }
             catch (Exception e)
             {
-                logger.LogError(e,
+                logger.Log(e is ConflictException ? LogLevel.Warning : LogLevel.Error, e,
                     "[TRANSACTION] Rolling back transaction for command {Command} due to error: {Error}",
                     typeof(TRequest).Name, e.Message);
                 try

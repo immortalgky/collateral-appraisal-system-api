@@ -66,7 +66,7 @@ public class JoinActivity : WorkflowActivityBase
         // Add cleanup variables to output data
         outputData[forkContextKey] = null!; // Clean up fork context
         outputData[branchResultsKey] = null!; // Clean up branch results
-        outputData["lastJoinResult"] = outputData;
+        outputData["lastJoinResult"] = new Dictionary<string, object>(outputData); // a copy: the map itself would be a cycle, and Variables is serialised to JSON
 
         return ActivityResult.Success(outputData);
     }

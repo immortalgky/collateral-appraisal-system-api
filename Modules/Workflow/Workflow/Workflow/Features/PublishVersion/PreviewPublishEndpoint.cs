@@ -31,6 +31,7 @@ public class PreviewPublishEndpoint : ICarterModule
 
                     return result is null ? Results.NotFound() : Results.Ok(result);
                 })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("PreviewPublishVersion")
             .WithTags("Workflows");
     }
@@ -42,20 +43,20 @@ public record PreviewPublishQuery(Guid DefinitionId, Guid VersionId)
 public class PreviewPublishQueryHandler : IRequestHandler<PreviewPublishQuery, PublishImpactReport?>
 {
     private readonly IWorkflowDefinitionVersionRepository _versionRepository;
-    private readonly IWorkflowInstanceRepository _instanceRepository;
+    private readonly IInstanceImpactReader _impactReader;
     private readonly IWorkflowPersistenceService _persistenceService;
     private readonly IWorkflowSchemaDiffer _differ;
     private readonly IInstanceImpactAnalyzer _analyzer;
 
     public PreviewPublishQueryHandler(
         IWorkflowDefinitionVersionRepository versionRepository,
-        IWorkflowInstanceRepository instanceRepository,
+        IInstanceImpactReader impactReader,
         IWorkflowPersistenceService persistenceService,
         IWorkflowSchemaDiffer differ,
         IInstanceImpactAnalyzer analyzer)
     {
         _versionRepository = versionRepository;
-        _instanceRepository = instanceRepository;
+        _impactReader = impactReader;
         _persistenceService = persistenceService;
         _differ = differ;
         _analyzer = analyzer;
@@ -91,9 +92,12 @@ public class PreviewPublishQueryHandler : IRequestHandler<PreviewPublishQuery, P
 
         var changes = _differ.Diff(oldSchema, draftSchema);
 
-        var runningInstances =
-            await _instanceRepository.ListRunningByVersionIdAsync(currentPublished.Id, cancellationToken);
+        var counts = await _impactReader.CountActiveByActivityAsync(currentPublished.Id, cancellationToken);
+        var sample = await _impactReader.ListFirstActiveAsync(currentPublished.Id, InstanceImpactAnalyzer.SampleLimit, cancellationToken);
 
-        return _analyzer.Analyze(runningInstances, oldSchema, draftSchema, changes);
+        return _analyzer.Analyze(counts, sample, oldSchema, draftSchema, changes) with
+        {
+            PreviousPublishedVersionId = currentPublished.Id
+        };
     }
 }

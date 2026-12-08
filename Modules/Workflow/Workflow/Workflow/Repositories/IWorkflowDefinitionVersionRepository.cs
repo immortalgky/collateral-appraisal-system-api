@@ -64,7 +64,7 @@ public interface IWorkflowDefinitionVersionRepository
     Task<WorkflowDefinitionVersion?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Deletes a version (only if not published)
+    /// Deletes a version (only while it is still a Draft; any other status may be pinned by instances)
     /// </summary>
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 

@@ -559,7 +559,12 @@ public class WorkflowPersistenceService : IWorkflowPersistenceService
             var workflowSchema = JsonSerializer.Deserialize<WorkflowSchema>(jsonDefinition, jsonOptions);
 
             // Additional validation
-            if (workflowSchema != null) ValidateWorkflowSchemaStructure(workflowSchema);
+            if (workflowSchema != null)
+            {
+                var structuralErrors = GetStructuralErrors(workflowSchema);
+                if (structuralErrors.Count > 0)
+                    throw new InvalidOperationException(structuralErrors[0]);
+            }
 
             return workflowSchema;
         }
@@ -582,24 +587,31 @@ public class WorkflowPersistenceService : IWorkflowPersistenceService
             TimeSpan.FromSeconds(1));
 
     /// <summary>
-    /// Validates workflow schema structure for security and correctness
+    /// Structural checks a schema must pass before the runtime will load it at all: name, at least one
+    /// activity, size caps, unique and safe activity ids. Shared with the builder-side validator
+    /// (WorkflowEngine.ValidateWorkflowDefinitionAsync) so a draft that saves also loads.
     /// </summary>
-    private static void ValidateWorkflowSchemaStructure(WorkflowSchema workflowSchema)
+    internal static IReadOnlyList<string> GetStructuralErrors(WorkflowSchema workflowSchema)
     {
+        var errors = new List<string>();
+
         if (string.IsNullOrWhiteSpace(workflowSchema.Name))
-            throw new InvalidOperationException("Workflow schema must have a valid name");
+            errors.Add("Workflow schema must have a valid name");
 
         if (workflowSchema.Activities == null || !workflowSchema.Activities.Any())
-            throw new InvalidOperationException("Workflow schema must have at least one activity");
+        {
+            errors.Add("Workflow schema must have at least one activity");
+            return errors;
+        }
 
         // Validate activity count to prevent resource exhaustion
         if (workflowSchema.Activities.Count > WorkflowEngineConstants.MaxActivitiesPerWorkflow)
-            throw new InvalidOperationException(
+            errors.Add(
                 $"Workflow schema exceeds maximum activity limit of {WorkflowEngineConstants.MaxActivitiesPerWorkflow}");
 
         // Validate transitions count
         if (workflowSchema.Transitions?.Count > WorkflowEngineConstants.MaxTransitionsPerWorkflow)
-            throw new InvalidOperationException(
+            errors.Add(
                 $"Workflow schema exceeds maximum transition limit of {WorkflowEngineConstants.MaxTransitionsPerWorkflow}");
 
         // Validate activity IDs are unique and safe
@@ -607,14 +619,19 @@ public class WorkflowPersistenceService : IWorkflowPersistenceService
         foreach (var activity in workflowSchema.Activities)
         {
             if (string.IsNullOrWhiteSpace(activity.Id))
-                throw new InvalidOperationException("All activities must have valid IDs");
+            {
+                errors.Add("All activities must have valid IDs");
+                continue;
+            }
 
             if (!activityIds.Add(activity.Id))
-                throw new InvalidOperationException($"Duplicate activity ID found: {activity.Id}");
+                errors.Add($"Duplicate activity ID found: {activity.Id}");
 
             // Validate activity ID format (alphanumeric, underscore, hyphen only)
             if (!_activityIdPattern.IsMatch(activity.Id))
-                throw new InvalidOperationException($"Activity ID contains invalid characters: {activity.Id}");
+                errors.Add($"Activity ID contains invalid characters: {activity.Id}");
         }
+
+        return errors;
     }
 }

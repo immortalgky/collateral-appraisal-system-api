@@ -94,45 +94,6 @@ public class FlowControlManager : IFlowControlManager
             .OrderBy(t => t.Type == TransitionType.Normal ? 1 : 0); // Prioritize conditional transitions
     }
 
-    public bool ValidateWorkflowTransitions(WorkflowSchema workflowSchema)
-    {
-        try
-        {
-            foreach (var transition in workflowSchema.Transitions)
-            {
-                var fromActivity = workflowSchema.Activities.FirstOrDefault(a => a.Id == transition.From);
-                var toActivity = workflowSchema.Activities.FirstOrDefault(a => a.Id == transition.To);
-
-                if (fromActivity == null)
-                {
-                    _logger.LogWarning("Transition references unknown source activity: {ActivityId}", transition.From);
-                    return false;
-                }
-
-                if (toActivity == null)
-                {
-                    _logger.LogWarning("Transition references unknown target activity: {ActivityId}", transition.To);
-                    return false;
-                }
-
-                // Validate conditional transitions have proper conditions
-                if (transition.Type == TransitionType.Conditional && string.IsNullOrEmpty(transition.Condition))
-                {
-                    _logger.LogWarning("Conditional transition from {From} to {To} has no condition", 
-                        transition.From, transition.To);
-                    return false;
-                }
-            }
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error validating workflow transitions");
-            return false;
-        }
-    }
-
     public ActivityDefinition GetStartActivity(WorkflowSchema workflowSchema)
     {
         if (workflowSchema?.Activities == null || !workflowSchema.Activities.Any())
@@ -140,8 +101,8 @@ public class FlowControlManager : IFlowControlManager
             throw new InvalidOperationException("Workflow schema has no activities");
         }
 
-        // Find explicit start activity
-        var startActivity = workflowSchema.Activities.FirstOrDefault(a => a.IsStartActivity);
+        // isStartActivity flag, else the single StartActivity-typed node (same rule as validator + migration)
+        var startActivity = workflowSchema.FindStartActivity();
         if (startActivity != null)
         {
             return startActivity;

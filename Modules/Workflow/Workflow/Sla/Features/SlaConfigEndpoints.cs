@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Workflow.Data;
 using Workflow.Sla.Models;
 using Workflow.Sla.Services;
+using Workflow.Workflow.Models;
 
 namespace Workflow.Sla.Features;
 
@@ -82,7 +83,8 @@ public class SlaConfigEndpoints : ICarterModule
             umbrellaPolicy is not null && IsExactCell(umbrellaPolicy));
 
         // Load workflow transitions needed for graph-walk member resolution.
-        // Collect distinct WorkflowDefinitionIds from Stage policies and load their JsonDefinitions.
+        // Collect distinct WorkflowDefinitionIds from Stage policies and load the schema of each one's
+        // current Published version (what the engine runs for new instances — never the header row).
         var stagePolicyDefinitionIds = policies
             .Where(p => p.Scope == SlaPolicyScope.Stage && p.WorkflowDefinitionId.HasValue)
             .Select(p => p.WorkflowDefinitionId!.Value)
@@ -94,16 +96,33 @@ public class SlaConfigEndpoints : ICarterModule
 
         if (stagePolicyDefinitionIds.Count > 0)
         {
-            var definitions = await db.WorkflowDefinitions
+            var publishedVersions = await db.WorkflowDefinitionVersions
                 .AsNoTracking()
-                .Where(d => stagePolicyDefinitionIds.Contains(d.Id))
-                .Select(d => new { d.Id, d.JsonDefinition })
+                .Where(v => stagePolicyDefinitionIds.Contains(v.DefinitionId) && v.Status == VersionStatus.Published)
+                .Select(v => new { v.Id, v.DefinitionId, v.Version, v.JsonSchema })
                 .ToListAsync();
 
-            foreach (var def in definitions)
+            foreach (var current in publishedVersions.GroupBy(v => v.DefinitionId)
+                         .Select(g => g.OrderByDescending(v => v.Version).First()))
             {
-                transitionsByDefinitionId[def.Id] =
-                    WorkflowGraphHelper.GetOrParseTransitions(def.Id, def.JsonDefinition);
+                // Cache keyed by version id so a publish does not serve a stale graph.
+                transitionsByDefinitionId[current.DefinitionId] =
+                    WorkflowGraphHelper.GetOrParseTransitions(current.Id, current.JsonSchema);
+            }
+
+            // Definitions with no Published version fall back to the header JSON, as before.
+            var withoutPublished = stagePolicyDefinitionIds.Where(id => !transitionsByDefinitionId.ContainsKey(id)).ToList();
+            if (withoutPublished.Count > 0)
+            {
+                var headers = await db.WorkflowDefinitions
+                    .AsNoTracking()
+                    .Where(d => withoutPublished.Contains(d.Id))
+                    .Select(d => new { d.Id, d.JsonDefinition })
+                    .ToListAsync();
+
+                foreach (var header in headers)
+                    transitionsByDefinitionId[header.Id] =
+                        WorkflowGraphHelper.GetOrParseTransitions(header.Id, header.JsonDefinition);
             }
         }
 

@@ -4,6 +4,8 @@ using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Shared.Identity;
+using Workflow.Workflow.Schema;
 using Workflow.Workflow.Services;
 using Workflow.Workflow.Versioning;
 using Workflow.Workflow.Versioning.SchemaDiffing;
@@ -20,13 +22,14 @@ public class PublishVersionEndpoint : ICarterModule
                 Guid versionId,
                 PublishVersionRequest request,
                 ISender sender,
+                ICurrentUserService currentUser,
                 CancellationToken cancellationToken) =>
             {
                 var command = new PublishVersionCommand
                 {
                     DefinitionId = definitionId,
                     VersionId = versionId,
-                    PublishedBy = request.PublishedBy,
+                    PublishedBy = currentUser.UserCode ?? "system",
                     ConfirmedBreakingChangeHash = request.ConfirmedBreakingChangeHash
                 };
 
@@ -40,10 +43,13 @@ public class PublishVersionEndpoint : ICarterModule
                     });
 
                 if (!result.IsSuccess)
-                    return Results.BadRequest(new { error = result.ErrorMessage });
+                    return result.ValidationErrors.Count > 0
+                        ? Results.UnprocessableEntity(result)
+                        : Results.BadRequest(new { error = result.ErrorMessage });
 
                 return Results.Ok(result);
             })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("PublishVersion")
             .WithTags("Workflows");
     }
@@ -51,7 +57,6 @@ public class PublishVersionEndpoint : ICarterModule
 
 public record PublishVersionRequest
 {
-    public string PublishedBy { get; init; } = default!;
     public string? ConfirmedBreakingChangeHash { get; init; }
 }
 
@@ -69,33 +74,46 @@ public record PublishVersionResponse
     public bool IsHashMismatch { get; init; }
     public int Version { get; init; }
     public Guid VersionId { get; init; }
+
+    /// <summary>The version that was Published before this call and is now Deprecated; null on a first publish.
+    /// Its in-flight instances are the ones to migrate (GET …/instances?versionId=).</summary>
+    public Guid? PreviousPublishedVersionId { get; init; }
     public string? ErrorMessage { get; init; }
     public PublishImpactReport? ImpactReport { get; init; }
+
+    /// <summary>Non-empty when publish was refused because the draft does not validate (HTTP 422).</summary>
+    public List<WorkflowValidationError> ValidationErrors { get; init; } = new();
 }
 
 public class PublishVersionCommandHandler : IRequestHandler<PublishVersionCommand, PublishVersionResponse>
 {
     private readonly IWorkflowDefinitionRepository _definitionRepository;
     private readonly IWorkflowDefinitionVersionRepository _versionRepository;
-    private readonly IWorkflowInstanceRepository _instanceRepository;
+    private readonly IInstanceImpactReader _impactReader;
     private readonly IWorkflowPersistenceService _persistenceService;
     private readonly IWorkflowSchemaDiffer _differ;
     private readonly IInstanceImpactAnalyzer _analyzer;
+    private readonly IWorkflowService _workflowService;
+    private readonly IActivityNameLock _activityNameLock;
 
     public PublishVersionCommandHandler(
         IWorkflowDefinitionRepository definitionRepository,
         IWorkflowDefinitionVersionRepository versionRepository,
-        IWorkflowInstanceRepository instanceRepository,
+        IInstanceImpactReader impactReader,
         IWorkflowPersistenceService persistenceService,
         IWorkflowSchemaDiffer differ,
-        IInstanceImpactAnalyzer analyzer)
+        IInstanceImpactAnalyzer analyzer,
+        IWorkflowService workflowService,
+        IActivityNameLock activityNameLock)
     {
+        _activityNameLock = activityNameLock;
         _definitionRepository = definitionRepository;
         _versionRepository = versionRepository;
-        _instanceRepository = instanceRepository;
+        _impactReader = impactReader;
         _persistenceService = persistenceService;
         _differ = differ;
         _analyzer = analyzer;
+        _workflowService = workflowService;
     }
 
     public async Task<PublishVersionResponse> Handle(PublishVersionCommand request,
@@ -108,6 +126,18 @@ public class PublishVersionCommandHandler : IRequestHandler<PublishVersionComman
         var draftSchema = await _persistenceService.GetSchemaByVersionIdAsync(version.Id, cancellationToken);
         if (draftSchema is null)
             return new PublishVersionResponse { IsSuccess = false, ErrorMessage = "Draft schema could not be loaded" };
+
+        // Drafts may be saved with problems; publishing is the gate where every one of them must be fixed.
+        var validation = await _workflowService.ValidateWorkflowDefinitionAsync(draftSchema, cancellationToken);
+        validation.Errors.AddRange(ActivityNameLock.Violations(draftSchema,
+            await _activityNameLock.GetLockedNamesAsync(request.DefinitionId, cancellationToken)));
+        if (!validation.IsValid)
+            return new PublishVersionResponse
+            {
+                IsSuccess = false,
+                ErrorMessage = $"Workflow schema has {validation.Errors.Count} validation problem(s); fix them before publishing",
+                ValidationErrors = validation.Errors
+            };
 
         // Resolve the currently Published version BEFORE we mutate state — needed for both the diff
         // and (later) to deprecate it.
@@ -128,12 +158,16 @@ public class PublishVersionCommandHandler : IRequestHandler<PublishVersionComman
                 };
 
             changes = _differ.Diff(oldSchema, draftSchema);
-            var running =
-                await _instanceRepository.ListRunningByVersionIdAsync(priorPublished.Id, cancellationToken);
-            impactReport = _analyzer.Analyze(running, oldSchema, draftSchema, changes);
+            var counts = await _impactReader.CountActiveByActivityAsync(priorPublished.Id, cancellationToken);
+            var sample = await _impactReader.ListFirstActiveAsync(priorPublished.Id, InstanceImpactAnalyzer.SampleLimit, cancellationToken);
+            impactReport = _analyzer.Analyze(counts, sample, oldSchema, draftSchema, changes) with
+            {
+                PreviousPublishedVersionId = priorPublished.Id
+            };
 
-            // Concurrency gate — the operator must have confirmed the current hash.
-            if (!string.Equals(impactReport.BreakingChangeHash, request.ConfirmedBreakingChangeHash,
+            // Concurrency gate — the operator must have confirmed the current hash. "No breaking change" is
+            // the empty hash on the report and null/absent on the wire; they mean the same thing.
+            if (!string.Equals(impactReport.BreakingChangeHash ?? "", request.ConfirmedBreakingChangeHash ?? "",
                     StringComparison.Ordinal))
             {
                 return new PublishVersionResponse
@@ -171,13 +205,14 @@ public class PublishVersionCommandHandler : IRequestHandler<PublishVersionComman
             }
         }
 
-        // Sync to WorkflowDefinition for legacy lookups (no longer the engine's schema source).
+        // Sync to WorkflowDefinition for legacy lookups. The header JsonDefinition is NOT the runtime's
+        // schema source: the engine and every per-instance reader resolve the version pinned on the
+        // instance (WorkflowDefinitionVersions.JsonSchema). Nothing at runtime may read this column.
         var definition = await _definitionRepository.GetByIdAsync(request.DefinitionId, cancellationToken);
         if (definition is null)
             return new PublishVersionResponse { IsSuccess = false, ErrorMessage = "Workflow definition not found" };
 
         definition.UpdateDefinition(
-            name: version.Name,
             description: version.Description,
             jsonDefinition: version.JsonSchema,
             category: version.Category,
@@ -190,6 +225,7 @@ public class PublishVersionCommandHandler : IRequestHandler<PublishVersionComman
             IsSuccess = true,
             Version = version.Version,
             VersionId = version.Id,
+            PreviousPublishedVersionId = priorPublished is not null && priorPublished.Id != version.Id ? priorPublished.Id : null,
             ImpactReport = impactReport
         };
     }

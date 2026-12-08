@@ -66,9 +66,10 @@ public interface IWorkflowEngine
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// VALIDATION: Validates workflow definition structure and activities
+    /// VALIDATION: Validates workflow definition structure, graph, transitions and activities.
+    /// Collects every problem instead of stopping at the first.
     /// </summary>
-    Task<bool> ValidateWorkflowDefinitionAsync(
+    Task<WorkflowValidationResult> ValidateWorkflowDefinitionAsync(
         WorkflowSchema workflowSchema,
         CancellationToken cancellationToken = default);
 }

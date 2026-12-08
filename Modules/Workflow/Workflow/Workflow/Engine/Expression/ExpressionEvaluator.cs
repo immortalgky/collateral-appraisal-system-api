@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using Workflow.Workflow.Config;
 
 namespace Workflow.Workflow.Engine.Expression;
@@ -14,6 +15,14 @@ public class ExpressionEvaluator : IExpressionEvaluator
         "==", "!=", ">", ">=", "<", "<=", "&&", "||", "!", "contains", "+", "-", "*", "/", "%"
     };
     
+    // Identifiers that must never appear in a condition. Matched as whole identifiers (\b), not as
+    // substrings: a variable named documentCount or processType is legitimate, document.cookie and
+    // eval( are not. Compiled with a match timeout (ReDoS hardening — S6444).
+    private static readonly Regex ProhibitedIdentifier = new(
+        @"\b(eval|function|constructor|prototype|__proto__|import|require|process|global|this|window|document|script|alert)\b",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
+
     // Maximum expression complexity to prevent DoS - values moved to WorkflowEngineConstants
     private static readonly int MaxExpressionLength = WorkflowEngineConstants.MaxExpressionLength;
     private static readonly int MaxTokenCount = WorkflowEngineConstants.MaxExpressionTokenCount;
@@ -136,20 +145,11 @@ public class ExpressionEvaluator : IExpressionEvaluator
             throw new ExpressionParseException($"Expression exceeds maximum length of {MaxExpressionLength} characters");
         }
 
-        // Check for suspicious patterns that could indicate injection attempts
-        var suspiciousPatterns = new[]
+        // Check for suspicious identifiers that could indicate injection attempts
+        var prohibited = ProhibitedIdentifier.Match(expression);
+        if (prohibited.Success)
         {
-            "eval", "function", "constructor", "prototype", "__proto__", "import", "require",
-            "process", "global", "this", "window", "document", "script", "alert"
-        };
-
-        var lowerExpression = expression.ToLowerInvariant();
-        foreach (var pattern in suspiciousPatterns)
-        {
-            if (lowerExpression.Contains(pattern))
-            {
-                throw new ExpressionParseException($"Expression contains prohibited keyword: {pattern}");
-            }
+            throw new ExpressionParseException($"Expression contains prohibited keyword: {prohibited.Value.ToLowerInvariant()}");
         }
 
         // Validate parentheses are balanced

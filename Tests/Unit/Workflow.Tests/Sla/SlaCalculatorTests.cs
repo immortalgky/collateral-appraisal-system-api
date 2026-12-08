@@ -382,6 +382,47 @@ public class SlaCalculatorTests : IDisposable
         result.DueAt.Should().Be(assignedAt.AddHours(10));
     }
 
+    /// <summary>
+    /// A stage window with no explicit middle list walks the definition's graph. With NO Published version
+    /// the header JSON must still be walked (the previous behaviour), not shrink the span to the start key.
+    /// </summary>
+    [Fact]
+    public async Task ResolveGoverningStage_GraphWalk_FallsBackToTheHeaderJson_WhenNothingIsPublished()
+    {
+        var header = global::Workflow.Workflow.Models.WorkflowDefinition.Create("wf", "d",
+            """{ "transitions": [ { "from": "A", "to": "B" }, { "from": "B", "to": "C" } ] }""", "c", "tester");
+        _db.WorkflowDefinitions.Add(header);
+        _db.SlaPolicies.Add(SlaPolicy.Create("*", 10, false, 100, workflowDefinitionId: header.Id,
+            scope: SlaPolicyScope.Stage, startActivityKey: "A", endActivityKey: "C", anchorType: SlaAnchorType.Assignment));
+        await _db.SaveChangesAsync();
+
+        var result = await _calculator.ResolveGoverningStageDueAtAsync("B", header.Id, null, null, null,
+            new DateTime(2026, 6, 1, 9, 0, 0), correlationId: Guid.NewGuid(), appointmentDate: null);
+
+        result.Should().NotBeNull("B lies on A -> B -> C in the header graph");
+    }
+
+    /// <summary>With a Published version, ITS schema (not a stale header) defines the span.</summary>
+    [Fact]
+    public async Task ResolveGoverningStage_GraphWalk_UsesThePublishedVersionWhenThereIsOne()
+    {
+        var header = global::Workflow.Workflow.Models.WorkflowDefinition.Create("wf", "d",
+            """{ "transitions": [ { "from": "A", "to": "C" } ] }""", "c", "tester");
+        var version = global::Workflow.Workflow.Models.WorkflowDefinitionVersion.Create(header.Id, 1, "wf", "d",
+            """{ "transitions": [ { "from": "A", "to": "B" }, { "from": "B", "to": "C" } ] }""", "c", "tester");
+        version.Publish("tester");
+        _db.WorkflowDefinitions.Add(header);
+        _db.WorkflowDefinitionVersions.Add(version);
+        _db.SlaPolicies.Add(SlaPolicy.Create("*", 10, false, 100, workflowDefinitionId: header.Id,
+            scope: SlaPolicyScope.Stage, startActivityKey: "A", endActivityKey: "C", anchorType: SlaAnchorType.Assignment));
+        await _db.SaveChangesAsync();
+
+        var result = await _calculator.ResolveGoverningStageDueAtAsync("B", header.Id, null, null, null,
+            new DateTime(2026, 6, 1, 9, 0, 0), correlationId: Guid.NewGuid(), appointmentDate: null);
+
+        result.Should().NotBeNull("the published schema routes A -> B -> C; the header would not contain B");
+    }
+
     /// <summary>An activity in no window returns null — its per-activity clock stands.</summary>
     [Fact]
     public async Task ResolveGoverningStage_NonMemberActivity_ReturnsNull()

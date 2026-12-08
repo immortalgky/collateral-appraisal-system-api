@@ -26,6 +26,7 @@ public class GetWorkflowDefinitionsEndpoint : ICarterModule
             var result = await sender.Send(query, cancellationToken);
             return Results.Ok(result);
         })
+        .RequireAuthorization(WorkflowBuilderPolicy.Manage)
         .WithName("GetWorkflowDefinitions")
         .WithTags("Workflows");
     }

@@ -542,6 +542,9 @@ public static class AuthModule
             .AddScopePolicy("ClsWriteDocument", "document.write")
             .AddScopePolicy("Integration", "integration")
             .AddUserPermissionPolicy("workflow.admin", "WORKFLOW_ADMIN")
+            // Workflow builder (definitions/versions/publish/migrate/activity catalog). Same permission
+            // code that gates the builder menu entries; see Workflow.Workflow.Features.WorkflowBuilderPolicy.
+            .AddUserPermissionPolicy("workflow-builder.manage", "WORKFLOW_MANAGE")
             .AddUserPermissionPolicy("WebhookDeliveriesView", "WEBHOOK_DELIVERIES_VIEW")
             .AddUserPermissionPolicy("WebhookDeliveriesRetry", "WEBHOOK_DELIVERIES_RETRY")
             // Service Quality Evaluation policies

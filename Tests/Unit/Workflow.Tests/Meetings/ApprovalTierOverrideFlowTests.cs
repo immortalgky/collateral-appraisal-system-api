@@ -213,7 +213,9 @@ public class ApprovalTierOverrideFlowTests
         await flow.SeedAsync(CommitteeTierValue);
         await flow.RunFromExecutionAsync();
 
-        var instance = await flow.CompleteAsync("int-appraisal-execution", Pick(3));
+        // Real callers always send the execution decision (the FE submit needs one); P moves on to the check.
+        var instance = await flow.CompleteAsync(
+            "int-appraisal-execution", new Dictionary<string, object>(Pick(3)) { ["decisionTaken"] = "P" });
 
         OverrideOf(instance).Should().BeNull();
         instance.Variables.Keys.Should().NotContain(["approvalTier", "approvalTierReason"]);

@@ -57,7 +57,6 @@ public class SegregationOfDutiesGuard(
             return null;
 
         var instance = await dbContext.WorkflowInstances
-            .Include(i => i.WorkflowDefinition)
             .Include(i => i.ActivityExecutions)
             .AsNoTracking()
             .FirstOrDefaultAsync(i => i.Id == workflowInstanceId, cancellationToken);
@@ -130,7 +129,9 @@ public class SegregationOfDutiesGuard(
         if (config?.ExcludeAssigneesFrom is { } fromDb)
             return new HashSet<string>(fromDb, StringComparer.OrdinalIgnoreCase);
 
-        var properties = ActivityPropertiesExtractor.Extract(instance, activityId, logger);
+        var pinnedVersion = await dbContext.WorkflowDefinitionVersions
+            .FindAsync([instance.WorkflowDefinitionVersionId], cancellationToken);
+        var properties = ActivityPropertiesExtractor.Extract(pinnedVersion?.JsonSchema, activityId, logger);
         var rules = ActivityAssignmentRules.Parse(properties, logger, activityId);
 
         return new HashSet<string>(rules.ExcludeAssigneesFrom, StringComparer.OrdinalIgnoreCase);
