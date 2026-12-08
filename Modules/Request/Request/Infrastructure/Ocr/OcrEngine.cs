@@ -525,7 +525,6 @@ internal sealed class OcrEngine : IDisposable
         double sum = 0;
         var n = 0;
         int prev = -1;
-        var lastAppended = false;
         for (var t = 0; t < steps; t++)
         {
             int best = 0;
@@ -540,23 +539,19 @@ internal sealed class OcrEngine : IDisposable
 
             if (best == prev)
             {
-                // the same character carries on: widen its span (only if it was appended, not a blank or an unknown class)
-                if (lastAppended && spans is not null) spans[^1] = spans[^1] with { X1 = t + 1 };
+                // the same character carries on: widen its span when the previous frame was in it (a blank or an unknown class never is)
+                if (spans is { Count: > 0 } && spans[^1].X1 == t) spans[^1] = spans[^1] with { X1 = t + 1 };
             }
-            else
+            else if (best != 0)
             {
-                lastAppended = best != 0 && best < chars.Length;
-                if (best != 0)
+                if (best < chars.Length)
                 {
-                    if (lastAppended)
-                    {
-                        sb.Append(chars[best]);
-                        spans?.Add(new CharSpan(chars[best], t, t + 1));
-                    }
-
-                    sum += conf;
-                    n++;
+                    sb.Append(chars[best]);
+                    spans?.Add(new CharSpan(chars[best], t, t + 1));
                 }
+
+                sum += conf;
+                n++;
             }
 
             prev = best;
