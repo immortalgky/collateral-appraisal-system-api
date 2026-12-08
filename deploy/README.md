@@ -270,6 +270,8 @@ via `/XF` and `/XD`, the files configured in `deploy.config.ps1`:
   with a bare `404.13` that the SPA cannot turn into a message. With headroom the application
   answers instead, with the size limit in the `detail` field, and IIS remains the outer guard. The
   matching in-process limit is raised in code, per upload endpoint; web.config cannot reach it.
+  The OCR preview (`/requests/titles/ocr-preview`) takes up to 100 MB per request, so it needs
+  `maxAllowedContentLength` ≥ **106954752** (102 MB) on every node, or large OCR uploads get IIS `404.13`.
 - `logs/`, `DataProtection-Keys/` — guarded. (Data Protection keys are actually
   stored in the DB here, so this is just belt-and-braces.)
 

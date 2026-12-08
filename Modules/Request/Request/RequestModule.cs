@@ -38,6 +38,13 @@ public static class RequestModule
 
         // Bulk title import (Excel upload / paste from Excel) — stateless, parses and validates only.
         services.AddScoped<Request.Application.Features.RequestTitles.ImportTitles.TitleImportValidator>();
+
+        // Deed OCR preview: one engine for the process (ONNX sessions are thread-safe and costly to build);
+        // the models load on the first request, not at start-up.
+        services.AddSingleton(_ => new Request.Infrastructure.Ocr.OcrEngine());
+
+        // How many OCR requests may run at once; the rest queue (and give up after 2 minutes). Depends on the server's cores.
+        services.AddSingleton(new Request.Infrastructure.Ocr.OcrGate(configuration.GetValue("Ocr:MaxConcurrent", 2)));
         services.AddScoped<
             Request.Contracts.RequestDocuments.IRequestDocumentAttacher,
             Request.Application.Services.RequestDocumentAttacher>();
