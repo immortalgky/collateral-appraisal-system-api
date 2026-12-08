@@ -39,9 +39,12 @@ internal static class QuadrantStrokes
 
         var ink = new int[w];
         for (var x = 0; x < w; x++)
-        for (var y = 0; y < h; y++)
-            if (line.Data[y * w + x] < 128)
-                ink[x]++;
+        {
+            for (var y = 0; y < h; y++)
+            {
+                if (line.Data[y * w + x] < 128) ink[x]++;
+            }
+        }
 
         var tall = ink.Where(v => v > 0).Order().ToList();
         if (tall.Count == 0) return null;

@@ -226,8 +226,7 @@ internal static partial class DeedParser
 
         // A label match with a tail is not enough: a look-alike row above the real one ("ระหว่าง") must not win. The first hit whose
         // shape gives Read wins; failing that, the tail with the most digits (ties by order), else the first with any text, is the suggestion.
-        ParsedField? suggestion = null, anyTail = null;
-        var bestDigits = 0;
+        var candidates = new RawangCandidates();
 
         // One label hit's tail: the Read field if its shape is a rawang, else null after noting it as a suggestion.
         ParsedField? Evaluate(string tail, List<OcrLine> parts)
@@ -246,14 +245,11 @@ internal static partial class DeedParser
                 return new ParsedField($"{m.Groups[1].Value} {quadrant} {m.Groups[3].Value}-{m.Groups[4].Value}", OcrFieldStatus.Read, parts);
             var asRead = Regex.Replace(raw, @"\s+", " ", RegexOptions.None, RegexTimeout).Trim(' ', '.', ':', ';', ',', '_', '|', '-');
             if (asRead.Length == 0) return null;
-            var found = new ParsedField(asRead, OcrFieldStatus.Uncertain, parts);
-            anyTail ??= found;
-            var digits = asRead.Count(char.IsAsciiDigit);
-            if (digits > bestDigits) (suggestion, bestDigits) = (found, digits); // most digits first, ties by order: a words row or a row with few digits ranks below
+            candidates.Add(new ParsedField(asRead, OcrFieldStatus.Uncertain, parts));
             return null;
         }
 
-        bool Enough(string t) => t.Count(ThaiDigits.IsDigit) >= 8;
+        static bool Enough(string t) => t.Count(ThaiDigits.IsDigit) >= 8;
         var hits = FindLabel(rows, Rawang, 1, 1).ToList();
         var sawDigits = false;
         foreach (var (row, k, hit) in hits)
@@ -270,7 +266,26 @@ internal static partial class DeedParser
                 if (BesideLabel(rows, row[k], Enough, Stop) is { } beside && Evaluate(beside.Tail, beside.Parts) is { } read)
                     return read;
 
-        return suggestion ?? anyTail ?? ParsedField.NotFound;
+        return candidates.Best;
+    }
+
+    // The rawang tails that were not a full shape: the suggestion is the one with the most digits (ties by order: a words
+    // row or a row with few digits ranks below), else the first with any text.
+    private sealed class RawangCandidates
+    {
+        private ParsedField? _suggestion, _anyTail;
+        private int _bestDigits;
+
+        public void Add(ParsedField found)
+        {
+            _anyTail ??= found;
+            var digits = found.Value!.Count(char.IsAsciiDigit);
+            if (digits <= _bestDigits) return;
+            _suggestion = found;
+            _bestDigits = digits;
+        }
+
+        public ParsedField Best => _suggestion ?? _anyTail ?? ParsedField.NotFound;
     }
 
     // The value split around its quadrant: the first 4 digits, whatever stands before the 4 digits that precede the dash
@@ -315,9 +330,9 @@ internal static partial class DeedParser
     private static (string Tail, List<OcrLine> Parts)? BesideLabel(
         List<List<OcrLine>> rows, OcrLine label, Func<string, bool> hasValue, Func<OcrLine, bool> stopAt)
     {
-        float Top(OcrLine l) => l.Box.Min(p => p.Y);
-        float Bottom(OcrLine l) => l.Box.Max(p => p.Y);
-        float Left(OcrLine l) => l.Box.Min(p => p.X);
+        static float Top(OcrLine l) => l.Box.Min(p => p.Y);
+        static float Bottom(OcrLine l) => l.Box.Max(p => p.Y);
+        static float Left(OcrLine l) => l.Box.Min(p => p.X);
         var height = Bottom(label) - Top(label);
         var beside = rows.SelectMany(r => r)
             .Where(l => l != label && l.DropReason is null && Left(l) >= label.Box.Max(p => p.X) - 0.5 * height
@@ -325,15 +340,15 @@ internal static partial class DeedParser
             .OrderBy(Left).ToList();
 
         var found = new List<OcrLine> { label };
-        var text = "";
+        var text = new System.Text.StringBuilder();
         foreach (var l in beside)
         {
-            if (stopAt(l) || found.Count >= 3 || hasValue(text)) break;
-            text += " " + l.Text;
+            if (stopAt(l) || found.Count >= 3 || hasValue(text.ToString())) break;
+            text.Append(' ').Append(l.Text);
             found.Add(l);
         }
 
-        return HasDigit(text) ? (text, found) : null;
+        return HasDigit(text.ToString()) ? (text.ToString(), found) : null;
     }
 
     // "เล่ม ๒๕๕๔ หน้า ๑๕": the book number must be there for the page to count.
