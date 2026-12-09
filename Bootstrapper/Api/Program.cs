@@ -1,3 +1,4 @@
+using Api.Health;
 using Appraisal.Infrastructure;
 using Auth.Infrastructure;
 using Reporting;
@@ -391,6 +392,14 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 
+// /health/details: the server itself (loopback) or a signed-in user with LOGS_VIEW. Denial keeps the default
+// semantics: AuthorizationMiddleware answers 401 to an unauthenticated caller and 403 to a signed-in one.
+builder.Services.AddAuthorizationBuilder().AddPolicy("HealthDetails", policy => policy.RequireAssertion(context =>
+    // SECURITY: trusts X-Forwarded-For — KnownProxies/KnownNetworks are cleared (see ForwardedHeadersOptions above), so anyone can spoof 127.0.0.1 until they are set to the F5 IPs (planned follow-up). Also relies on IIS in-process hosting: out-of-process would make every request loopback.
+    // The second half mirrors the "LogsView" policy in AuthModule (authenticated + permissions=LOGS_VIEW); keep the two in step.
+    (context.Resource is HttpContext http && HealthAccess.IsLoopback(http.Connection.RemoteIpAddress))
+    || (context.User.Identity?.IsAuthenticated == true && context.User.HasClaim("permissions", "LOGS_VIEW"))));
+
 // Configure JSON serialization
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -547,28 +556,10 @@ app.UseWhen(
 
 app.UseExceptionHandler(options => { });
 
-// Add health check endpoints
-app.MapHealthChecks("/health", new HealthCheckOptions
-{
-    ResponseWriter = async (context, report) =>
-    {
-        context.Response.ContentType = "application/json";
-        var response = new
-        {
-            status = report.Status.ToString(),
-            checks = report.Entries.Select(x => new
-            {
-                name = x.Key,
-                status = x.Value.Status.ToString(),
-                exception = x.Value.Exception?.Message,
-                duration = x.Value.Duration.ToString(),
-                data = x.Value.Data
-            }),
-            totalDuration = report.TotalDuration.ToString()
-        };
-        await context.Response.WriteAsync(System.Text.Json.JsonSerializer.Serialize(response));
-    }
-}).AllowAnonymous();
+// Add health check endpoints. Anonymous ones use the shared writer with status and timings only;
+// /health/details adds version, node and error text and is gated (localhost or LOGS_VIEW). /health/live stays a bare 200. /health/ready is the endpoint intended for the F5 pool monitor (the bank's network team must configure an HTTP(S) monitor GET /health/ready expecting 200) and is what Deploy-App.ps1 polls.
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync })
+    .AllowAnonymous();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {
@@ -578,24 +569,7 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains("ready"),
-    ResponseWriter = async (context, report) =>
-    {
-        context.Response.ContentType = "application/json";
-        var response = new
-        {
-            status = report.Status.ToString(),
-            checks = report.Entries.Select(x => new
-            {
-                name = x.Key,
-                status = x.Value.Status.ToString(),
-                exception = x.Value.Exception?.Message,
-                duration = x.Value.Duration.ToString(),
-                data = x.Value.Data
-            }),
-            totalDuration = report.TotalDuration.ToString()
-        };
-        await context.Response.WriteAsync(System.Text.Json.JsonSerializer.Serialize(response));
-    }
+    ResponseWriter = HealthResponseWriter.WriteAsync
 }).AllowAnonymous();
 
 // External-dependency probes (LDAP / SMTP / SFTP) only. Lets ops poll the integration links
@@ -603,25 +577,22 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapHealthChecks("/health/external", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains("external"),
-    ResponseWriter = async (context, report) =>
-    {
-        context.Response.ContentType = "application/json";
-        var response = new
-        {
-            status = report.Status.ToString(),
-            checks = report.Entries.Select(x => new
-            {
-                name = x.Key,
-                status = x.Value.Status.ToString(),
-                exception = x.Value.Exception?.Message,
-                duration = x.Value.Duration.ToString(),
-                data = x.Value.Data
-            }),
-            totalDuration = report.TotalDuration.ToString()
-        };
-        await context.Response.WriteAsync(System.Text.Json.JsonSerializer.Serialize(response));
-    }
+    ResponseWriter = HealthResponseWriter.WriteAsync
 }).AllowAnonymous();
+
+// All checks plus version, node name, descriptions and exception messages (they name hosts): localhost or LOGS_VIEW.
+app.MapHealthChecks("/health/details", new HealthCheckOptions
+{
+    ResponseWriter = HealthResponseWriter.WriteDetailedAsync
+}).RequireAuthorization("HealthDetails");
+
+// Self-contained dashboard; it reads the endpoints above, so it carries no data of its own.
+app.MapHealthUi();
+
+// IIS Manager > Browse opens "/", which nothing else maps. Temporary (302) redirect so it can point elsewhere later.
+app.MapGet("/", (HttpContext c) => Results.Redirect($"{c.Request.PathBase}/health/ui"))
+    .AllowAnonymous()
+    .ExcludeFromDescription();
 
 // Must stay above UseRouting: registered at UseHangfire's position (below) this middleware never runs
 // — verified with probe headers on a clean build, twice. It only adjusts framing headers on /hangfire

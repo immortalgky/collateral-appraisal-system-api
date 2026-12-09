@@ -1,8 +1,12 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Integration.Fixtures;
 using Integration.WebApplicationFactories;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -38,6 +42,8 @@ public class AnonymousEndpointsTests(IntegrationTestFixture fixture)
         "ANY /health/live",                    // Program.cs
         "ANY /health/ready",                   // Program.cs
         "ANY /health/external",                // Program.cs
+        "GET /",                               // Program.cs: temporary redirect to /health/ui (IIS Manager > Browse)
+        "GET /health/ui",                      // Program.cs: static dashboard page, reads the endpoints above
         "ANY /hangfire/{**path}",              // anonymous only in Development (HangfireExtensions.cs); the test host always runs as Development
     ];
 
@@ -69,8 +75,30 @@ public class AnonymousEndpointsTests(IntegrationTestFixture fixture)
         anonymous.Should().BeEquivalentTo(AnonymousAllowlist);
 
         // The fallback policy itself is active: an endpoint without IAllowAnonymous rejects an anonymous caller.
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         using var response = await client.GetAsync("/requests", TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // /health/details names hosts and exceptions, so it must not be reachable anonymously.
+        using var details = await client.GetAsync("/health/details", TestContext.Current.CancellationToken);
+        details.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // The site root sends anonymous visitors (IIS Manager > Browse) to the health page.
+        using var root = await client.GetAsync("/", TestContext.Current.CancellationToken);
+        root.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        root.Headers.Location!.OriginalString.Should().Be("/health/ui");
+
+        using var ui = await client.GetAsync("/health/ui", TestContext.Current.CancellationToken);
+        ui.StatusCode.Should().Be(HttpStatusCode.OK);
+        ui.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
+        // The CSP must pin exactly the page's inline script and style, or the browser blocks them.
+        var csp = ui.Headers.GetValues("Content-Security-Policy").Single();
+        var html = await ui.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        foreach (var (tag, directive) in new[] { ("script", "script-src"), ("style", "style-src") })
+        {
+            var inline = Regex.Match(html, $"<{tag}>(.*?)</{tag}>", RegexOptions.Singleline).Groups[1].Value;
+            var hash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(inline)));
+            csp.Should().Contain($"{directive} 'sha256-{hash}'");
+        }
     }
 }

@@ -30,7 +30,7 @@ $Global:CasBackupRoot  = 'C:\Deploy\backups'
 
 # --- Health check ----------------------------------------------------------
 # Hit after restart to confirm the node is up. /health/live = process up;
-# /health/ready = dependencies ready (the gate the F5 uses for rotation).
+# /health/ready = dependencies ready (intended for the F5 monitor; the network team configures it).
 $Global:CasHealthUrl   = 'http://localhost:7111/health/ready'
 
 # --- Files that live ONLY on the server and must NEVER be overwritten ------
