@@ -216,6 +216,26 @@ public class SchemeSelectionTests(IntegrationTestFixture fixture)
     }
 
     [Fact]
+    public async Task Version_is_a_401_without_a_session_and_a_200_for_any_signed_in_user()
+    {
+        using var browser = Browser();
+        using var anonymous = await browser.SendAsync(Send(path: "/version"));
+        anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        var user = await BffTestSupport.CreateUserAsync(fixture.BffWebApplicationFactory.Services, "RequestMaker");
+        var cookie = await BffTestSupport.SignInAsync(browser, user);
+        using var response = await browser.SendAsync(Send(cookie: cookie, path: "/version"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var json = await BffTestSupport.ReadJsonAsync(response);
+        var releaseId = json.RootElement.GetProperty("releaseId").GetString()!;
+        json.RootElement.GetProperty("version").GetString().Should().Be(releaseId.Split('+')[0]);
+        // Ordinary users get the short sha only; the full one is behind /health/details.
+        releaseId.Split('+')[1].Should().HaveLength(7);
+        json.RootElement.EnumerateObject().Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task A_forbidden_call_is_a_403_not_a_redirect_to_an_access_denied_page()
     {
         // ChangePasswordEndpoint answers Results.Forbid() for someone else's password without the permission.

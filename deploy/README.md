@@ -85,6 +85,14 @@ That matters: a plain publish on macOS emits a Mach-O binary and **no `.exe` at 
 which would leave the operator with no `CasSecretTool.exe` to run. Override with
 `-RuntimeIdentifier ''` to publish portable instead.
 
+**Version stamping.** Without `-Version`, the version is `git describe --tags --always --dirty` of this
+repo: `v6.3.0` on a tag, `v6.2.0-14-g1a2b3c4` past one, `-dirty` with uncommitted changes (a timestamp only if
+git fails). Every build then says which code it came from:
+- the Api's `InformationalVersion` is `<version>+<full BE sha>`; `/health/details` shows it as `releaseId`
+  (`version` is the part before the `+`). AssemblyVersion is left at its default on purpose (outbox rows store it).
+- the SPA build gets `VITE_APP_VERSION` (the same `<version>`, so one zip carries one label) and `VITE_GIT_SHA` (the FE sha).
+- `version.json` at the zip root: version, BE and FE describe + sha, and the local build time.
+
 **2. Copy** `CAS-<ver>.zip` to `C:\Deploy\temp\` on each app server and expand it
 so you have `C:\Deploy\temp\<ver>\{api,web,tools,db,database}`. Hand `db\` to the DBA.
 The `tools\` folder holds `CasSecretTool` for encrypting config secrets — see the operator

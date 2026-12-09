@@ -286,13 +286,17 @@ ruleset `main` ทั้งสอง repo (ตั้ง 2026-11-05):
 
 ### 4.10 DEPLOY-NOTES.md — สิ่งที่ต้องทำตอน deploy (ไม่ต้องจำเอง)
 
-`Publish.ps1 -Version vX.Y.Z[-rcN]` สร้าง `DEPLOY-NOTES.md` ไว้ที่ root ของ zip (build แบบ timestamp ไม่สร้าง) ทั้ง BE และ FE:
+`Publish.ps1 -Version vX.Y.Z[-rcN]` สร้าง `DEPLOY-NOTES.md` ไว้ที่ root ของ zip (build ที่เวอร์ชันไม่ใช่ `vX.Y.Z[-rcN]` เช่น timestamp หรือ `v6.2.0-14-g…` ไม่สร้าง) ทั้ง BE และ FE:
 
 - **ไฟล์ที่เปลี่ยน** (`git diff` ระหว่างสอง ref): EF migration, `Database/Migration/Scripts` (data script — อ่านทีละไฟล์ อาจลบ/ทับข้อมูล), `Database/Scripts`, `appsettings*`, `web.config`, `.env*`
 - **`## Deploy notes` ใน body ของทุก PR** ที่ merge ในช่วงนั้น (หัวข้อนี้อยู่ใน PR template) + รายการ PR ที่ไม่มีหัวข้อ (กันลืม) + commit ที่ไม่มี PR — ต้องใช้ `gh` ที่ login แล้ว ไม่งั้นได้เฉพาะส่วนไฟล์
 - **จุดเริ่มต้น** = tag `vX.Y.Z` (ไม่มี `-rc`) ที่สูงสุดและต่ำกว่าเวอร์ชันที่ build (`v6.3.0-rc1` → `v6.2.0`, `v6.2.1` → `v6.2.0`) rc เป็นของ UAT อย่างเดียว จึงข้าม — อาศัยกติกา "tag ที่ไม่มี rc = ขึ้น PRD แล้ว" · เปลี่ยนได้ด้วย `-DeployNotesSince <ref>`
 - รันเองได้: `pwsh deploy/Get-DeployNotes.ps1 -From v6.0.1 -To v6.2.0 [-RepoPath <repo>]`
 - เป็นแค่คำเตือน ไม่ทำให้ build ล้ม — **อ่านก่อน deploy ทุกครั้ง**
+
+**เวอร์ชันของ build:** ถ้าไม่ใส่ `-Version` สคริปต์ใช้ `git describe --tags --always --dirty` ของ BE (checkout tag `v6.3.0-rc1` → ได้ `v6.3.0-rc1` ตรงๆ และ port check + deploy notes ทำงานเอง; build จาก main ได้ `v6.2.0-14-g1a2b3c4` จึงข้าม; มี `-dirty` ต่อท้ายถ้ามีไฟล์ยังไม่ commit)
+- API: `InformationalVersion` = `<เวอร์ชัน>+<sha เต็มของ BE>` — เห็นใน `/health/details` เป็น `releaseId` (`version` คือส่วนก่อน `+`)
+- ที่ root ของ zip มี `version.json`: เวอร์ชัน, describe + sha ของ BE และ FE, เวลา build (เวลาท้องถิ่น + offset) — เปิดดูได้ว่า zip นี้มาจาก commit ไหน
 
 ---
 

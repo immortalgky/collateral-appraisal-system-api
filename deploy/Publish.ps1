@@ -14,6 +14,7 @@
                     optional fallback; omit with -SkipDbTool
         tools/      CasSecretTool — run on the app server to encrypt config
                     secrets (produces ENC:v1: values for appsettings.Production.json)
+        version.json  which commits this build came from (BE + FE sha, build time)
         DEPLOY-NOTES.md  what to do at deploy: changed migrations/scripts/config files plus the
                     "## Deploy notes" of every PR since the last PRD tag (release versions only;
                     see -DeployNotesSince)
@@ -28,7 +29,9 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Version      = (Get-Date -Format 'yyyyMMdd-HHmmss'),
+    # Default: `git describe --tags --always --dirty` of this repo (v6.2.0 on a tag, v6.2.0-14-g1a2b3c4 past it,
+    # -dirty with uncommitted changes); a timestamp only if git fails.
+    [string]$Version,
     [string]$FrontendRepo = '../collateral-appraisal-system-app',
     [string]$OutDir       = './dist-artifacts',
     [string]$Configuration = 'Release',
@@ -57,6 +60,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot   # deploy/ -> repo root
 Set-Location $repoRoot
+
+if (-not $Version) {
+    $Version = git -C $repoRoot describe --tags --always --dirty 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $Version) { $Version = Get-Date -Format 'yyyyMMdd-HHmmss' }
+    $global:LASTEXITCODE = 0
+}
+if ($Version.Contains('+')) { throw "-Version must not contain '+' (it separates the label from the commit sha in InformationalVersion)." }
 
 function Invoke-Step {
     param([string]$Name, [scriptblock]$Body)
@@ -109,6 +119,19 @@ if (-not (Select-String -Path $envFile -Pattern '^\s*VITE_API_URL\s*=\s*\S' -Qui
 $sourceInfo = @(Get-SourceInfo 'Backend ' $repoRoot) + @(Get-SourceInfo 'Frontend' $FrontendRepo)
 Write-Host "==> Building from" -ForegroundColor Cyan
 $sourceInfo | Write-Host
+
+# Which commits this build came from: stamped into the Api assembly, the SPA build and version.json.
+function Get-GitStamp {
+    param([string]$Path)
+    $describe = git -C $Path describe --tags --always --dirty 2>$null
+    $sha      = git -C $Path rev-parse HEAD 2>$null
+    $ok = $LASTEXITCODE -eq 0 -and $describe -and $sha
+    $global:LASTEXITCODE = 0
+    if ($ok) { @{ describe = $describe; sha = $sha } } else { @{ describe = 'unknown'; sha = 'unknown' } }
+}
+$apiStamp = Get-GitStamp $repoRoot
+$webStamp = Get-GitStamp $feFull
+Write-Host "  Version  $Version  (api $($apiStamp.describe), web $($webStamp.describe))"
 
 # --- Release port check: every fix on release/vX.Y should already be in main ---
 # Only for release versions (v6.1.0, v6.1.0-rc9). Timestamp dev builds skip it. It WARNS and never blocks, so
@@ -203,7 +226,11 @@ Write-Host "==> Runtime identifier: $(if ($RuntimeIdentifier) { $RuntimeIdentifi
 
 # --- Backend -------------------------------------------------------------
 Invoke-Step "Publish backend (Api)" {
-    dotnet publish Bootstrapper/Api/Api.csproj -c $Configuration -o $apiOut @ridArgs --nologo
+    # InformationalVersion = <label>+<full sha>, read by /health/details. The SDK must not append its own +sha.
+    # Do NOT pass -p:Version: it is global, so it would change AssemblyVersion of every referenced project, and
+    # outbox rows store AssemblyQualifiedName (Version=...), so they would stop resolving after a rollback.
+    $verArgs = @("-p:InformationalVersion=$Version+$($apiStamp.sha)", '-p:IncludeSourceRevisionInInformationalVersion=false')
+    dotnet publish Bootstrapper/Api/Api.csproj -c $Configuration -o $apiOut @ridArgs @verArgs --nologo
 }
 
 # --- Database tool (DbUp: EF migrations + views/procs) -------------------
@@ -254,13 +281,20 @@ if (Test-Path $rollbackSrc) {
 # --- Frontend ------------------------------------------------------------
 # (.env.<FrontendMode> was validated at the top of the script.)
 Invoke-Step "Build frontend (Vite, mode=$FrontendMode)" {
+    $oldVer, $oldSha = $env:VITE_APP_VERSION, $env:VITE_GIT_SHA
     Push-Location $feFull
     try {
         # The repo enforces pnpm (package.json preinstall: only-allow pnpm).
         pnpm install --frozen-lockfile
         pnpm exec tsc -b                            # same type-check gate as `pnpm build`
+        # Stamp the build for vite only; restored in finally so they do not leak into later steps.
+        $env:VITE_APP_VERSION = $Version
+        $env:VITE_GIT_SHA     = $webStamp.sha
         pnpm exec vite build --mode $FrontendMode   # --mode selects .env.<mode>
-    } finally { Pop-Location }
+    } finally {
+        $env:VITE_APP_VERSION, $env:VITE_GIT_SHA = $oldVer, $oldSha
+        Pop-Location
+    }
 }
 $feDist = Join-Path $feFull 'dist'
 if (-not (Test-Path $feDist)) { throw "Frontend build produced no dist/ at $feDist" }
@@ -275,6 +309,14 @@ Copy-Item $feDist $webOut -Recurse
 #  from the copy by Deploy-App.ps1, so server versions always win.)
 Remove-Item (Join-Path $apiOut 'appsettings.Production.json') -ErrorAction SilentlyContinue
 
+# --- version.json: which commits this zip was built from (local time + offset, never UTC) ---
+[ordered]@{
+    version = $Version
+    api     = [ordered]@{ describe = $apiStamp.describe; sha = $apiStamp.sha }
+    web     = [ordered]@{ describe = $webStamp.describe; sha = $webStamp.sha }
+    builtAt = Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz'
+} | ConvertTo-Json | Set-Content -Path (Join-Path $stage 'version.json') -Encoding utf8
+
 # --- Bundle --------------------------------------------------------------
 $zip = Join-Path $OutDir "CAS-$Version.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
@@ -283,7 +325,7 @@ Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
 Write-Host ""
 Write-Host "Built $zip" -ForegroundColor Green
 $sourceInfo | Write-Host
-Write-Host "  contains: api/  web/  tools/  db/$(if (Test-Path (Join-Path $stage 'DEPLOY-NOTES.md')) { '  DEPLOY-NOTES.md' })$(if (Test-Path (Join-Path $stage 'rollback')) { '  rollback/' })$(if (-not $SkipDbTool) { '  database/' })   (version $Version)"
+Write-Host "  contains: api/  web/  tools/  db/  version.json$(if (Test-Path (Join-Path $stage 'DEPLOY-NOTES.md')) { '  DEPLOY-NOTES.md' })$(if (Test-Path (Join-Path $stage 'rollback')) { '  rollback/' })$(if (-not $SkipDbTool) { '  database/' })   (version $Version)"
 if ($portWarning) { Write-PortBanner $portWarning }
 Write-Host ""
 Write-Host "Next:"

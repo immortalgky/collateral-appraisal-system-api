@@ -57,7 +57,9 @@ builder.Host.UseSerilog((context, services, config) => config
     .Enrich.With(new RequestIdBackfillEnricher())
     // Added in code, not via the "WithMachineName" config method — that method never resolved
     // (no Serilog.Enrichers.Environment package referenced), so MachineName was always NULL.
-    .Enrich.WithProperty("MachineName", Environment.MachineName));
+    .Enrich.WithProperty("MachineName", Environment.MachineName)
+    // Build label (e.g. v6.3.0) on every log event, so a log line says which release wrote it.
+    .Enrich.WithProperty("AppVersion", AppVersion.Version));
 
 // HTTP request/response logging for external-facing /api/* endpoints (LOS/CLS). No headers are
 // captured — Authorization must never reach the log table. Binary/multipart bodies are skipped
