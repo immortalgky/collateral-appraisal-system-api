@@ -56,14 +56,26 @@ public class RequireDocumentFollowupClearedStepTests
         }
         """;
 
+    // The step reads the schema of the version pinned on the instance (never the header row), so each
+    // built instance gets its own version id and the version repository stub serves the JSON for it.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, string> SchemaByVersionId = new();
+
     private static WorkflowInstance BuildInstance(string jsonDefinition)
     {
-        var definition = WorkflowDefinition.Create("test-wf", "desc", jsonDefinition, "Test", "tester");
-        var instance = WorkflowInstance.Create(definition.Id, "wf-1", null, "tester");
-        typeof(WorkflowInstance)
-            .GetProperty(nameof(WorkflowInstance.WorkflowDefinition))!
-            .SetValue(instance, definition);
-        return instance;
+        var definitionId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        SchemaByVersionId[versionId] = jsonDefinition;
+        return WorkflowInstance.Create(definitionId, versionId, "wf-1", null, "tester");
+    }
+
+    private static IWorkflowDefinitionVersionRepository BuildVersionRepo()
+    {
+        var repo = Substitute.For<IWorkflowDefinitionVersionRepository>();
+        repo.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci => SchemaByVersionId.TryGetValue(ci.Arg<Guid>(), out var json)
+                ? WorkflowDefinitionVersion.Create(Guid.NewGuid(), 1, "test-wf", "desc", json, "Test", "tester")
+                : null);
+        return repo;
     }
 
     private static PendingTask BuildPendingTask(Guid taskId, Guid correlationId)
@@ -93,6 +105,7 @@ public class RequireDocumentFollowupClearedStepTests
     {
         return new RequireDocumentFollowupClearedStep(
             instanceRepo,
+            BuildVersionRepo(),
             assignmentRepo,
             gate,
             Substitute.For<ILogger<RequireDocumentFollowupClearedStep>>());

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Workflow.Contracts.Sla;
 using Workflow.Data;
 using Workflow.Sla.Models;
+using Workflow.Workflow.Models;
 
 namespace Workflow.Sla.Services;
 
@@ -417,20 +418,38 @@ public class SlaCalculator(
             return ids;
         }
 
-        var jsonDefinition = await dbContext.WorkflowDefinitions
+        // Current Published version of the definition — what the engine runs — never the header row.
+        var published = await dbContext.WorkflowDefinitionVersions
             .AsNoTracking()
-            .Where(d => d.Id == policy.WorkflowDefinitionId.Value)
-            .Select(d => d.JsonDefinition)
+            .Where(v => v.DefinitionId == policy.WorkflowDefinitionId.Value && v.Status == VersionStatus.Published)
+            .OrderByDescending(v => v.Version)
+            .Select(v => new { v.Id, v.JsonSchema })
             .FirstOrDefaultAsync(ct);
 
-        if (jsonDefinition is null)
+        IReadOnlyList<(string From, string To, string? Condition)> transitions;
+        if (published is not null)
         {
-            ids.Add(policy.StartActivityKey);
-            return ids;
+            // Cache keyed by version id so a publish does not serve a stale graph.
+            transitions = WorkflowGraphHelper.GetOrParseTransitions(published.Id, published.JsonSchema);
         }
+        else
+        {
+            // No Published version (never published, or all deprecated): fall back to the header JSON, as
+            // before, so a stage SLA keeps its full span instead of shrinking to the start activity.
+            var header = await dbContext.WorkflowDefinitions
+                .AsNoTracking()
+                .Where(d => d.Id == policy.WorkflowDefinitionId.Value)
+                .Select(d => new { d.Id, d.JsonDefinition })
+                .FirstOrDefaultAsync(ct);
 
-        var transitions = WorkflowGraphHelper.GetOrParseTransitions(
-            policy.WorkflowDefinitionId.Value, jsonDefinition);
+            if (header is null)
+            {
+                ids.Add(policy.StartActivityKey);
+                return ids;
+            }
+
+            transitions = WorkflowGraphHelper.GetOrParseTransitions(header.Id, header.JsonDefinition);
+        }
 
         return WorkflowGraphHelper.GetForwardPathActivityIds(
             transitions, policy.StartActivityKey, policy.EndActivityKey);

@@ -20,6 +20,7 @@ namespace Workflow.Tasks.Features.ExpireOverdueFanOutTasks;
 public class ExpireOverdueFanOutTasksCommandHandler(
     IAssignmentRepository assignmentRepository,
     IWorkflowInstanceRepository instanceRepository,
+    IWorkflowDefinitionVersionRepository versionRepository,
     IWorkflowService workflowService,
     IDateTimeProvider dateTimeProvider,
     ILogger<ExpireOverdueFanOutTasksCommandHandler> logger)
@@ -51,8 +52,10 @@ public class ExpireOverdueFanOutTasksCommandHandler(
         var instance = await instanceRepository.GetWithExecutionsAsync(
             command.WorkflowInstanceId, cancellationToken);
 
-        var actionTakenForTimeout = ResolveTimeoutOutcomeFromInstance(
-            instance, command.ActivityId);
+        var pinnedVersion = instance is null
+            ? null
+            : await versionRepository.GetByIdAsync(instance.WorkflowDefinitionVersionId, cancellationToken);
+        var actionTakenForTimeout = ResolveTimeoutOutcome(pinnedVersion?.JsonSchema, command.ActivityId);
 
         // The activity execution that owns the fan-out items for this activity id.
         var execution = instance?.ActivityExecutions
@@ -113,16 +116,15 @@ public class ExpireOverdueFanOutTasksCommandHandler(
     }
 
     /// <summary>
-    /// Reads <c>onTimeout.complete</c> from the activity's JSON definition.
+    /// Reads <c>onTimeout.complete</c> from the activity in the pinned version's schema.
     /// Falls back to "Expired" when the activity has no <c>onTimeout</c> property (legacy behavior).
     /// </summary>
-    private string ResolveTimeoutOutcomeFromInstance(
-        WorkflowInstance? instance,
+    private string ResolveTimeoutOutcome(
+        string? jsonDef,
         string activityId)
     {
         try
         {
-            var jsonDef = instance?.WorkflowDefinition?.JsonDefinition;
             if (string.IsNullOrEmpty(jsonDef))
                 return "Expired";
 

@@ -8,7 +8,7 @@ using Workflow.AssigneeSelection.Teams;
 using Workflow.Workflow.Activities.Core;
 using Workflow.Workflow.Features.GetEligibleAssignees;
 using Workflow.Workflow.Models;
-using Workflow.Workflow.Repositories;
+using Workflow.Data;
 
 namespace Integration.Assignees;
 
@@ -33,18 +33,25 @@ public class EligibleAssigneeTaskCountTests(IntegrationTestFixture fixture)
         foreach (var user in new[] { busy, busy, busy, light, other, other })
             await SeedPendingTaskAsync(connection, user);
 
-        var result = await Handler(factory, busy, light, idle)
-            .Handle(new GetEligibleAssigneesQuery(Guid.NewGuid(), "appraisal-checker"), ct);
+        // The handler reads the instance through the DbContext now, so it needs a real (unique-per-run) row.
+        var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+        var definition = WorkflowDefinition.Create($"wf-{run}", "d", "{}", "c", "system");
+        var version = WorkflowDefinitionVersion.Create(definition.Id, 1, $"wf-{run}", "d", "{}", "c", "system");
+        var instance = WorkflowInstance.Create(definition.Id, version.Id, "test-workflow", null, "system");
+        db.WorkflowDefinitions.Add(definition);
+        db.WorkflowDefinitionVersions.Add(version);
+        db.WorkflowInstances.Add(instance);
+        await db.SaveChangesAsync(ct);
+
+        var result = await Handler(db, factory, busy, light, idle)
+            .Handle(new GetEligibleAssigneesQuery(instance.Id, "appraisal-checker"), ct);
 
         Assert.Equal([3, 1, 0], result.EligibleAssignees.Select(a => a.ActiveTaskCount));
         Assert.Equal([busy, light, idle], result.EligibleAssignees.Select(a => a.UserName));
     }
 
-    private static GetEligibleAssigneesQueryHandler Handler(ISqlConnectionFactory factory, params string[] candidates)
+    private static GetEligibleAssigneesQueryHandler Handler(WorkflowDbContext db, ISqlConnectionFactory factory, params string[] candidates)
     {
-        var instances = Substitute.For<IWorkflowInstanceRepository>();
-        instances.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(WorkflowInstance.Create(Guid.NewGuid(), "test-workflow", null, "system"));
         var pipeline = Substitute.For<IAssignmentPipeline>();
         pipeline.GetEligibleAssigneesAsync(Arg.Any<ActivityContext>(), Arg.Any<CancellationToken>())
             .Returns(new AssignmentPipelineContext
@@ -53,7 +60,7 @@ public class EligibleAssigneeTaskCountTests(IntegrationTestFixture fixture)
             });
 
         return new GetEligibleAssigneesQueryHandler(
-            instances, Substitute.For<IWorkflowDefinitionRepository>(), pipeline, Substitute.For<ITeamService>(), factory);
+            db, pipeline, Substitute.For<ITeamService>(), factory);
     }
 
     private static Task<int> SeedPendingTaskAsync(System.Data.IDbConnection connection, string assignedTo) =>

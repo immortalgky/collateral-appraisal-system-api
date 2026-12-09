@@ -3,6 +3,7 @@ using Shared.Messaging.Events;
 using Workflow.Tasks.Models;
 using Workflow.Workflow.Engine;
 using Workflow.Workflow.Models;
+using Workflow.Workflow.Repositories;
 using Workflow.Workflow.Schema;
 using Workflow.Workflow.Activities.Core;
 using Workflow.Workflow.Engine.Core;
@@ -15,6 +16,7 @@ namespace Workflow.Workflow.Services;
 public class WorkflowService : IWorkflowService
 {
     private readonly IWorkflowEngine _workflowEngine;
+    private readonly IWorkflowDefinitionRepository _definitionRepository;
     private readonly IWorkflowPersistenceService _persistenceService;
     private readonly IWorkflowEventPublisher _eventPublisher;
     private readonly IWorkflowUnitOfWork _unitOfWork;
@@ -25,6 +27,7 @@ public class WorkflowService : IWorkflowService
 
     public WorkflowService(
         IWorkflowEngine workflowEngine,
+        IWorkflowDefinitionRepository definitionRepository,
         IWorkflowPersistenceService persistenceService,
         IWorkflowEventPublisher eventPublisher,
         IWorkflowUnitOfWork unitOfWork,
@@ -34,6 +37,7 @@ public class WorkflowService : IWorkflowService
         ILogger<WorkflowService> logger)
     {
         _workflowEngine = workflowEngine;
+        _definitionRepository = definitionRepository;
         _persistenceService = persistenceService;
         _eventPublisher = eventPublisher;
         _unitOfWork = unitOfWork;
@@ -99,6 +103,15 @@ public class WorkflowService : IWorkflowService
         Dictionary<string, RuntimeOverride>? assignmentOverrides,
         CancellationToken cancellationToken)
     {
+        // The one place every start passes. Inactive blocks NEW starts only; resume paths don't check it,
+        // so in-flight instances keep running. ConflictException: 409 on the endpoint, no consumer retry.
+        var definition = await _definitionRepository.GetByIdAsync(workflowDefinitionId, cancellationToken);
+        // Never for a system workflow: IsActive had no runtime effect before, so a system row already at 0
+        // would otherwise send every request/quotation/follow-up/fee start to the error queue.
+        if (definition is { IsActive: false } && !SystemWorkflows.IsSystem(definition.Name))
+            throw new ConflictException(
+                $"Workflow '{definition.Name}' is inactive; new instances cannot be started. Re-activate it to start new instances.");
+
         try
         {
             _logger.LogInformation("SERVICE: Starting workflow for definition {WorkflowDefinitionId}",
@@ -238,7 +251,9 @@ public class WorkflowService : IWorkflowService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "SERVICE: Failed to resume workflow {WorkflowInstanceId}", workflowInstanceId);
+            // A 409 (e.g. no transition for the decision) is the caller's problem, not a server error.
+            _logger.Log(ex is ConflictException ? LogLevel.Warning : LogLevel.Error, ex,
+                "SERVICE: Failed to resume workflow {WorkflowInstanceId}", workflowInstanceId);
             throw;
         }
     }
@@ -322,7 +337,7 @@ public class WorkflowService : IWorkflowService
         return await _persistenceService.GetCurrentActivitiesAsync(cancellationToken);
     }
 
-    public async Task<bool> ValidateWorkflowDefinitionAsync(
+    public async Task<WorkflowValidationResult> ValidateWorkflowDefinitionAsync(
         WorkflowSchema workflowSchema,
         CancellationToken cancellationToken = default)
     {

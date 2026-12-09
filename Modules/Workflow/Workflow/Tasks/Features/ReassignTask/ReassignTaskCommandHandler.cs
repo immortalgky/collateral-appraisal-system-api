@@ -110,7 +110,9 @@ public class ReassignTaskCommandHandler(
             return false;
         }
 
-        var properties = ActivityPropertiesExtractor.Extract(instance, task.ActivityId, logger);
+        var pinnedVersion = await dbContext.WorkflowDefinitionVersions
+            .FindAsync([instance.WorkflowDefinitionVersionId], cancellationToken);
+        var properties = ActivityPropertiesExtractor.Extract(pinnedVersion?.JsonSchema, task.ActivityId, logger);
 
         var activityContext = new ActivityContext
         {

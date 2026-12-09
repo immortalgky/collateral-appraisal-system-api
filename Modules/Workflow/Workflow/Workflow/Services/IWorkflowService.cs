@@ -69,9 +69,9 @@ public interface IWorkflowService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Validates a workflow definition
+    /// Validates a workflow definition, collecting every problem found
     /// </summary>
-    Task<bool> ValidateWorkflowDefinitionAsync(
+    Task<WorkflowValidationResult> ValidateWorkflowDefinitionAsync(
         WorkflowSchema workflowSchema,
         CancellationToken cancellationToken = default);
 }

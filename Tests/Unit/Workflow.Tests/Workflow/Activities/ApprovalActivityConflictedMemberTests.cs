@@ -351,8 +351,11 @@ public class ApprovalActivityConflictedMemberTests
         };
     }
 
-    /// <summary>Puts <c>assignmentRules.excludeAssigneesFrom</c> on pending-approval in the workflow definition JSON.</summary>
-    private static void AttachDefinition(ActivityContext context, params string[] excludeAssigneesFrom)
+    /// <summary>
+    /// Puts <c>assignmentRules.excludeAssigneesFrom</c> on pending-approval in the schema of the version
+    /// pinned on the instance — the runtime reads that, never the header row's JsonDefinition.
+    /// </summary>
+    private void AttachDefinition(ActivityContext context, params string[] excludeAssigneesFrom)
     {
         var json = System.Text.Json.JsonSerializer.Serialize(new
         {
@@ -361,8 +364,12 @@ public class ApprovalActivityConflictedMemberTests
                 new { id = ActivityId, assignmentRules = new { excludeAssigneesFrom } }
             }
         });
-        typeof(WorkflowInstance).GetProperty(nameof(WorkflowInstance.WorkflowDefinition))!
-            .SetValue(context.WorkflowInstance, WorkflowDefinition.Create("wf", "wf", json, "test", "tester"));
+        var version = WorkflowDefinitionVersion.Create(
+            context.WorkflowInstance.WorkflowDefinitionId, 1, "wf", "wf", json, "test", "tester");
+        _dbContext.WorkflowDefinitionVersions.Add(version);
+        _dbContext.SaveChanges();
+        typeof(WorkflowInstance).GetProperty(nameof(WorkflowInstance.WorkflowDefinitionVersionId))!
+            .SetValue(context.WorkflowInstance, version.Id);
     }
 
     private ApprovalTasksAssignedEvent CapturedAssignment() =>

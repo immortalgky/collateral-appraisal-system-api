@@ -8,6 +8,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Shared.Exceptions;
+using Shared.Identity;
 
 namespace Workflow.Workflow.Features.CreateWorkflowDefinition;
 
@@ -18,6 +21,7 @@ public class CreateWorkflowDefinitionEndpoint : ICarterModule
         app.MapPost("/api/workflows/definitions", async (
                 CreateWorkflowDefinitionRequest request,
                 ISender sender,
+                ICurrentUserService currentUser,
                 CancellationToken cancellationToken) =>
             {
                 var command = new CreateWorkflowDefinitionCommand
@@ -26,12 +30,16 @@ public class CreateWorkflowDefinitionEndpoint : ICarterModule
                     Description = request.Description,
                     Category = request.Category,
                     WorkflowSchema = request.WorkflowSchema,
-                    CreatedBy = request.CreatedBy
+                    CreatedBy = currentUser.UserCode ?? "system"
                 };
 
                 var result = await sender.Send(command, cancellationToken);
+                if (result.Id == Guid.Empty)
+                    return Results.UnprocessableEntity(result); // structurally unloadable — nothing was created
+
                 return Results.Created($"/api/workflows/definitions/{result.Id}", result);
             })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("CreateWorkflowDefinition")
             .WithTags("Workflows");
     }
@@ -43,7 +51,6 @@ public record CreateWorkflowDefinitionRequest
     public string Description { get; init; } = default!;
     public string Category { get; init; } = default!;
     public WorkflowSchema WorkflowSchema { get; init; } = default!;
-    public string CreatedBy { get; init; } = default!;
 }
 
 public record CreateWorkflowDefinitionCommand : IRequest<CreateWorkflowDefinitionResponse>
@@ -61,8 +68,12 @@ public record CreateWorkflowDefinitionResponse
     public Guid VersionId { get; init; }
     public string Name { get; init; } = default!;
     public int Version { get; init; }
+
+    /// <summary>True when the schema has no validation problems. The draft is still created when the
+    /// problems are semantic (unreachable node, uncovered decision…); only structural problems block.</summary>
     public bool IsValid { get; init; }
-    public List<string> ValidationErrors { get; init; } = new();
+
+    public List<WorkflowValidationError> ValidationErrors { get; init; } = new();
 }
 
 public class
@@ -86,14 +97,15 @@ public class
     public async Task<CreateWorkflowDefinitionResponse> Handle(CreateWorkflowDefinitionCommand request,
         CancellationToken cancellationToken)
     {
-        // Validate workflow definition
-        var isValid = await _workflowService.ValidateWorkflowDefinitionAsync(request.WorkflowSchema, cancellationToken);
-        if (!isValid)
+        // Validate workflow definition. A draft may carry semantic problems (the builder shows them and
+        // publish refuses them); only a schema the runtime could not load back is rejected outright.
+        var validation = await _workflowService.ValidateWorkflowDefinitionAsync(request.WorkflowSchema, cancellationToken);
+        if (validation.HasStructuralErrors)
         {
             return new CreateWorkflowDefinitionResponse
             {
                 IsValid = false,
-                ValidationErrors = new List<string> { "Workflow definition validation failed" }
+                ValidationErrors = validation.Errors
             };
         }
 
@@ -112,6 +124,10 @@ public class
             request.Category,
             request.CreatedBy);
 
+        // Names are unique (index on Name+Version). Check first for a clean 409; the catch covers the race.
+        if (await _repository.ExistsWithName(request.Name, cancellationToken))
+            throw new ConflictException($"A workflow named '{request.Name}' already exists");
+
         await _repository.AddAsync(workflowDefinition, cancellationToken);
 
         // Create v1 Draft version (source of truth for the builder)
@@ -124,7 +140,17 @@ public class
             category: request.Category,
             createdBy: request.CreatedBy);
 
-        await _versionRepository.AddAsync(draftVersion, cancellationToken);
+        try
+        {
+            await _versionRepository.AddAsync(draftVersion, cancellationToken); // saves the header too
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException
+                                           {
+                                               Number: 2601 or 2627
+                                           })
+        {
+            throw new ConflictException($"A workflow named '{request.Name}' already exists");
+        }
 
         return new CreateWorkflowDefinitionResponse
         {
@@ -132,7 +158,8 @@ public class
             VersionId = draftVersion.Id,
             Name = workflowDefinition.Name,
             Version = workflowDefinition.Version,
-            IsValid = true
+            IsValid = validation.IsValid,
+            ValidationErrors = validation.Errors
         };
     }
 }

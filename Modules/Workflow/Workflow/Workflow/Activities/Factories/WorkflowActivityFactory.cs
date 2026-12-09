@@ -117,7 +117,8 @@ public class WorkflowActivityFactory : IWorkflowActivityFactory
             Properties = new List<ActivityPropertyDefinition>()
         };
 
-        // Task Activity Definition
+        // Task Activity Definition — every key here is read by the runtime (TaskActivity, the assignment
+        // pipeline, the followup/quotation steps). Keep it in sync with WorkflowActivityCatalogTests.
         _activityDefinitions[ActivityTypes.TaskActivity] = new ActivityTypeDefinition
         {
             Type = ActivityTypes.TaskActivity,
@@ -130,24 +131,79 @@ public class WorkflowActivityFactory : IWorkflowActivityFactory
             {
                 new()
                 {
-                    Name = "assigneeGroup", DisplayName = "Assignee Group", Type = "string", Required = true,
-                    Description = "Group to assign the task to"
-                },
-                new()
-                {
-                    Name = "assignmentStrategy", DisplayName = "Assignment Strategy", Type = "string", Required = false,
-                    DefaultValue = "Manual", Description = "Strategy for assigning tasks",
-                    Options = new List<string> { "Manual", "RoundRobin", "Random", "WorkloadBased" }
-                },
-                new()
-                {
                     Name = "activityName", DisplayName = "Activity Name", Type = "string", Required = false,
-                    Description = "Name of the activity for assignment tracking"
+                    Description = "Task name shown in the task list; defaults to the activity id"
                 },
                 new()
                 {
-                    Name = "formFields", DisplayName = "Form Fields", Type = "array", Required = false,
-                    Description = "List of form fields to display"
+                    Name = "assigneeGroup", DisplayName = "Assignee Group", Type = "string", Required = true,
+                    Description = "Group/role the task is assigned to (legacy alias: assigneeRole)"
+                },
+                new()
+                {
+                    Name = "taskType", DisplayName = "Task Type", Type = "string", Required = false,
+                    DefaultValue = "human", Description = "human = waits for a person; system = completes immediately",
+                    Options = new List<string> { "human", "system" }
+                },
+                new()
+                {
+                    Name = "assignmentStrategies", DisplayName = "Assignment Strategies", Type = "array", Required = false,
+                    Description = "Ordered strategy names tried for every visit (e.g. [\"RoundRobin\", \"Manual\"])"
+                },
+                new()
+                {
+                    Name = "initialAssignmentStrategies", DisplayName = "Initial Assignment Strategies", Type = "array",
+                    Required = false, Description = "Strategies for the first (forward) visit; overrides assignmentStrategies"
+                },
+                new()
+                {
+                    Name = "revisitAssignmentStrategies", DisplayName = "Revisit Assignment Strategies", Type = "array",
+                    Required = false, Description = "Strategies for a route-back visit; overrides assignmentStrategies"
+                },
+                new()
+                {
+                    Name = "assignmentRules", DisplayName = "Assignment Rules", Type = "object", Required = false,
+                    Description = "{ teamConstrained, excludeAssigneesFrom, ... } consumed by the assignment pipeline"
+                },
+                new()
+                {
+                    Name = "assignee", DisplayName = "Fixed Assignee", Type = "string", Required = false,
+                    Description = "Literal user code to assign to (bypasses the strategies)"
+                },
+                new()
+                {
+                    Name = "assigneeVariable", DisplayName = "Assignee Variable", Type = "string", Required = false,
+                    Description = "Workflow variable holding the user to assign to (VariableAssignee strategy)"
+                },
+                new()
+                {
+                    Name = "assignedTypeVariable", DisplayName = "Assigned Type Variable", Type = "string", Required = false,
+                    Description = "Workflow variable holding the assigned type (1 = user, 2 = group) for the variable assignee"
+                },
+                new()
+                {
+                    Name = "teamIdVariable", DisplayName = "Team Id Variable", Type = "string", Required = false,
+                    Description = "Workflow variable holding the team id used for team-constrained assignment"
+                },
+                new()
+                {
+                    Name = "sameAssigneeAsActivity", DisplayName = "Same Assignee As Activity", Type = "string",
+                    Required = false, Description = "Id of an earlier activity whose completer gets this task"
+                },
+                new()
+                {
+                    Name = "customAssignmentService", DisplayName = "Custom Assignment Service", Type = "string",
+                    Required = false, Description = "Service key for a custom assignment implementation"
+                },
+                new()
+                {
+                    Name = "actions", DisplayName = "Actions", Type = "array", Required = false,
+                    Description = "Buttons offered to the user: [{ value, label, movement: F|B }]"
+                },
+                new()
+                {
+                    Name = "decisionConditions", DisplayName = "Decision Conditions", Type = "object", Required = false,
+                    Description = "Map of decision name to expression evaluated after completion for output routing"
                 },
                 new()
                 {
@@ -164,13 +220,18 @@ public class WorkflowActivityFactory : IWorkflowActivityFactory
                 },
                 new()
                 {
-                    Name = "requiresApproval", DisplayName = "Requires Approval", Type = "boolean",
-                    DefaultValue = "false", Description = "Whether the task requires approval"
+                    Name = "timeoutDuration", DisplayName = "Timeout Duration", Type = "string", Required = false,
+                    Description = "ISO 8601 duration for the task timeout (e.g. PT72H)"
                 },
                 new()
                 {
-                    Name = "timeoutDuration", DisplayName = "Timeout (hours)", Type = "number", Required = false,
-                    Description = "Task timeout in hours"
+                    Name = "canRaiseFollowup", DisplayName = "Can Raise Document Followup", Type = "boolean",
+                    DefaultValue = "false", Description = "Whether the holder may raise a document followup from this task"
+                },
+                new()
+                {
+                    Name = "canRaiseQuotation", DisplayName = "Can Raise Quotation", Type = "boolean",
+                    DefaultValue = "false", Description = "Whether the holder may raise a quotation request from this task"
                 }
             }
         };
@@ -320,7 +381,12 @@ public class WorkflowActivityFactory : IWorkflowActivityFactory
                 new()
                 {
                     Name = "majority", DisplayName = "Majority Config", Type = "object", Required = false,
-                    Description = "Majority configuration (for inline mode)"
+                    Description = "Majority configuration (for inline mode); majority.targetVote is the vote whose majority completes the activity and becomes the decision"
+                },
+                new()
+                {
+                    Name = "voteMovements", DisplayName = "Vote Movements", Type = "object", Required = false,
+                    Description = "Map of vote option to movement F|B (e.g. {\"route_back\": \"B\"})"
                 },
                 new()
                 {
@@ -514,18 +580,39 @@ public class WorkflowActivityFactory : IWorkflowActivityFactory
             {
                 new()
                 {
-                    Name = "stages", DisplayName = "Stages", Type = "array", Required = true,
-                    Description = "Ordered list of stage definitions that each fan-out item must progress through"
+                    Name = "fanOutVariable", DisplayName = "Fan-Out Variable", Type = "string", Required = true,
+                    DefaultValue = "invitedCompanyIds",
+                    Description = "Workflow variable holding the list of item keys (company ids) to fan out over"
                 },
                 new()
                 {
-                    Name = "fanOutKey", DisplayName = "Fan-Out Key Variable", Type = "string", Required = true,
-                    Description = "Workflow variable holding the list of item keys to fan out over (e.g. 'companyIds')"
+                    Name = "activityName", DisplayName = "Activity Name", Type = "string", Required = false,
+                    Description = "Task name shown in the task list; defaults to the activity id"
                 },
                 new()
                 {
-                    Name = "timeoutDuration", DisplayName = "Timeout Duration", Type = "string", Required = false,
-                    Description = "ISO 8601 duration for each stage timeout (e.g. PT72H)"
+                    Name = "assigneeGroup", DisplayName = "Assignee Group", Type = "string", Required = false,
+                    Description = "Legacy single-group mode only (no stages declared): the group every task goes to, default ExtAdmin. With stages, each stage must declare its own assigneeGroup"
+                },
+                new()
+                {
+                    Name = "stages", DisplayName = "Stages", Type = "array", Required = false,
+                    Description = "Optional (omit for legacy single-group mode). Ordered stage definitions; each needs a name and an assigneeGroup: [{ name, assigneeGroup, assignmentRules, initialAssignmentStrategies, revisitAssignmentStrategies, actions: [{ value, label, to, complete }] }]"
+                },
+                new()
+                {
+                    Name = "initialStage", DisplayName = "Initial Stage", Type = "string", Required = false,
+                    Description = "Name of the stage each item starts in; defaults to the first stage"
+                },
+                new()
+                {
+                    Name = "dueAtVariable", DisplayName = "Due-At Variable", Type = "string", Required = false,
+                    Description = "Workflow variable holding the deadline applied to every fan-out task"
+                },
+                new()
+                {
+                    Name = "onTimeout", DisplayName = "On Timeout", Type = "object", Required = false,
+                    Description = "{ complete: <outcome> } applied to items still open when the deadline passes"
                 }
             }
         };

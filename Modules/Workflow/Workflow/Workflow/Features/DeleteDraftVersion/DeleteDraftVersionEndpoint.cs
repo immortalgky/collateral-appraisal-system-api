@@ -1,3 +1,4 @@
+using Workflow.Workflow.Models;
 using Workflow.Workflow.Repositories;
 using Carter;
 using MediatR;
@@ -26,10 +27,13 @@ public class DeleteDraftVersionEndpoint : ICarterModule
                 var result = await sender.Send(command, cancellationToken);
 
                 if (!result.IsSuccess)
-                    return Results.BadRequest(new { error = result.ErrorMessage });
+                    return result.IsNotFound
+                        ? Results.NotFound(new { error = result.ErrorMessage })
+                        : Results.Conflict(new { error = result.ErrorMessage });
 
                 return Results.NoContent();
             })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("DeleteDraftVersion")
             .WithTags("Workflows");
     }
@@ -45,6 +49,7 @@ public record DeleteDraftVersionResponse
 {
     public bool IsSuccess { get; init; }
     public string? ErrorMessage { get; init; }
+    public bool IsNotFound { get; init; }
 }
 
 public class DeleteDraftVersionCommandHandler : IRequestHandler<DeleteDraftVersionCommand, DeleteDraftVersionResponse>
@@ -61,11 +66,19 @@ public class DeleteDraftVersionCommandHandler : IRequestHandler<DeleteDraftVersi
     {
         var version = await _versionRepository.GetByIdAsync(request.VersionId, cancellationToken);
         if (version is null || version.DefinitionId != request.DefinitionId)
-            return new DeleteDraftVersionResponse { IsSuccess = false, ErrorMessage = "Version not found" };
+            return new DeleteDraftVersionResponse { IsSuccess = false, IsNotFound = true, ErrorMessage = "Version not found" };
+
+        // Published is live; Deprecated/Archived may still be pinned by in-flight instances (FK Restrict).
+        if (version.Status != VersionStatus.Draft)
+            return new DeleteDraftVersionResponse
+            {
+                IsSuccess = false,
+                ErrorMessage = $"Only Draft versions can be deleted (version {version.Version} is {version.Status})"
+            };
 
         var deleted = await _versionRepository.DeleteAsync(request.VersionId, cancellationToken);
         if (!deleted)
-            return new DeleteDraftVersionResponse { IsSuccess = false, ErrorMessage = "Only draft versions can be deleted" };
+            return new DeleteDraftVersionResponse { IsSuccess = false, ErrorMessage = "Only Draft versions can be deleted" };
 
         return new DeleteDraftVersionResponse { IsSuccess = true };
     }

@@ -475,7 +475,7 @@ public class ActivityProcessPipelineTests
               {"value":"R","movement":"B"}
             ]}}]}
             """;
-        var instance = BuildInstanceWithDefinition(workflowInstanceId, definitionJson);
+        var instance = await BuildInstanceWithDefinitionAsync(db, workflowInstanceId, definitionJson);
 
         var instanceRepo = Substitute.For<IWorkflowInstanceRepository>();
         instanceRepo.GetByIdAsync(workflowInstanceId, Arg.Any<CancellationToken>()).Returns(instance);
@@ -495,14 +495,19 @@ public class ActivityProcessPipelineTests
         result.IsSuccess.Should().Be(shouldSucceed);
     }
 
-    private static WorkflowInstance BuildInstanceWithDefinition(Guid id, string definitionJson)
+    // The pipeline resolves movement from the schema of the version pinned on the instance (never the
+    // header row), so the version row has to exist in the in-memory db.
+    private static async Task<WorkflowInstance> BuildInstanceWithDefinitionAsync(
+        WorkflowDbContext db, Guid id, string definitionJson)
     {
-        var definition = global::Workflow.Workflow.Models.WorkflowDefinition.Create(
-            "test-wf", "desc", definitionJson, "Test", "tester");
-        var instance = WorkflowInstance.Create(definition.Id, "wf-1", null, "tester");
+        var definitionId = Guid.NewGuid();
+        var version = global::Workflow.Workflow.Models.WorkflowDefinitionVersion.Create(
+            definitionId, 1, "test-wf", "desc", definitionJson, "Test", "tester");
+        db.WorkflowDefinitionVersions.Add(version);
+        await db.SaveChangesAsync();
+
+        var instance = WorkflowInstance.Create(definitionId, version.Id, "wf-1", null, "tester");
         instance.Id = id;
-        typeof(WorkflowInstance).GetProperty(nameof(WorkflowInstance.WorkflowDefinition))!
-            .SetValue(instance, definition);
         return instance;
     }
 }

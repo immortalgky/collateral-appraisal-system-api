@@ -57,7 +57,7 @@ public class GetAppraisalWorkflowProgressQueryHandler(
     // @RequestId     = requestId as Guid   (PendingTasks/CompletedTasks store it as uniqueidentifier)
     // @AppraisalId   = appraisalId as Guid (AppraisalAssignments is keyed by AppraisalId)
     private const string Wave1Sql = """
-                                    SELECT wi.Id, wi.WorkflowDefinitionId, wi.Status, wi.CurrentActivityId, wi.Variables
+                                    SELECT wi.Id, wi.WorkflowDefinitionId, wi.WorkflowDefinitionVersionId, wi.Status, wi.CurrentActivityId, wi.Variables
                                     FROM workflow.WorkflowInstances wi
                                     WHERE wi.CorrelationId = @CorrelationId;
 
@@ -141,25 +141,30 @@ public class GetAppraisalWorkflowProgressQueryHandler(
                                     ORDER BY AssignedAt DESC, CreatedAt DESC;
                                     """;
 
-    // Wave 2 (instance exists): completed activity IDs + workflow definition JSON.
+    // Wave 2 (instance exists): completed activity IDs + the schema of the version the instance is
+    // pinned to. Never the header WorkflowDefinitions.JsonDefinition: publish rewrites that row, and an
+    // in-flight appraisal must render the steps of the version the engine is routing it on.
     private const string Wave2Sql = """
                                     SELECT DISTINCT ActivityId
                                     FROM workflow.WorkflowActivityExecutions
                                     WHERE WorkflowInstanceId = @WorkflowInstanceId
                                       AND Status = 'Completed';
 
-                                    SELECT JsonDefinition
-                                    FROM workflow.WorkflowDefinitions
-                                    WHERE Id = @DefinitionId;
+                                    SELECT JsonSchema
+                                    FROM workflow.WorkflowDefinitionVersions
+                                    WHERE Id = @VersionId;
                                     """;
 
-    // Fallback when no instance: latest active appraisal workflow definition.
+    // Fallback when no instance: the current Published version (Status = 1) of the latest active
+    // appraisal workflow definition — what a new instance would run.
     private const string FallbackDefinitionSql = """
-                                                 SELECT TOP 1 JsonDefinition
-                                                 FROM workflow.WorkflowDefinitions
-                                                 WHERE IsActive = 1
-                                                   AND Category = 'Appraisal'
-                                                 ORDER BY CreatedOn DESC
+                                                 SELECT TOP 1 v.JsonSchema
+                                                 FROM workflow.WorkflowDefinitionVersions v
+                                                 JOIN workflow.WorkflowDefinitions d ON d.Id = v.DefinitionId
+                                                 WHERE d.IsActive = 1
+                                                   AND d.Category = 'Appraisal'
+                                                   AND v.Status = 1
+                                                 ORDER BY d.CreatedOn DESC, v.Version DESC
                                                  """;
 
     // ── Handler ───────────────────────────────────────────────────────────────
@@ -201,7 +206,7 @@ public class GetAppraisalWorkflowProgressQueryHandler(
         {
             using var wave2 = await connection.QueryMultipleAsync(
                 Wave2Sql,
-                new { WorkflowInstanceId = instance.Id, DefinitionId = instance.WorkflowDefinitionId });
+                new { WorkflowInstanceId = instance.Id, VersionId = instance.WorkflowDefinitionVersionId });
 
             completedActivityIds = (await wave2.ReadAsync<string>()).ToList();
             definitionJson = await wave2.ReadSingleOrDefaultAsync<string?>();
@@ -504,6 +509,7 @@ public class GetAppraisalWorkflowProgressQueryHandler(
     {
         public Guid Id { get; set; }
         public Guid WorkflowDefinitionId { get; set; }
+        public Guid WorkflowDefinitionVersionId { get; set; }
         public string Status { get; set; } = default!;
         public string? CurrentActivityId { get; set; }
         public string? Variables { get; set; }

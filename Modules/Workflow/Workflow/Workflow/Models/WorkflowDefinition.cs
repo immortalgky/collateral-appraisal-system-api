@@ -39,14 +39,16 @@ public class WorkflowDefinition : Entity<Guid>
         };
     }
 
+    /// <summary>
+    /// Name is immutable: the engine looks the definition up by Name when starting a workflow for a new
+    /// request, so renaming a live definition breaks workflow start for every request that follows.
+    /// </summary>
     public void UpdateDefinition(
-        string name,
         string description,
         string jsonDefinition,
         string category,
         string updatedBy)
     {
-        Name = name;
         Description = description;
         JsonDefinition = jsonDefinition;
         Category = category;
@@ -55,8 +57,12 @@ public class WorkflowDefinition : Entity<Guid>
         Version++;
     }
 
-    public void SetActive(bool isActive)
+    /// <summary>Stamps the audit fields like <see cref="UpdateDefinition"/>, but never bumps Version.</summary>
+    public void SetActive(bool isActive, string updatedBy)
     {
+        if (IsActive == isActive) return;
         IsActive = isActive;
+        UpdatedOn = DateTime.Now;
+        UpdatedBy = updatedBy;
     }
 }

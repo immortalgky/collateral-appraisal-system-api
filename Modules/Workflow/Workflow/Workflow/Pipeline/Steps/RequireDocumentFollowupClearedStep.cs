@@ -13,6 +13,7 @@ namespace Workflow.Workflow.Pipeline.Steps;
 /// </summary>
 public class RequireDocumentFollowupClearedStep(
     IWorkflowInstanceRepository workflowInstanceRepository,
+    IWorkflowDefinitionVersionRepository versionRepository,
     IAssignmentRepository assignmentRepository,
     IDocumentFollowupGate documentFollowupGate,
     ILogger<RequireDocumentFollowupClearedStep> logger) : IActivityProcessStep
@@ -27,7 +28,7 @@ public class RequireDocumentFollowupClearedStep(
 
     public async Task<ProcessStepResult> ExecuteAsync(ProcessStepContext ctx, CancellationToken ct)
     {
-        // Load the workflow instance (includes WorkflowDefinition)
+        // Load the workflow instance
         var workflowInstance =
             await workflowInstanceRepository.GetByIdAsync(ctx.WorkflowInstanceId, ct);
 
@@ -39,8 +40,10 @@ public class RequireDocumentFollowupClearedStep(
             return ProcessStepResult.Pass(); // Can't block — instance missing
         }
 
-        // Check if this activity opted in to the followup gate
-        if (!ActivityFollowupHelpers.ActivityCanRaiseFollowup(workflowInstance, ctx.ActivityId))
+        // Check if this activity opted in to the followup gate — on the schema version the instance runs
+        var pinnedVersion = await versionRepository.GetByIdAsync(workflowInstance.WorkflowDefinitionVersionId, ct);
+        var schemaJson = pinnedVersion?.JsonSchema;
+        if (!ActivityFollowupHelpers.ActivityCanRaiseFollowup(schemaJson, ctx.ActivityId))
         {
             logger.LogDebug(
                 "Activity {ActivityId} has not opted in to document followup gate, skipping",
@@ -54,7 +57,7 @@ public class RequireDocumentFollowupClearedStep(
             ? parsed
             : workflowInstance.Id;
 
-        var taskName = ActivityFollowupHelpers.ResolveActivityName(workflowInstance, ctx.ActivityId)
+        var taskName = ActivityFollowupHelpers.ResolveActivityName(schemaJson, ctx.ActivityId)
                        ?? ctx.ActivityId;
 
         var pendingTask = await assignmentRepository.GetPendingTaskAsync(

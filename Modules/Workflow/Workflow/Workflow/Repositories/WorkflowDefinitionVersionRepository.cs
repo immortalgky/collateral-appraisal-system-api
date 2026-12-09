@@ -112,7 +112,7 @@ public class WorkflowDefinitionVersionRepository : IWorkflowDefinitionVersionRep
         if (version is null)
             return false;
 
-        if (version.Status == VersionStatus.Published)
+        if (version.Status != VersionStatus.Draft)
             return false;
 
         _dbSet.Remove(version);

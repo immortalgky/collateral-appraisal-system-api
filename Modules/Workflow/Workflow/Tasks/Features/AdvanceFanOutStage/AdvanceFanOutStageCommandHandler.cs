@@ -89,8 +89,10 @@ public class AdvanceFanOutStageCommandHandler(
         if (instance is null)
             return new AdvanceFanOutStageResult(false, "WorkflowInstance not found");
 
-        // 3. Parse workflow JSON to get stage definitions for this activity
-        var jsonDef = instance.WorkflowDefinition?.JsonDefinition;
+        // 3. Parse the pinned version's schema to get stage definitions for this activity
+        var pinnedVersion = await dbContext.WorkflowDefinitionVersions
+            .FindAsync([instance.WorkflowDefinitionVersionId], cancellationToken);
+        var jsonDef = pinnedVersion?.JsonSchema;
         if (string.IsNullOrEmpty(jsonDef))
             return await FallbackToResumeAsync(command, task, companyId, cancellationToken);
 

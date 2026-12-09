@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Workflow.Workflow.Models;
 using Workflow.Workflow.Schema;
 using DomainBreakingChange = Workflow.Workflow.Models.BreakingChange;
 
@@ -13,29 +12,57 @@ public enum InstanceImpactClassification
     Unsafe
 }
 
+/// <summary>
+/// The only facts impact analysis needs about an in-flight instance. Projected straight from SQL
+/// (no Variables JSON, no tracked entities) because one version can pin 100k+ Suspended instances.
+/// Safe/Unsafe depends only on where the instance is NOW (the old schema's forward reachability from its
+/// current activity), so the full population is summarised as counts per activity and only a sample is
+/// listed per instance.
+/// </summary>
+public record InstanceImpactInput(Guid Id, string CurrentActivityId, DateTime StartedOn);
+
+/// <summary>How many in-flight instances currently wait at <paramref name="CurrentActivityId"/>.</summary>
+public record ActivityInstanceCount(string CurrentActivityId, int Count);
+
 public record InstanceClassification(
     Guid InstanceId,
     string CurrentActivityId,
     DateTime StartedOn,
     InstanceImpactClassification Classification);
 
+/// <param name="PreviousPublishedVersionId">The currently Published version the draft was diffed against
+/// (the one whose instances are counted here); null on a first publish.</param>
 public record PublishImpactReport(
     IReadOnlyList<DomainBreakingChange> BreakingChanges,
     string BreakingChangeHash,
     int SafeCount,
     int UnsafeCount,
-    IReadOnlyList<InstanceClassification> Sample);
+    IReadOnlyList<InstanceClassification> Sample,
+    Guid? PreviousPublishedVersionId = null);
 
 public interface IInstanceImpactAnalyzer
 {
     /// <summary>
-    /// Classifies each instance as Safe or Unsafe relative to the old/new schema diff.
+    /// Classifies in-flight instances as Safe or Unsafe relative to the old/new schema diff.
     /// Unsafe = the instance currently sits on, or can reach, an activity affected by a breaking change.
+    /// Reachability follows every followed edge, including route-back loops to already-completed
+    /// activities. <paramref name="countsByActivity"/> covers ALL instances (exact totals);
+    /// <paramref name="sample"/> is the capped list shown to the operator.
     /// </summary>
     PublishImpactReport Analyze(
-        IReadOnlyList<WorkflowInstance> instances,
+        IReadOnlyList<ActivityInstanceCount> countsByActivity,
+        IReadOnlyList<InstanceImpactInput> sample,
         WorkflowSchema oldSchema,
         WorkflowSchema newSchema,
+        IReadOnlyList<DomainBreakingChange> breakingChanges);
+
+    /// <summary>
+    /// Safe/Unsafe for each distinct activity id an instance can be waiting at, by the same rules as
+    /// <see cref="Analyze"/>. Compute once per distinct activity, not once per instance.
+    /// </summary>
+    IReadOnlyDictionary<string, InstanceImpactClassification> ClassifyActivities(
+        IEnumerable<string> activityIds,
+        WorkflowSchema oldSchema,
         IReadOnlyList<DomainBreakingChange> breakingChanges);
 
     /// <summary>
@@ -53,19 +80,52 @@ public interface IInstanceImpactAnalyzer
 
 public class InstanceImpactAnalyzer : IInstanceImpactAnalyzer
 {
-    private const int SampleLimit = 50;
+    public const int SampleLimit = 50;
 
     public PublishImpactReport Analyze(
-        IReadOnlyList<WorkflowInstance> instances,
+        IReadOnlyList<ActivityInstanceCount> countsByActivity,
+        IReadOnlyList<InstanceImpactInput> sample,
         WorkflowSchema oldSchema,
         WorkflowSchema newSchema,
         IReadOnlyList<DomainBreakingChange> breakingChanges)
     {
-        if (instances is null) throw new ArgumentNullException(nameof(instances));
+        if (countsByActivity is null) throw new ArgumentNullException(nameof(countsByActivity));
+        if (sample is null) throw new ArgumentNullException(nameof(sample));
         if (oldSchema is null) throw new ArgumentNullException(nameof(oldSchema));
         if (newSchema is null) throw new ArgumentNullException(nameof(newSchema));
         if (breakingChanges is null) throw new ArgumentNullException(nameof(breakingChanges));
 
+        var affectedIds = AffectedActivityIds(breakingChanges);
+
+        // One classification per distinct current activity, however many instances wait there.
+        var byActivity = new Dictionary<string, InstanceImpactClassification>();
+        InstanceImpactClassification Classify(string activityId)
+        {
+            if (!byActivity.TryGetValue(activityId, out var classification))
+                byActivity[activityId] = classification = ClassifyActivity(activityId, oldSchema, affectedIds);
+            return classification;
+        }
+
+        var safe = 0;
+        var unsafeCount = 0;
+        foreach (var group in countsByActivity.GroupBy(c => c.CurrentActivityId ?? string.Empty))
+        {
+            var count = group.Sum(c => c.Count);
+            if (Classify(group.Key) == InstanceImpactClassification.Safe) safe += count;
+            else unsafeCount += count;
+        }
+
+        var sampleOut = sample
+            .Take(SampleLimit)
+            .Select(i => new InstanceClassification(i.Id, i.CurrentActivityId, i.StartedOn, Classify(i.CurrentActivityId ?? string.Empty)))
+            .ToList();
+        var hash = ComputeBreakingChangeHash(breakingChanges);
+
+        return new PublishImpactReport(breakingChanges, hash, safe, unsafeCount, sampleOut);
+    }
+
+    private static HashSet<string> AffectedActivityIds(IReadOnlyList<DomainBreakingChange> breakingChanges)
+    {
         var removedActivityIds = breakingChanges
             .Where(c => c.Type == "ActivityRemoved")
             .Select(c => c.AffectedComponent)
@@ -98,67 +158,51 @@ public class InstanceImpactAnalyzer : IInstanceImpactAnalyzer
         affectedIds.UnionWith(requiredPropAddedActivityIds);
         affectedIds.UnionWith(transitionRemovedSourceIds);
 
-        var classifications = new List<InstanceClassification>(instances.Count);
-        var safe = 0;
-        var unsafeCount = 0;
-
-        foreach (var instance in instances)
-        {
-            var classification = ClassifyInstance(instance, oldSchema, affectedIds);
-            if (classification == InstanceImpactClassification.Safe) safe++;
-            else unsafeCount++;
-
-            classifications.Add(new InstanceClassification(
-                instance.Id,
-                instance.CurrentActivityId,
-                instance.StartedOn,
-                classification));
-        }
-
-        var sample = classifications.Take(SampleLimit).ToList();
-        var hash = ComputeBreakingChangeHash(breakingChanges);
-
-        return new PublishImpactReport(breakingChanges, hash, safe, unsafeCount, sample);
+        return affectedIds;
     }
 
-    private InstanceImpactClassification ClassifyInstance(
-        WorkflowInstance instance,
+    private static InstanceImpactClassification ClassifyActivity(
+        string currentActivityId,
         WorkflowSchema oldSchema,
         HashSet<string> affectedActivityIds)
     {
         if (affectedActivityIds.Count == 0)
             return InstanceImpactClassification.Safe;
 
-        var completed = instance.ActivityExecutions
-            .Select(e => e.ActivityId)
-            .ToHashSet();
+        // Completed activities are NOT skipped: a route-back loop can send the instance straight back to one.
+        var reachable = ComputeReachableInternal(oldSchema, currentActivityId);
+        if (!string.IsNullOrEmpty(currentActivityId))
+            reachable.Add(currentActivityId);
 
-        var reachable = ComputeReachableInternal(oldSchema, instance.CurrentActivityId, completed);
+        return reachable.Any(affectedActivityIds.Contains)
+            ? InstanceImpactClassification.Unsafe
+            : InstanceImpactClassification.Safe;
+    }
 
-        if (!string.IsNullOrEmpty(instance.CurrentActivityId))
-            reachable.Add(instance.CurrentActivityId);
-
-        foreach (var id in reachable)
-        {
-            if (affectedActivityIds.Contains(id))
-                return InstanceImpactClassification.Unsafe;
-        }
-
-        return InstanceImpactClassification.Safe;
+    public IReadOnlyDictionary<string, InstanceImpactClassification> ClassifyActivities(
+        IEnumerable<string> activityIds,
+        WorkflowSchema oldSchema,
+        IReadOnlyList<DomainBreakingChange> breakingChanges)
+    {
+        var affected = AffectedActivityIds(breakingChanges);
+        // A null id (an instance row with no current activity) is keyed as "", same as Analyze does.
+        return activityIds.Select(id => id ?? string.Empty).Distinct()
+            .ToDictionary(id => id, id => ClassifyActivity(id, oldSchema, affected));
     }
 
     public HashSet<string> ComputeReachable(WorkflowSchema schema, string startActivityId)
-        => ComputeReachableInternal(schema, startActivityId, skip: null);
+        => ComputeReachableInternal(schema, startActivityId);
 
     private static HashSet<string> ComputeReachableInternal(
         WorkflowSchema schema,
-        string startActivityId,
-        HashSet<string>? skip)
+        string startActivityId)
     {
         var visited = new HashSet<string>();
         if (string.IsNullOrEmpty(startActivityId)) return visited;
 
+        // Only edges the engine can follow (Exception/Timeout edges are never taken).
         var transitionsBySource = schema.Transitions
+            .Where(t => t.IsFollowed())
             .GroupBy(t => t.From)
             .ToDictionary(g => g.Key, g => g.Select(t => t.To).ToList());
 
@@ -174,7 +218,6 @@ public class InstanceImpactAnalyzer : IInstanceImpactAnalyzer
             foreach (var next in nexts)
             {
                 if (visited.Contains(next)) continue;
-                if (skip != null && skip.Contains(next)) continue;
                 queue.Enqueue(next);
             }
         }

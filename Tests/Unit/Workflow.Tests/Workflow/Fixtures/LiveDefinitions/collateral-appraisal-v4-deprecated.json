@@ -1,0 +1,1302 @@
+{
+ "id": "appraisal-workflow",
+ "name": "Collateral Appraisal Workflow",
+ "description": "Complete appraisal workflow from initiation check through approval",
+ "category": "Appraisal",
+ "activities": [
+  {
+   "id": "start",
+   "name": "Workflow Start",
+   "type": "StartActivity",
+   "description": "Initial workflow entry point",
+   "properties": {},
+   "position": {
+    "x": 100,
+    "y": 100
+   },
+   "requiredRoles": [],
+   "timeoutDuration": null,
+   "isStartActivity": true,
+   "isEndActivity": false
+  },
+  {
+   "id": "appraisal-initiation-check",
+   "name": "Appraisal Initiation Check",
+   "type": "TaskActivity",
+   "description": "Request checker reviews the initiated appraisal request for completeness and accuracy",
+   "properties": {
+    "activityName": "InitiationCheck",
+    "assigneeGroup": "RequestChecker",
+    "assignmentStrategies": "started_by",
+    "initialAssignmentStrategies": [
+     "started_by"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "timeoutDuration": "PT48H",
+    "decisionConditions": {
+     "proceed": "appraisal_initiation_check_decisionTaken == 'P'",
+     "route_back": "appraisal_initiation_check_decisionTaken == 'R'",
+     "cancel": "appraisal_initiation_check_decisionTaken == 'C'"
+    },
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "system",
+      "movement": "F"
+     },
+     {
+      "value": "R",
+      "label": "Route Back",
+      "assignmentMode": "system",
+      "movement": "B"
+     },
+     {
+      "value": "C",
+      "label": "Cancel",
+      "assignmentMode": "system",
+      "movement": "C"
+     }
+    ]
+   },
+   "position": {
+    "x": 150,
+    "y": 100
+   },
+   "requiredRoles": [
+    "RequestChecker"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "appraisal-initiation",
+   "name": "Appraisal Initiation",
+   "type": "TaskActivity",
+   "description": "Request maker provides additional information when routed back",
+   "properties": {
+    "activityName": "AppraisalInitiation",
+    "assigneeGroup": "RequestMaker",
+    "assignmentStrategies": "started_by",
+    "initialAssignmentStrategies": [
+     "started_by"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "timeoutDuration": "PT48H",
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "system",
+      "movement": "F"
+     }
+    ],
+    "inputMappings": {
+     "isPma": "isPma",
+     "facilityLimit": "facilityLimit",
+     "priority": "priority",
+     "hasAppraisalBook": "hasAppraisalBook"
+    }
+   },
+   "position": {
+    "x": 150,
+    "y": 250
+   },
+   "requiredRoles": [
+    "RequestMaker"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "await-appraisal-created",
+   "name": "Await Appraisal Created",
+   "type": "AwaitSignalActivity",
+   "description": "Suspends workflow until the Appraisal aggregate is created by the async handler",
+   "properties": {
+    "signalName": "AppraisalCreated",
+    "correlationKey": "requestId",
+    "completionVariable": "appraisalId"
+   },
+   "position": {
+    "x": 175,
+    "y": 100
+   },
+   "requiredRoles": [],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "initial-routing",
+   "name": "Initial Routing",
+   "type": "RoutingActivity",
+   "description": "Evaluates routing conditions to determine workflow path — auto-assign to external company or route to internal admin",
+   "properties": {
+    "routingConditions": {
+     "auto_assign_internal": "hasAppraisalBook == true",
+     "pma_flow": "isPma == true",
+     "admin_review": "priority == 'high' || bankingSegment == 'IBG' || channel == 'MANUAL'"
+    },
+    "defaultDecision": "auto_assign_external"
+   },
+   "position": {
+    "x": 200,
+    "y": 100
+   },
+   "requiredRoles": [],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "int-pma-input",
+   "name": "PMA Property Input",
+   "type": "TaskActivity",
+   "description": "Internal appraisal staff keys in PMA property values before the external company round-robin. Runs once: after completion int_pma_input_decisionTaken=='P' is persisted, so any later route-back through initial-routing is guarded to bypass straight to company-selection instead of re-entering this activity.",
+   "properties": {
+    "activityName": "IntPmaInput",
+    "assigneeGroup": "IntAppraisalStaff",
+    "assignmentStrategies": "round_robin",
+    "initialAssignmentStrategies": [
+     "round_robin"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "timeoutDuration": "PT48H",
+    "decisionConditions": {
+     "proceed": "int_pma_input_decisionTaken == 'P'"
+    },
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "system",
+      "movement": "F"
+     }
+    ]
+   },
+   "position": {
+    "x": 250,
+    "y": 160
+   },
+   "requiredRoles": [
+    "IntAppraisalStaff"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "appraisal-assignment",
+   "name": "Appraisal Assignment",
+   "type": "TaskActivity",
+   "description": "Internal admin reviews the request and decides to assign to external company or internal appraisal",
+   "properties": {
+    "activityName": "AppraisalAssignment",
+    "assigneeGroup": "IntAdmin",
+    "assignmentStrategies": "pool",
+    "initialAssignmentStrategies": [
+     "pool"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "canRaiseFollowup": true,
+    "canRaiseQuotation": true,
+    "timeoutDuration": "PT72H",
+    "decisionConditions": {
+     "route_external": "appraisal_assignment_decisionTaken == 'EXT'",
+     "route_internal": "appraisal_assignment_decisionTaken == 'INT'",
+     "reject": "appraisal_assignment_decisionTaken == 'C'",
+     "request_more_info": "appraisal_assignment_decisionTaken == 'R'",
+     "proceed": "appraisal_assignment_decisionTaken == 'P'"
+    },
+    "actions": [
+     {
+      "value": "EXT",
+      "label": "Route to External",
+      "assignmentMode": "user",
+      "movement": "F"
+     },
+     {
+      "value": "INT",
+      "label": "Route to Internal",
+      "assignmentMode": "user",
+      "movement": "F"
+     },
+     {
+      "value": "C",
+      "label": "Cancel",
+      "assignmentMode": "system",
+      "movement": "C"
+     },
+     {
+      "value": "R",
+      "label": "Request More Info",
+      "assignmentMode": "system",
+      "movement": "B"
+     },
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "system",
+      "condition": "assignmentType == 'External' || assignmentType == 'Internal'",
+      "movement": "F"
+     }
+    ],
+    "inputMappings": {
+     "assignmentMethod": "assignmentMethod",
+     "selectedCompanyId": "selectedCompanyId",
+     "selectedCompanyName": "selectedCompanyName",
+     "internalFollowupStaffId": "internalFollowupStaffId",
+     "internalFollowupMethod": "internalFollowupMethod"
+    }
+   },
+   "position": {
+    "x": 300,
+    "y": 100
+   },
+   "requiredRoles": [
+    "IntAdmin"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "company-selection",
+   "name": "Company Selection",
+   "type": "CompanySelectionActivity",
+   "description": "Selects external company via round-robin or manual assignment",
+   "properties": {},
+   "position": {
+    "x": 300,
+    "y": 175
+   },
+   "requiredRoles": [],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "internal-followup-selection",
+   "name": "Internal Followup Selection",
+   "type": "InternalFollowupSelectionActivity",
+   "description": "Selects internal followup staff via round-robin or uses admin-selected staff",
+   "properties": {},
+   "position": {
+    "x": 300,
+    "y": 193
+   },
+   "requiredRoles": [],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "ext-appraisal-assignment",
+   "name": "External Appraisal Assignment",
+   "type": "TaskActivity",
+   "description": "External company admin handles appointment, fee, and assigns to company appraiser",
+   "properties": {
+    "activityName": "ExtAppraisalAssignment",
+    "assigneeGroup": "ExtAdmin",
+    "teamIdVariable": "assignedCompanyId",
+    "assignmentRules": {
+     "teamConstrained": true
+    },
+    "assignmentStrategies": "round_robin",
+    "initialAssignmentStrategies": [
+     "round_robin"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "timeoutDuration": "PT48H",
+    "decisionConditions": {
+     "proceed": "ext_appraisal_assignment_decisionTaken == 'P'",
+     "cancel": "ext_appraisal_assignment_decisionTaken == 'C'",
+     "route_back": "ext_appraisal_assignment_decisionTaken == 'R'"
+    },
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "user",
+      "movement": "F"
+     },
+     {
+      "value": "C",
+      "label": "Cancel",
+      "assignmentMode": "system",
+      "movement": "B"
+     },
+     {
+      "value": "R",
+      "label": "Route Back",
+      "assignmentMode": "system",
+      "movement": "B"
+     }
+    ]
+   },
+   "position": {
+    "x": 300,
+    "y": 212
+   },
+   "requiredRoles": [
+    "ExtAdmin"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "ext-appraisal-execution",
+   "name": "External Appraisal Execution",
+   "type": "TaskActivity",
+   "description": "External appraiser conducts the property appraisal",
+   "properties": {
+    "activityName": "ExtAppraisalExecution",
+    "assigneeGroup": "ExtAppraisalStaff",
+    "teamIdVariable": "assignedCompanyId",
+    "assignmentRules": {
+     "teamConstrained": true
+    },
+    "assignmentStrategies": "round_robin",
+    "initialAssignmentStrategies": [
+     "round_robin"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "timeoutDuration": "PT72H",
+    "decisionConditions": {
+     "proceed": "ext_appraisal_execution_decisionTaken == 'P'",
+     "route_back": "ext_appraisal_execution_decisionTaken == 'R'"
+    },
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "user",
+      "movement": "F"
+     },
+     {
+      "value": "R",
+      "label": "Route Back",
+      "assignmentMode": "system",
+      "movement": "B"
+     }
+    ]
+   },
+   "position": {
+    "x": 300,
+    "y": 250
+   },
+   "requiredRoles": [
+    "ExtAppraisalStaff"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "ext-appraisal-check",
+   "name": "External Appraisal Check",
+   "type": "TaskActivity",
+   "description": "External checker reviews the appraisal work for accuracy and completeness",
+   "properties": {
+    "activityName": "ExtAppraisalCheck",
+    "assigneeGroup": "ExtAppraisalChecker",
+    "teamIdVariable": "assignedCompanyId",
+    "assignmentRules": {
+     "teamConstrained": true
+    },
+    "assignmentStrategies": "round_robin",
+    "initialAssignmentStrategies": [
+     "round_robin"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "timeoutDuration": "PT48H",
+    "decisionConditions": {
+     "proceed": "ext_appraisal_check_decisionTaken == 'P'",
+     "route_back": "ext_appraisal_check_decisionTaken == 'R'"
+    },
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "user",
+      "movement": "F"
+     },
+     {
+      "value": "R",
+      "label": "Route Back",
+      "assignmentMode": "system",
+      "movement": "B"
+     }
+    ]
+   },
+   "position": {
+    "x": 300,
+    "y": 400
+   },
+   "requiredRoles": [
+    "ExtAppraisalChecker"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "ext-appraisal-verification",
+   "name": "External Appraisal Verification",
+   "type": "TaskActivity",
+   "description": "External verifier performs final verification before handoff to internal",
+   "properties": {
+    "activityName": "ExtAppraisalVerification",
+    "assigneeGroup": "ExtAppraisalVerifier",
+    "teamIdVariable": "assignedCompanyId",
+    "assignmentRules": {
+     "teamConstrained": true
+    },
+    "assignmentStrategies": "round_robin",
+    "initialAssignmentStrategies": [
+     "round_robin"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "timeoutDuration": "PT24H",
+    "decisionConditions": {
+     "proceed": "ext_appraisal_verification_decisionTaken == 'P'",
+     "route_back": "ext_appraisal_verification_decisionTaken == 'R'"
+    },
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "system",
+      "movement": "F"
+     },
+     {
+      "value": "R",
+      "label": "Route Back",
+      "assignmentMode": "system",
+      "movement": "B"
+     }
+    ]
+   },
+   "position": {
+    "x": 300,
+    "y": 550
+   },
+   "requiredRoles": [
+    "ExtAppraisalVerifier"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "appraisal-book-verification",
+   "name": "Appraisal Book Verification",
+   "type": "TaskActivity",
+   "description": "Internal appraisal staff verifies the external company appraisal book",
+   "properties": {
+    "activityName": "AppraisalBookVerification",
+    "assigneeGroup": "IntAppraisalStaff",
+    "assignmentStrategies": "variable_assignee",
+    "initialAssignmentStrategies": [
+     "variable_assignee",
+     "round_robin"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "assigneeVariable": "internalFollowupStaffId",
+    "timeoutDuration": "PT72H",
+    "decisionConditions": {
+     "proceed": "appraisal_book_verification_decisionTaken == 'P'",
+     "route_back_ext_admin": "appraisal_book_verification_decisionTaken == 'EA'",
+     "route_back_ext_checker": "appraisal_book_verification_decisionTaken == 'EC'"
+    },
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "system",
+      "movement": "F"
+     },
+     {
+      "value": "EA",
+      "label": "Route Back to External Admin",
+      "assignmentMode": "system",
+      "movement": "B"
+     },
+     {
+      "value": "EC",
+      "label": "Route Back to External Checker",
+      "assignmentMode": "system",
+      "movement": "B"
+     }
+    ]
+   },
+   "position": {
+    "x": 300,
+    "y": 650
+   },
+   "requiredRoles": [
+    "IntAppraisalStaff"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "int-appraisal-execution",
+   "name": "Internal Appraisal Execution",
+   "type": "TaskActivity",
+   "description": "Internal appraisal staff conducts the property appraisal",
+   "properties": {
+    "activityName": "IntAppraisalExecution",
+    "assigneeGroup": "IntAppraisalStaff",
+    "assignmentStrategies": "round_robin",
+    "initialAssignmentStrategies": [
+     "round_robin"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "canRaiseFollowup": true,
+    "timeoutDuration": "PT72H",
+    "decisionConditions": {
+     "proceed": "int_appraisal_execution_decisionTaken == 'P'",
+     "route_back": "int_appraisal_execution_decisionTaken == 'R'"
+    },
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "system",
+      "movement": "F"
+     },
+     {
+      "value": "R",
+      "label": "Route Back",
+      "assignmentMode": "system",
+      "movement": "B"
+     }
+    ]
+   },
+   "position": {
+    "x": 300,
+    "y": 750
+   },
+   "requiredRoles": [
+    "IntAppraisalStaff"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "int-appraisal-check",
+   "name": "Internal Appraisal Check",
+   "type": "TaskActivity",
+   "description": "Internal checker reviews the appraisal work for accuracy and completeness",
+   "properties": {
+    "activityName": "IntAppraisalCheck",
+    "assigneeGroup": "IntAppraisalChecker",
+    "assignmentRules": {
+     "teamConstrained": true
+    },
+    "assignmentStrategies": "round_robin",
+    "initialAssignmentStrategies": [
+     "round_robin"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "canRaiseFollowup": true,
+    "timeoutDuration": "PT48H",
+    "decisionConditions": {
+     "proceed": "int_appraisal_check_decisionTaken == 'P'",
+     "route_back": "int_appraisal_check_decisionTaken == 'R'"
+    },
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "system",
+      "movement": "F"
+     },
+     {
+      "value": "R",
+      "label": "Route Back",
+      "assignmentMode": "system",
+      "movement": "B"
+     }
+    ]
+   },
+   "position": {
+    "x": 300,
+    "y": 850
+   },
+   "requiredRoles": [
+    "IntAppraisalChecker"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "int-appraisal-verification",
+   "name": "Internal Appraisal Verification",
+   "type": "TaskActivity",
+   "description": "Internal verifier performs final verification and sign-off",
+   "properties": {
+    "activityName": "IntAppraisalVerification",
+    "assigneeGroup": "IntAppraisalVerifier",
+    "assignmentRules": {
+     "teamConstrained": true
+    },
+    "assignmentStrategies": "round_robin",
+    "initialAssignmentStrategies": [
+     "round_robin"
+    ],
+    "revisitAssignmentStrategies": [
+     "previous_owner"
+    ],
+    "canRaiseFollowup": true,
+    "timeoutDuration": "PT24H",
+    "decisionConditions": {
+     "proceed": "int_appraisal_verification_decisionTaken == 'P'",
+     "route_back": "int_appraisal_verification_decisionTaken == 'R'"
+    },
+    "actions": [
+     {
+      "value": "P",
+      "label": "Proceed",
+      "assignmentMode": "system",
+      "movement": "F"
+     },
+     {
+      "value": "R",
+      "label": "Route Back",
+      "assignmentMode": "system",
+      "movement": "B"
+     }
+    ]
+   },
+   "position": {
+    "x": 300,
+    "y": 1000
+   },
+   "requiredRoles": [
+    "IntAppraisalVerifier"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "approval-tier-switch",
+   "name": "Approval Tier Routing",
+   "type": "SwitchActivity",
+   "description": "Routes appraisal to a meeting (>30M) or directly to committee approval based on appraisal value",
+   "properties": {
+    "expression": "appraisalValue",
+    "cases": [
+     "<= 30000000",
+     "> 30000000"
+    ]
+   },
+   "position": {
+    "x": 300,
+    "y": 1050
+   },
+   "requiredRoles": [],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "pending-meeting",
+   "name": "Pending Meeting",
+   "type": "MeetingActivity",
+   "description": "Waits for the Meeting Secretary to schedule and end an approval meeting for this appraisal",
+   "properties": {},
+   "position": {
+    "x": 500,
+    "y": 1100
+   },
+   "requiredRoles": [
+    "MeetingSecretary"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "pending-approval",
+   "name": "Committee Approval",
+   "type": "ApprovalActivity",
+   "description": "Appraisal committee reviews and votes — quorum and majority rules apply",
+   "properties": {
+    "activityName": "PendingApproval",
+    "voteOptions": [
+     "approve",
+     "reject",
+     "route_back"
+    ],
+    "voteMovements": {
+     "route_back": "B"
+    },
+    "memberSource": {
+     "type": "threshold",
+     "valueExpression": "appraisalValue",
+     "thresholds": [
+      {
+       "maxValue": 9999999.99,
+       "committeeCode": "SUB_COMMITTEE"
+      },
+      {
+       "maxValue": 30000000,
+       "committeeCode": "COMMITTEE"
+      },
+      {
+       "maxValue": null,
+       "committeeCode": "COMMITTEE_WITH_MEETING"
+      }
+     ]
+    },
+    "timeoutDuration": "PT72H",
+    "decisionConditions": {
+     "approve": "pending_approval_decision == 'approve'",
+     "route_back": "pending_approval_decision == 'route_back'"
+    }
+   },
+   "position": {
+    "x": 300,
+    "y": 1150
+   },
+   "requiredRoles": [
+    "AppraisalCommittee"
+   ],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": false
+  },
+  {
+   "id": "workflow-completed",
+   "name": "Appraisal Completed",
+   "type": "EndActivity",
+   "description": "Appraisal process successfully completed",
+   "properties": {
+    "completionMessage": "Appraisal has been successfully completed and approved"
+   },
+   "position": {
+    "x": 300,
+    "y": 1300
+   },
+   "requiredRoles": [],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": true
+  },
+  {
+   "id": "workflow-rejected",
+   "name": "Request Rejected",
+   "type": "EndActivity",
+   "description": "Request has been rejected or cancelled",
+   "properties": {
+    "completionMessage": "Request has been rejected and workflow terminated"
+   },
+   "position": {
+    "x": 700,
+    "y": 900
+   },
+   "requiredRoles": [],
+   "timeoutDuration": null,
+   "isStartActivity": false,
+   "isEndActivity": true
+  }
+ ],
+ "transitions": [
+  {
+   "id": "start-to-appraisal-initiation-check",
+   "from": "start",
+   "to": "appraisal-initiation-check",
+   "condition": "entrySource == 'UI'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "start-to-await-appraisal-created",
+   "from": "start",
+   "to": "await-appraisal-created",
+   "condition": "entrySource != 'UI'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "appraisal-initiation-check-proceed",
+   "from": "appraisal-initiation-check",
+   "to": "await-appraisal-created",
+   "condition": "decision == 'proceed'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "await-appraisal-created-to-assignment",
+   "from": "await-appraisal-created",
+   "to": "appraisal-assignment",
+   "condition": "channel == 'SIBS'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "await-appraisal-created-to-routing",
+   "from": "await-appraisal-created",
+   "to": "initial-routing",
+   "condition": "channel != 'SIBS'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "appraisal-initiation-check-route-back",
+   "from": "appraisal-initiation-check",
+   "to": "appraisal-initiation",
+   "condition": "decision == 'route_back'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "appraisal-initiation-check-cancel",
+   "from": "appraisal-initiation-check",
+   "to": "workflow-rejected",
+   "condition": "decision == 'cancel'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "appraisal-initiation-to-appraisal-initiation-check",
+   "from": "appraisal-initiation",
+   "to": "appraisal-initiation-check",
+   "condition": "entrySource == 'UI'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "appraisal-initiation-to-appraisal-assignment-non-ui",
+   "from": "appraisal-initiation",
+   "to": "appraisal-assignment",
+   "condition": "entrySource != 'UI'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "routing-to-admin",
+   "from": "initial-routing",
+   "to": "appraisal-assignment",
+   "condition": "decision == 'admin_review'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "routing-to-company-selection",
+   "from": "initial-routing",
+   "to": "company-selection",
+   "condition": "decision == 'auto_assign_external'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "routing-to-internal",
+   "from": "initial-routing",
+   "to": "int-appraisal-execution",
+   "condition": "decision == 'auto_assign_internal'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "routing-to-int-pma-input",
+   "from": "initial-routing",
+   "to": "int-pma-input",
+   "condition": "decision == 'pma_flow' && int_pma_input_decisionTaken != 'P'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "routing-pma-done-to-company-selection",
+   "from": "initial-routing",
+   "to": "company-selection",
+   "condition": "decision == 'pma_flow' && int_pma_input_decisionTaken == 'P'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "int-pma-input-to-company-selection",
+   "from": "int-pma-input",
+   "to": "company-selection",
+   "condition": "decision == 'proceed'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "admin-route-external",
+   "from": "appraisal-assignment",
+   "to": "company-selection",
+   "condition": "decision == 'route_external'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "admin-route-internal",
+   "from": "appraisal-assignment",
+   "to": "int-appraisal-execution",
+   "condition": "decision == 'route_internal'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "admin-reject",
+   "from": "appraisal-assignment",
+   "to": "workflow-rejected",
+   "condition": "decision == 'reject'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "admin-request-info",
+   "from": "appraisal-assignment",
+   "to": "appraisal-initiation",
+   "condition": "decision == 'request_more_info'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "admin-proceed-external",
+   "from": "appraisal-assignment",
+   "to": "company-selection",
+   "condition": "decision == 'proceed' && assignmentType == 'External'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "admin-proceed-internal",
+   "from": "appraisal-assignment",
+   "to": "int-appraisal-execution",
+   "condition": "decision == 'proceed' && assignmentType == 'Internal'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "company-selected",
+   "from": "company-selection",
+   "to": "internal-followup-selection",
+   "condition": "decision == 'company_selected'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "followup-staff-selected",
+   "from": "internal-followup-selection",
+   "to": "ext-appraisal-assignment",
+   "condition": "decision == 'staff_selected'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "followup-no-match",
+   "from": "internal-followup-selection",
+   "to": "ext-appraisal-assignment",
+   "condition": "decision == 'no_match'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "company-no-match",
+   "from": "company-selection",
+   "to": "appraisal-assignment",
+   "condition": "decision == 'no_match'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "ext-assignment-proceed",
+   "from": "ext-appraisal-assignment",
+   "to": "ext-appraisal-execution",
+   "condition": "decision == 'proceed'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "ext-assignment-cancel",
+   "from": "ext-appraisal-assignment",
+   "to": "appraisal-assignment",
+   "condition": "decision == 'cancel'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "ext-assignment-route-back",
+   "from": "ext-appraisal-assignment",
+   "to": "appraisal-initiation-check",
+   "condition": "decision == 'route_back' && entrySource == 'UI'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "ext-assignment-route-back-non-ui",
+   "from": "ext-appraisal-assignment",
+   "to": "appraisal-assignment",
+   "condition": "decision == 'route_back' && entrySource != 'UI'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "ext-execution-proceed",
+   "from": "ext-appraisal-execution",
+   "to": "ext-appraisal-check",
+   "condition": "decision == 'proceed'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "ext-execution-route-back",
+   "from": "ext-appraisal-execution",
+   "to": "ext-appraisal-assignment",
+   "condition": "decision == 'route_back'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "ext-check-proceed",
+   "from": "ext-appraisal-check",
+   "to": "ext-appraisal-verification",
+   "condition": "decision == 'proceed'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "ext-check-route-back",
+   "from": "ext-appraisal-check",
+   "to": "ext-appraisal-execution",
+   "condition": "decision == 'route_back'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "ext-verification-proceed",
+   "from": "ext-appraisal-verification",
+   "to": "appraisal-book-verification",
+   "condition": "decision == 'proceed'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "ext-verification-route-back",
+   "from": "ext-appraisal-verification",
+   "to": "ext-appraisal-check",
+   "condition": "decision == 'route_back'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "book-verification-proceed",
+   "from": "appraisal-book-verification",
+   "to": "int-appraisal-check",
+   "condition": "decision == 'proceed'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "book-verification-back-to-ext-admin",
+   "from": "appraisal-book-verification",
+   "to": "ext-appraisal-assignment",
+   "condition": "decision == 'route_back_ext_admin'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "book-verification-back-to-ext-checker",
+   "from": "appraisal-book-verification",
+   "to": "ext-appraisal-check",
+   "condition": "decision == 'route_back_ext_checker'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "int-execution-proceed",
+   "from": "int-appraisal-execution",
+   "to": "int-appraisal-check",
+   "condition": "decision == 'proceed'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "int-execution-route-back",
+   "from": "int-appraisal-execution",
+   "to": "appraisal-assignment",
+   "condition": "decision == 'route_back'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "int-check-proceed",
+   "from": "int-appraisal-check",
+   "to": "int-appraisal-verification",
+   "condition": "decision == 'proceed'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "int-check-back-to-book-verification",
+   "from": "int-appraisal-check",
+   "to": "appraisal-book-verification",
+   "condition": "decision == 'route_back' && assignmentType == 'External'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "int-check-back-to-execution",
+   "from": "int-appraisal-check",
+   "to": "int-appraisal-execution",
+   "condition": "decision == 'route_back' && assignmentType == 'Internal'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "int-verification-proceed",
+   "from": "int-appraisal-verification",
+   "to": "approval-tier-switch",
+   "condition": "decision == 'proceed'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "approval-switch-direct",
+   "from": "approval-tier-switch",
+   "to": "pending-approval",
+   "condition": "case == '<= 30000000'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "approval-switch-via-meeting",
+   "from": "approval-tier-switch",
+   "to": "pending-meeting",
+   "condition": "case == '> 30000000'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "meeting-to-approval",
+   "from": "pending-meeting",
+   "to": "pending-approval",
+   "condition": "meetingOutcome == 'released'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "meeting-back-to-execution",
+   "from": "pending-meeting",
+   "to": "int-appraisal-execution",
+   "condition": "meetingOutcome == 'route_back' && assignmentType == 'Internal'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "meeting-back-to-book-verification",
+   "from": "pending-meeting",
+   "to": "appraisal-book-verification",
+   "condition": "meetingOutcome == 'route_back' && assignmentType == 'External'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "int-verification-route-back",
+   "from": "int-appraisal-verification",
+   "to": "int-appraisal-check",
+   "condition": "decision == 'route_back'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "approval-complete",
+   "from": "pending-approval",
+   "to": "workflow-completed",
+   "condition": "decision == 'approve'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "approval-back-to-book-verification",
+   "from": "pending-approval",
+   "to": "appraisal-book-verification",
+   "condition": "decision == 'route_back' && assignmentType == 'External'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "approval-back-to-execution",
+   "from": "pending-approval",
+   "to": "int-appraisal-execution",
+   "condition": "decision == 'route_back' && assignmentType == 'Internal'",
+   "properties": {},
+   "type": "Conditional"
+  },
+  {
+   "id": "approval-recall-to-meeting",
+   "from": "pending-approval",
+   "to": "pending-meeting",
+   "condition": "decision == 'recall_to_meeting'",
+   "properties": {},
+   "type": "Conditional"
+  }
+ ],
+ "variables": {
+  "decisionTaken": "",
+  "routingPath": "",
+  "assignedCompanyId": "",
+  "assignedCompanyName": "",
+  "assignmentMethod": "",
+  "selectionMethod": "",
+  "loanType": "",
+  "selectedCompanyId": "",
+  "selectedCompanyName": "",
+  "internalFollowupStaffId": "",
+  "internalFollowupMethod": "",
+  "isPma": false,
+  "facilityLimit": 0,
+  "appraisalValue": 0,
+  "priority": "normal",
+  "hasAppraisalBook": false
+ },
+ "metadata": {
+  "author": "System Admin",
+  "createdDate": "2024-01-15T00:00:00Z",
+  "version": "3.0",
+  "tags": [
+   "appraisal",
+   "workflow"
+  ],
+  "customProperties": {
+   "department": "Appraisal",
+   "businessProcess": "Collateral Valuation",
+   "slaHours": 999
+  }
+ }
+}

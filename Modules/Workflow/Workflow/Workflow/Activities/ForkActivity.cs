@@ -33,7 +33,7 @@ public class ForkActivity : WorkflowActivityBase
         // Create fork execution context
         var forkContext = new ForkExecutionContext
         {
-            ForkId = Guid.NewGuid().ToString(),
+            ForkId = context.ActivityId, // the Join's forkId property is this activity's id; a random id could never match
             ActivityId = context.ActivityId,
             WorkflowInstanceId = context.WorkflowInstanceId,
             Branches = branches,
@@ -43,8 +43,15 @@ public class ForkActivity : WorkflowActivityBase
             Status = ForkStatus.Active
         };
 
+        // Re-entry (e.g. a route-back loop that passes this Fork again): drop whatever the previous round left
+        // behind, or its recorded branch results would let the new Join complete early.
+        context.WorkflowInstance.ClearBranchActivities(forkContext.ForkId);
+
         // Filter branches based on conditions
         var activeBranches = await FilterBranchesAsync(branches, context, cancellationToken);
+
+        // The Join counts against this list, so it must hold only the branches that actually run.
+        forkContext.Branches = activeBranches;
 
         if (!activeBranches.Any())
         {
@@ -52,7 +59,8 @@ public class ForkActivity : WorkflowActivityBase
             {
                 ["forkId"] = forkContext.ForkId,
                 ["activeBranches"] = 0,
-                ["message"] = "No branches met the activation criteria"
+                ["message"] = "No branches met the activation criteria",
+                [$"fork_{forkContext.ForkId}_results"] = null!
             });
         }
 
@@ -69,6 +77,7 @@ public class ForkActivity : WorkflowActivityBase
         // Add fork tracking variables to output data
         outputData[$"fork_{forkContext.ForkId}"] = forkContext;
         outputData[$"fork_{forkContext.ForkId}_branches"] = activeBranches;
+        outputData[$"fork_{forkContext.ForkId}_results"] = null!;
 
         return ActivityResult.Success(outputData);
     }

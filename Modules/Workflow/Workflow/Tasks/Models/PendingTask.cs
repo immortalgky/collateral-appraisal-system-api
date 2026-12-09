@@ -257,6 +257,17 @@ public class PendingTask : Aggregate<Guid>
     }
 
     /// <summary>
+    /// Points this open task at a different activity of the same workflow instance. Used only by
+    /// version migration with a manual remap, so the task keeps following the instance's
+    /// <c>CurrentActivityId</c> and can still be completed. Assignment, SLA and lock state are untouched.
+    /// </summary>
+    public void RepointActivity(string activityId, string taskName)
+    {
+        ActivityId = activityId;
+        TaskName = taskName;
+    }
+
+    /// <summary>
     /// Full-replace save of the in-progress decision draft — mirrors how the final decision overwrites
     /// all fields on completion. Called on every autosave/manual-save; does not validate the values,
     /// since the draft is not the decision of record until the task actually completes.

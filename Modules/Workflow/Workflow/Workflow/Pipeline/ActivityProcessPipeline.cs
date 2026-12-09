@@ -93,7 +93,9 @@ public sealed class ActivityProcessPipeline : IActivityProcessPipeline
 
         // Resolve the completing decision's movement (F/B/C) so forward-only validations can
         // gate on `activity.movement === 'F'` and skip on route-back / cancel.
-        var movement = ResolveMovement(workflowInstance, activityName, input);
+        var pinnedVersion = await _dbContext.WorkflowDefinitionVersions
+            .FindAsync([workflowInstance.WorkflowDefinitionVersionId], ct);
+        var movement = ResolveMovement(pinnedVersion?.JsonSchema, activityName, input);
 
         // B5: Collect pending variable writes separately so mutations survive the pipeline.
         var pendingVariableWrites = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
@@ -473,7 +475,7 @@ public sealed class ActivityProcessPipeline : IActivityProcessPipeline
     /// activities without an explicit decision keep validating forward.
     /// </summary>
     private static string ResolveMovement(
-        global::Workflow.Workflow.Models.WorkflowInstance instance,
+        string? pinnedSchemaJson,
         string activityName,
         IReadOnlyDictionary<string, object?> input)
     {
@@ -496,7 +498,7 @@ public sealed class ActivityProcessPipeline : IActivityProcessPipeline
         if (string.IsNullOrWhiteSpace(decision))
             return "F";
 
-        var properties = global::Workflow.AssigneeSelection.Pipeline.ActivityPropertiesExtractor.Extract(instance, activityName);
+        var properties = global::Workflow.AssigneeSelection.Pipeline.ActivityPropertiesExtractor.Extract(pinnedSchemaJson, activityName);
         if (!properties.TryGetValue("actions", out var actionsObj)
             || actionsObj is not JsonElement actions
             || actions.ValueKind != JsonValueKind.Array)
