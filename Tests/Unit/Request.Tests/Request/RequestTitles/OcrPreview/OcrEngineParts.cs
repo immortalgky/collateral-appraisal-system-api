@@ -31,6 +31,35 @@ public class OcrEngineParts
     }
 
     [Fact]
+    public void Ctc_reports_the_frames_of_each_kept_character()
+    {
+        var spans = new List<CharSpan>();
+        // ก ก _ ก ข ข _ _  ->  ก [0,2)  ก [3,4)  ข [4,6)
+        OcrEngine.Ctc(Frames(4, 1, 1, 0, 1, 2, 2, 0, 0), 0, 8, 4, ["", "ก", "ข", " "], spans);
+        Assert.Equal([new CharSpan("ก", 0, 2), new CharSpan("ก", 3, 4), new CharSpan("ข", 4, 6)], spans);
+    }
+
+    [Fact]
+    public void Ctc_does_not_stretch_a_span_over_frames_of_a_class_it_never_appended()
+    {
+        var spans = new List<CharSpan>();
+        // class 4 is past the 4 known characters: it is dropped, and its repeat must not widen the ก before it
+        var (text, _) = OcrEngine.Ctc(Frames(5, 1, 4, 4), 0, 3, 5, ["", "ก", "ข", " "], spans);
+        Assert.Equal("ก", text);
+        Assert.Equal([new CharSpan("ก", 0, 1)], spans);
+    }
+
+    [Fact]
+    public void The_line_image_is_never_wider_than_the_recogniser_takes()
+    {
+        // 6000 x 60 colour crop: the model sees at most 3200 x 48, and span columns index that image
+        var wide = OcrEngine.LineImage(new Raster(6000, 60, 3));
+        Assert.Equal((3200, 48), (wide.Width, wide.Height));
+        var narrow = OcrEngine.LineImage(new Raster(600, 60, 3));
+        Assert.Equal((480, 48), (narrow.Width, narrow.Height));
+    }
+
+    [Fact]
     public void Ctc_of_only_blanks_is_empty_with_zero_confidence()
     {
         var (text, confidence) = OcrEngine.Ctc(Frames(4, 0, 0, 0), 0, 3, 4, ["", "ก", "ข", " "]);

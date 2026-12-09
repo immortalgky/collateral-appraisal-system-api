@@ -62,7 +62,7 @@ internal sealed class DeedPageReader(OcrEngine engine)
 
         if (kind != PageKind.DeedFront) return new PageReading(kind, null, null) { Turn = turned, EngineRotation = page.Rotation };
 
-        var deed = DeedParser.Parse(page.Lines, page.Image.Width, page.Dropped);
+        var deed = CountRawangStrokes(DeedParser.Parse(page.Lines, page.Image.Width, page.Dropped), page.Image, cancellationToken);
         var crops = new Dictionary<string, string>();
 
         OcrFieldDto Dto(ParsedField f) => new(f.Value, f.Status, f.Source is null ? null : CropOf(page.Image, f.Source, crops));
@@ -77,6 +77,21 @@ internal sealed class DeedPageReader(OcrEngine engine)
 
         return new PageReading(PageKind.DeedFront, deed, fields, new TitleNumberEvidence(margin, marginConflict, box, marginOthers))
         { Turn = turned, EngineRotation = page.Rotation };
+    }
+
+    // The recogniser cannot spell the quadrant III (see QuadrantStrokes), so the rawang line is read once more on its own
+    // (a few milliseconds) to get the characters' positions, and the bars of the quadrant are counted from the image.
+    // Only a rawang value that sits on one line is checked; anything else keeps the text as read.
+    private ParsedDeed CountRawangStrokes(ParsedDeed deed, Raster image, CancellationToken cancellationToken)
+    {
+        if (!deed.Fields.TryGetValue("rawang", out var field) || field.Value is null || field.Source is null) return deed;
+        var valueLines = field.Source.Where(l => l.Text.Count(ThaiDigits.IsDigit) >= 8).ToList();
+        if (valueLines.Count != 1) return deed;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var (_, spans, line) = engine.ReadLineSpans(image, valueLines[0].Box);
+        var counted = DeedParser.ApplyQuadrantStrokes(field, QuadrantStrokes.Count(spans, line));
+        return ReferenceEquals(counted, field) ? deed : deed with { Fields = new Dictionary<string, ParsedField>(deed.Fields) { ["rawang"] = counted } };
     }
 
     /// <summary>
