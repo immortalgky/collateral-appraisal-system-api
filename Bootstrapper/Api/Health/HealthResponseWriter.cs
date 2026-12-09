@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -11,12 +10,6 @@ namespace Api.Health;
 /// </summary>
 public static class HealthResponseWriter
 {
-    private static readonly string ReleaseId =
-        typeof(HealthResponseWriter).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-            ?.InformationalVersion ?? "unknown";
-
-    private static readonly string Version = ReleaseId.Split('+')[0];
-
     // Anything not listed is "component".
     private static readonly Dictionary<string, string> ComponentTypes = new()
     {
@@ -54,8 +47,8 @@ public static class HealthResponseWriter
         // Build and host identity help an attacker pick exploits, so only the detailed (gated) form carries them.
         if (detailed)
         {
-            json.WriteString("version", Version);
-            json.WriteString("releaseId", ReleaseId);
+            json.WriteString("version", AppVersion.Version);
+            json.WriteString("releaseId", AppVersion.ReleaseId);
             json.WriteString("node", Environment.MachineName);
             json.WriteNumber("totalDurationMs", report.TotalDuration.TotalMilliseconds);
         }
