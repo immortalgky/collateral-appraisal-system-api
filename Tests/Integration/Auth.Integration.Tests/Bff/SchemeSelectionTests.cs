@@ -200,6 +200,22 @@ public class SchemeSelectionTests(IntegrationTestFixture fixture)
     }
 
     [Fact]
+    public async Task Health_details_is_a_401_without_a_session_and_a_403_without_the_permission()
+    {
+        // Not loopback (the test host has no remote address), so the gate falls through to LOGS_VIEW.
+        using var browser = Browser();
+        using var anonymous = await browser.SendAsync(Send(path: "/health/details"));
+        anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        anonymous.Headers.Location.Should().BeNull();
+
+        var user = await BffTestSupport.CreateUserAsync(fixture.BffWebApplicationFactory.Services, "RequestMaker");
+        var cookie = await BffTestSupport.SignInAsync(browser, user);
+        using var forbidden = await browser.SendAsync(Send(cookie: cookie, path: "/health/details"));
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        forbidden.Headers.Location.Should().BeNull();
+    }
+
+    [Fact]
     public async Task A_forbidden_call_is_a_403_not_a_redirect_to_an_access_denied_page()
     {
         // ChangePasswordEndpoint answers Results.Forbid() for someone else's password without the permission.

@@ -163,6 +163,38 @@ logs `CRITICAL` if any required `workflow.ActivityProcessConfigurations` row is 
 the signal that a `Database/Migration/Scripts/` script shipped with a feature was not applied;
 it logs rather than throws, so it will not stop a node from serving.
 
+Health endpoints return `application/health+json` (IETF draft-inadarei-api-health-check: `status` pass/warn/fail,
+per-check `observedValue` in ms). HTTP codes are unchanged (Unhealthy = 503).
+
+| Endpoint | Access | Use |
+|---|---|---|
+| `/health/live` | anonymous | process is up, no dependencies |
+| `/health/ready` | anonymous | SQL Server, Redis, RabbitMQ; intended for the F5 monitor, and the post-deploy gate |
+| `/health/external` | anonymous | LDAP, SMTP, SFTP in/out; integration alerts |
+| `/health` | anonymous | everything above |
+| `/health/details` | localhost or `LOGS_VIEW` | all checks plus `version`, `releaseId`, `node`, `totalDurationMs` and per-check `output` (hostnames, error text) |
+| `/health/ui` | anonymous page | dashboard that polls the endpoints above every 30 s |
+
+`/health/ready` is the endpoint intended for the F5 pool monitor, but the monitor itself is the bank network team's
+configuration, not something this repo sets: they must create an HTTP(S) monitor `GET /health/ready` that expects 200
+(a 503 means a core dependency is down).
+
+The anonymous endpoints carry status and timings only, no version, node or hostnames. `version` and `releaseId` come
+from the Api assembly's `AssemblyInformationalVersion`.
+
+`/health/details` allows a request whose remote address is loopback, otherwise it needs a signed-in user with
+`LOGS_VIEW` (401 anonymous, 403 without the permission). Two caveats, both in the comment in `Program.cs`:
+the loopback test runs after `UseForwardedHeaders`, and `KnownProxies`/`KnownNetworks` are still cleared, so a caller can
+spoof `X-Forwarded-For: 127.0.0.1` until they are set to the F5 addresses (planned follow-up); and it assumes IIS
+in-process hosting, since out-of-process would make every request look like loopback.
+
+IIS Manager → Browse opens the health page (`/` redirects to `/health/ui`).
+
+After a deploy, open `https://localhost:<port>/health/ui` on each node (browser on the server itself): it shows node,
+version and build there; from elsewhere it shows only status and timings, plus the same detail after signing in.
+The page ships its own `Content-Security-Policy` (hashes of its one script and style); history bars are kept in the
+browser tab only.
+
 Confirm `/health/ready` before moving to the next server — an F5 courtesy so one node keeps
 serving throughout the rollout. (This used to be a hard requirement because the insert-only
 seeders would race on check-then-insert if both nodes started together. With seeding disabled
