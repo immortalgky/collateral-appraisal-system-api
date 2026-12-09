@@ -50,6 +50,8 @@ builder.Services.AddHttpContextAccessor();
 
 builder.Host.UseSerilog((context, services, config) => config
     .ReadFrom.Configuration(context.Configuration)
+    // The framework's own Error line for a 409 (we already log it once, at Warning).
+    .Filter.ByExcluding(FrameworkConflictLogFilter.ShouldDrop)
     .Enrich.With(new HttpUserEnricher(services.GetRequiredService<IHttpContextAccessor>()))
     .Enrich.With(new RequestIdBackfillEnricher())
     // Added in code, not via the "WithMachineName" config method — that method never resolved

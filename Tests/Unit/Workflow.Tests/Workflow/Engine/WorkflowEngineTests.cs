@@ -9,6 +9,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Shared.Exceptions;
 using Shared.Time;
 using Workflow.Workflow.Engine.Core;
 using Xunit;
@@ -122,6 +123,9 @@ public class WorkflowEngineTests
         instance.SetCurrentActivity(activityId, "user@company.com");
         instance.UpdateStatus(WorkflowStatus.Suspended, "Waiting");
         var schema = CreateTestWorkflowSchema();
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        schema.Transitions.RemoveAll(t => t.From == activityId);
         _persistenceService.GetWorkflowInstanceAsync(id, Arg.Any<CancellationToken>()).Returns(instance);
         _persistenceService.GetSchemaByVersionIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(schema);
         _stateManager.ValidateWorkflowState(instance, activityId, WorkflowStatus.Suspended)
@@ -344,6 +348,9 @@ public class WorkflowEngineTests
                 workflowSchema, startActivity.Id, Arg.Any<ActivityResult>(),
                 Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<string?>(null));
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        workflowSchema.Transitions.RemoveAll(t => t.From == startActivity.Id);
 
         // Act
         var result = await _workflowEngine.ExecuteWorkflowAsync(workflowSchema, workflowInstance, startActivity);
@@ -382,6 +389,9 @@ public class WorkflowEngineTests
                 workflowSchema, secondActivity.Id, Arg.Any<ActivityResult>(),
                 Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<string?>(null)); // End workflow
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        workflowSchema.Transitions.RemoveAll(t => t.From == secondActivity.Id);
 
         // Act
         var result = await _workflowEngine.ExecuteWorkflowAsync(workflowSchema, workflowInstance, startActivity);
@@ -486,6 +496,9 @@ public class WorkflowEngineTests
                 workflowSchema, currentActivity.Id, Arg.Any<ActivityResult>(),
                 Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<string?>(null));
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        workflowSchema.Transitions.RemoveAll(t => t.From == currentActivity.Id);
 
         // Set workflow status to Suspended for resume detection
         workflowInstance.UpdateStatus(WorkflowStatus.Suspended, "Paused for external completion");
@@ -530,6 +543,9 @@ public class WorkflowEngineTests
                 workflowSchema, nextActivity.Id, Arg.Any<ActivityResult>(),
                 Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<string?>(null)); // End workflow
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        workflowSchema.Transitions.RemoveAll(t => t.From == nextActivity.Id);
 
         // Set workflow status to Suspended for resume detection
         workflowInstance.UpdateStatus(WorkflowStatus.Suspended, "Paused for external completion");
@@ -606,6 +622,9 @@ public class WorkflowEngineTests
                 workflowSchema, startActivity.Id, Arg.Any<ActivityResult>(),
                 Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<string?>(null));
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        workflowSchema.Transitions.RemoveAll(t => t.From == startActivity.Id);
 
         // Act
         var result = await _workflowEngine.StartWorkflowAsync(
@@ -677,6 +696,9 @@ public class WorkflowEngineTests
                 workflowSchema, activityId, Arg.Any<ActivityResult>(),
                 Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<string?>(null));
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        workflowSchema.Transitions.RemoveAll(t => t.From == activityId);
 
         // Act
         var result = await _workflowEngine.ResumeWorkflowAsync(
@@ -751,12 +773,11 @@ public class WorkflowEngineTests
     }
 
     [Fact]
-    public async Task ValidateWorkflowDefinitionAsync_WithValidWorkflow_ShouldReturnTrue()
+    public async Task ValidateWorkflowDefinitionAsync_WithValidWorkflow_ShouldReturnNoErrors()
     {
         // Arrange
         var workflowSchema = CreateTestWorkflowSchema();
 
-        _flowControlManager.ValidateWorkflowTransitions(workflowSchema).Returns(true);
         _activityFactory.CreateActivity(Arg.Any<string>()).Returns(_mockActivity);
         _mockActivity.ValidateAsync(Arg.Any<ActivityContext>(), Arg.Any<CancellationToken>())
             .Returns(ValidationResult.Success());
@@ -765,89 +786,287 @@ public class WorkflowEngineTests
         var result = await _workflowEngine.ValidateWorkflowDefinitionAsync(workflowSchema);
 
         // Assert
-        result.Should().BeTrue();
-
-        // Verify validation calls
-        _flowControlManager.Received(1).ValidateWorkflowTransitions(workflowSchema);
+        result.IsValid.Should().BeTrue(string.Join("; ", result.Errors.Select(e => e.Message)));
         await _mockActivity.Received(workflowSchema.Activities.Count).ValidateAsync(
             Arg.Any<ActivityContext>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ValidateWorkflowDefinitionAsync_WithEmptyName_ShouldReturnFalse()
+    public async Task ValidateWorkflowDefinitionAsync_WithEmptyName_ShouldReportStructuralError()
     {
-        // Arrange
         var workflowSchema = CreateTestWorkflowSchema();
         workflowSchema.Name = "";
+        ArrangeActivitiesValidate();
 
-        // Act
         var result = await _workflowEngine.ValidateWorkflowDefinitionAsync(workflowSchema);
 
-        // Assert
-        result.Should().BeFalse();
+        result.IsValid.Should().BeFalse();
+        result.HasStructuralErrors.Should().BeTrue();
+        result.Errors.Should().ContainSingle(e => e.Code == WorkflowValidationCodes.Structure);
     }
 
     [Fact]
-    public async Task ValidateWorkflowDefinitionAsync_WithNoActivities_ShouldReturnFalse()
+    public async Task ValidateWorkflowDefinitionAsync_WithNoActivities_ShouldReportStructuralError()
     {
-        // Arrange
         var workflowSchema = CreateTestWorkflowSchema();
         workflowSchema.Activities = new List<ActivityDefinition>();
+        workflowSchema.Transitions = new List<TransitionDefinition>();
 
-        // Act
         var result = await _workflowEngine.ValidateWorkflowDefinitionAsync(workflowSchema);
 
-        // Assert
-        result.Should().BeFalse();
+        result.HasStructuralErrors.Should().BeTrue();
     }
 
     [Fact]
-    public async Task ValidateWorkflowDefinitionAsync_WithInvalidTransitions_ShouldReturnFalse()
+    public async Task ValidateWorkflowDefinitionAsync_CollectsEveryProblemInsteadOfStoppingAtTheFirst()
     {
-        // Arrange
         var workflowSchema = CreateTestWorkflowSchema();
-        _flowControlManager.ValidateWorkflowTransitions(workflowSchema).Returns(false);
+        workflowSchema.Activities.Add(CreateTestActivityDefinition("test-activity", "TaskActivity")); // duplicate id
+        workflowSchema.Transitions.Add(new() { Id = "dangling", From = "ghost", To = "end" });
+        workflowSchema.Transitions.Add(new() { Id = "no-cond", From = "start", To = "end", Type = TransitionType.Conditional });
+        ArrangeActivitiesValidate();
 
-        // Act
         var result = await _workflowEngine.ValidateWorkflowDefinitionAsync(workflowSchema);
 
-        // Assert
-        result.Should().BeFalse();
+        result.Errors.Select(e => e.Code).Should().Contain([
+            WorkflowValidationCodes.Structure,
+            WorkflowValidationCodes.UnknownSourceActivity,
+            WorkflowValidationCodes.MissingCondition
+        ]);
+        result.Errors.Single(e => e.Code == WorkflowValidationCodes.UnknownSourceActivity).TransitionId.Should().Be("dangling");
     }
 
     [Fact]
-    public async Task ValidateWorkflowDefinitionAsync_WithInvalidActivity_ShouldReturnFalse()
+    public async Task ValidateWorkflowDefinitionAsync_WithInvalidActivity_ShouldReportActivityInvalid()
     {
-        // Arrange
         var workflowSchema = CreateTestWorkflowSchema();
-
-        _flowControlManager.ValidateWorkflowTransitions(workflowSchema).Returns(true);
         _activityFactory.CreateActivity(Arg.Any<string>()).Returns(_mockActivity);
         _mockActivity.ValidateAsync(Arg.Any<ActivityContext>(), Arg.Any<CancellationToken>())
-            .Returns(ValidationResult.Failure("Activity validation failed"));
+            .Returns(ValidationResult.Failure("assigneeGroup is required"));
 
-        // Act
         var result = await _workflowEngine.ValidateWorkflowDefinitionAsync(workflowSchema);
 
-        // Assert
-        result.Should().BeFalse();
+        result.IsValid.Should().BeFalse();
+        result.HasStructuralErrors.Should().BeFalse("a draft with semantic problems is still saveable");
+        result.Errors.Should().OnlyContain(e => e.Code == WorkflowValidationCodes.ActivityInvalid);
+        result.Errors.Should().HaveCount(workflowSchema.Activities.Count);
+        result.Errors.First().Message.Should().Contain("assigneeGroup is required");
     }
 
     [Fact]
-    public async Task ValidateWorkflowDefinitionAsync_WithException_ShouldReturnFalse()
+    public async Task ValidateWorkflowDefinitionAsync_WithUnknownActivityType_ShouldReportItAndKeepGoing()
     {
-        // Arrange
         var workflowSchema = CreateTestWorkflowSchema();
+        _activityFactory.CreateActivity("TaskActivity").Throws(new ArgumentException("Unknown activity type"));
+        _activityFactory.CreateActivity(Arg.Is<string>(t => t != "TaskActivity")).Returns(_mockActivity);
+        _mockActivity.ValidateAsync(Arg.Any<ActivityContext>(), Arg.Any<CancellationToken>())
+            .Returns(ValidationResult.Success());
 
-        _flowControlManager.ValidateWorkflowTransitions(workflowSchema)
-            .Throws(new ArgumentException("Invalid transitions"));
-
-        // Act
         var result = await _workflowEngine.ValidateWorkflowDefinitionAsync(workflowSchema);
 
-        // Assert
-        result.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == WorkflowValidationCodes.UnknownActivityType && e.ActivityId == "test-activity");
+        await _mockActivity.Received(2).ValidateAsync(Arg.Any<ActivityContext>(), Arg.Any<CancellationToken>());
     }
+
+    private void ArrangeActivitiesValidate()
+    {
+        _activityFactory.CreateActivity(Arg.Any<string>()).Returns(_mockActivity);
+        _mockActivity.ValidateAsync(Arg.Any<ActivityContext>(), Arg.Any<CancellationToken>())
+            .Returns(ValidationResult.Success());
+    }
+
+    #region Unmatched decision (B3 runtime)
+
+    /// <summary>
+    /// An activity with no outgoing transition is a legitimate end of the graph: the workflow completes.
+    /// </summary>
+    [Fact]
+    public async Task ExecuteWorkflowAsync_NoOutgoingTransitions_CompletesWorkflow()
+    {
+        var workflowSchema = CreateTestWorkflowSchema();
+        var workflowInstance = CreateTestWorkflowInstance();
+        var endActivity = workflowSchema.Activities.First(a => a.Id == "end");
+        ArrangeActivityCompletesWith(endActivity, decision: "done");
+
+        var result = await _workflowEngine.ExecuteWorkflowAsync(workflowSchema, workflowInstance, endActivity);
+
+        result.Status.Should().Be(WorkflowExecutionStatus.Completed);
+        await _lifecycleManager.Received(1).CompleteWorkflowAsync(workflowInstance, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// An activity WITH outgoing transitions that none of them matched is a schema gap, not an end.
+    /// The engine must refuse (409) and leave the instance exactly where it was — not complete it,
+    /// not advance it, not fail it.
+    /// </summary>
+    [Fact]
+    public async Task ExecuteWorkflowAsync_OutgoingTransitionsButNoneMatched_ThrowsConflictAndLeavesStateUntouched()
+    {
+        var workflowSchema = CreateTestWorkflowSchema();
+        var workflowInstance = CreateTestWorkflowInstance();
+        workflowInstance.SetCurrentActivity("test-activity", "someone");
+        var taskActivity = workflowSchema.Activities.First(a => a.Id == "test-activity");
+        ArrangeActivityCompletesWith(taskActivity, decision: "reject");
+
+        var act = () => _workflowEngine.ExecuteWorkflowAsync(workflowSchema, workflowInstance, taskActivity);
+
+        (await act.Should().ThrowAsync<ConflictException>())
+            .WithMessage("No transition matches decision 'reject' from activity 'test-activity'");
+        await _lifecycleManager.DidNotReceive().CompleteWorkflowAsync(Arg.Any<WorkflowInstance>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _lifecycleManager.DidNotReceive().AdvanceWorkflowAsync(Arg.Any<WorkflowInstance>(), Arg.Any<string>(),
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _lifecycleManager.DidNotReceive().TransitionWorkflowStateAsync(Arg.Any<WorkflowInstance>(),
+            WorkflowStatus.Failed, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        workflowInstance.CurrentActivityId.Should().Be("test-activity");
+        workflowInstance.Status.Should().Be(WorkflowStatus.Running);
+    }
+
+    /// <summary>
+    /// The resume path has a catch-all that drives the instance to Failed. The conflict must bypass it so
+    /// the caller's transaction rolls the completion back and the task stays open.
+    /// </summary>
+    [Fact]
+    public async Task ResumeWorkflowAsync_UnmatchedDecision_PropagatesConflictWithoutFailingInstance()
+    {
+        var workflowInstanceId = Guid.NewGuid();
+        var workflowInstance = CreateTestWorkflowInstance();
+        workflowInstance.SetCurrentActivity("test-activity", "someone");
+        workflowInstance.UpdateStatus(WorkflowStatus.Suspended, "Waiting");
+        var workflowSchema = CreateTestWorkflowSchema();
+        var taskActivity = workflowSchema.Activities.First(a => a.Id == "test-activity");
+
+        _persistenceService.GetWorkflowInstanceAsync(workflowInstanceId, Arg.Any<CancellationToken>()).Returns(workflowInstance);
+        _persistenceService.GetSchemaByVersionIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(workflowSchema);
+        _stateManager.ValidateWorkflowState(workflowInstance, "test-activity", WorkflowStatus.Suspended)
+            .Returns(new StateValidationResult { IsValid = true });
+        _activityFactory.CreateActivity(taskActivity.Type).Returns(_mockActivity);
+        _mockActivity.ResumeAsync(Arg.Any<ActivityContext>(), Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
+            .Returns(ActivityResult.Success(new Dictionary<string, object> { ["decision"] = "unknown" })); // TaskActivity: decisionConditions matched nothing
+        _flowControlManager.DetermineNextActivityAsync(workflowSchema, "test-activity", Arg.Any<ActivityResult>(),
+                Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<string?>(null));
+
+        var act = () => _workflowEngine.ResumeWorkflowAsync(workflowInstanceId, "test-activity", "someone",
+            new Dictionary<string, object> { ["decisionTaken"] = "reject" });
+
+        // The message names what the user submitted, not the activity's derived 'unknown'.
+        (await act.Should().ThrowAsync<ConflictException>())
+            .WithMessage("No transition matches decision 'reject' from activity 'test-activity'");
+        await _lifecycleManager.DidNotReceive().TransitionWorkflowStateAsync(Arg.Any<WorkflowInstance>(),
+            WorkflowStatus.Failed, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        workflowInstance.CurrentActivityId.Should().Be("test-activity");
+    }
+
+    /// <summary>
+    /// The start path has its own catch-all that marks the instance Failed and returns a generic error.
+    /// A routing gap right after start must surface as the same 409, not as Failed + retries.
+    /// </summary>
+    [Fact]
+    public async Task StartWorkflowAsync_UnmatchedDecision_PropagatesConflictWithoutFailingInstance()
+    {
+        var workflowDefinitionId = Guid.NewGuid();
+        var workflowSchema = CreateTestWorkflowSchema();
+        var workflowInstance = CreateTestWorkflowInstance();
+        var startActivity = workflowSchema.Activities.First();
+
+        _persistenceService.GetSchemaByVersionIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(workflowSchema);
+        _lifecycleManager.InitializeWorkflowAsync(workflowDefinitionId, Arg.Any<Guid>(), workflowSchema, "n", "u",
+                Arg.Any<Dictionary<string, object>?>(), Arg.Any<string?>(), Arg.Any<Dictionary<string, RuntimeOverride>?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(workflowInstance);
+        _flowControlManager.GetStartActivity(workflowSchema).Returns(startActivity);
+        ArrangeActivityCompletesWith(startActivity, decision: "nowhere");
+
+        var act = () => _workflowEngine.StartWorkflowAsync(workflowDefinitionId, "n", "u", correlationId: "corr-1");
+
+        (await act.Should().ThrowAsync<ConflictException>())
+            .WithMessage("No transition matches decision 'nowhere' from activity 'start'");
+        await _lifecycleManager.DidNotReceive().TransitionWorkflowStateAsync(Arg.Any<WorkflowInstance>(),
+            WorkflowStatus.Failed, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _persistenceService.DidNotReceive().GetWorkflowInstanceByCorrelationId(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// Fork/Join path: a Join whose outgoing transitions none matched is the same schema gap as on the
+    /// main path and must raise the same 409 instead of silently completing the workflow.
+    /// </summary>
+    [Fact]
+    public async Task ExecuteWorkflowAsync_JoinWithOutgoingTransitionsButNoneMatched_ThrowsConflict()
+    {
+        var (schema, instance, taskA) = ArrangeForkJoin(joinHasOutgoingEdge: true);
+
+        var act = () => _workflowEngine.ExecuteWorkflowAsync(schema, instance, taskA,
+            new Dictionary<string, object> { ["decisionTaken"] = "done" }, isResume: true);
+
+        (await act.Should().ThrowAsync<ConflictException>())
+            .WithMessage("No transition matches decision '(none)' from activity 'join'");
+        await _lifecycleManager.DidNotReceive().CompleteWorkflowAsync(Arg.Any<WorkflowInstance>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteWorkflowAsync_JoinWithNoOutgoingTransitions_CompletesWorkflow()
+    {
+        var (schema, instance, taskA) = ArrangeForkJoin(joinHasOutgoingEdge: false);
+
+        var result = await _workflowEngine.ExecuteWorkflowAsync(schema, instance, taskA,
+            new Dictionary<string, object> { ["decisionTaken"] = "done" }, isResume: true);
+
+        result.Status.Should().Be(WorkflowExecutionStatus.Completed);
+        await _lifecycleManager.Received(1).CompleteWorkflowAsync(instance, null, Arg.Any<CancellationToken>());
+    }
+
+    private (WorkflowSchema schema, WorkflowInstance instance, ActivityDefinition taskA) ArrangeForkJoin(bool joinHasOutgoingEdge)
+    {
+        var taskA = CreateTestActivityDefinition("task-a", "TaskActivity");
+        var join = CreateTestActivityDefinition("join", "JoinActivity");
+        var schema = new WorkflowSchema
+        {
+            Id = "fj", Name = "fork-join",
+            Activities = [CreateTestActivityDefinition("fork", "ForkActivity"), taskA, join, CreateTestActivityDefinition("end", "EndActivity")],
+            Transitions =
+            [
+                new TransitionDefinition { Id = "f-a", From = "fork", To = "task-a" },
+                new TransitionDefinition { Id = "a-j", From = "task-a", To = "join" }
+            ]
+        };
+        if (joinHasOutgoingEdge)
+            schema.Transitions.Add(new TransitionDefinition { Id = "j-end", From = "join", To = "end" });
+
+        var instance = CreateTestWorkflowInstance();
+        instance.SetCurrentActivity("task-a", "someone");
+        instance.AddBranchActivity(new BranchActivityState { ForkId = "fork", BranchId = "b1", ActivityId = "task-a" });
+
+        var taskActivity = Substitute.For<IWorkflowActivity>();
+        taskActivity.ResumeAsync(Arg.Any<ActivityContext>(), Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
+            .Returns(ActivityResult.Success(new Dictionary<string, object> { ["decision"] = "done" }));
+        var joinActivity = Substitute.For<IWorkflowActivity>();
+        joinActivity.ExecuteAsync(Arg.Any<ActivityContext>(), Arg.Any<CancellationToken>())
+            .Returns(ActivityResult.Success(new Dictionary<string, object>()));
+        _activityFactory.CreateActivity("TaskActivity").Returns(taskActivity);
+        _activityFactory.CreateActivity("JoinActivity").Returns(joinActivity);
+
+        _flowControlManager.DetermineNextActivityAsync(schema, "task-a", Arg.Any<ActivityResult>(),
+                Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<string?>("join"));
+        _flowControlManager.DetermineNextActivityAsync(schema, "join", Arg.Any<ActivityResult>(),
+                Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<string?>(null));
+
+        return (schema, instance, taskA);
+    }
+
+    private void ArrangeActivityCompletesWith(ActivityDefinition activity, string decision)
+    {
+        _activityFactory.CreateActivity(activity.Type).Returns(_mockActivity);
+        _mockActivity.ExecuteAsync(Arg.Any<ActivityContext>(), Arg.Any<CancellationToken>())
+            .Returns(ActivityResult.Success(new Dictionary<string, object> { ["decision"] = decision }));
+        _flowControlManager.DetermineNextActivityAsync(Arg.Any<WorkflowSchema>(), activity.Id, Arg.Any<ActivityResult>(),
+                Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<string?>(null));
+    }
+
+    #endregion
 
     private ActivityDefinition CreateTestActivityDefinition(string id, string type)
     {
@@ -1177,6 +1396,9 @@ public class WorkflowEngineTests
                 Arg.Any<WorkflowSchema>(), Arg.Any<string>(), Arg.Any<ActivityResult>(),
                 Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
             .Returns((string?)null); // No next activity = completion
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        workflowSchema.Transitions.RemoveAll(t => t.From == startActivity.Id);
 
         _lifecycleManager.CompleteWorkflowAsync(Arg.Any<WorkflowInstance>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(true);
@@ -1277,6 +1499,9 @@ public class WorkflowEngineTests
                 Arg.Any<WorkflowSchema>(), Arg.Any<string>(), Arg.Any<ActivityResult>(),
                 Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
             .Returns((string?)null); // Workflow completes
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        workflowSchema.Transitions.RemoveAll(t => t.From == activityId);
 
         _lifecycleManager.CompleteWorkflowAsync(Arg.Any<WorkflowInstance>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(true);

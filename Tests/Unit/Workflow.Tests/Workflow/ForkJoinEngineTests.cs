@@ -290,6 +290,34 @@ public class ForkJoinEngineTests
         result.Status.Should().Be(ActivityResultStatus.Completed);
         result.OutputData.Should().ContainKey("forkId");
         result.OutputData.Should().ContainKey("branchIds");
+        // A Join names its fork by the Fork ACTIVITY's id; a random id could never be matched.
+        result.OutputData["forkId"].Should().Be("fork-1");
+        result.OutputData.Should().ContainKey("fork_fork-1");
+    }
+
+    [Fact]
+    public async Task ForkActivity_ReEntry_ClearsThePreviousRoundsBranchStateAndResults()
+    {
+        var fork = new ForkActivity();
+        var instance = CreateWorkflowInstance();
+        instance.AddBranchActivity(new BranchActivityState { ForkId = "fork-1", BranchId = "branch_a", ActivityId = "task-a" });
+        instance.AddBranchActivity(new BranchActivityState { ForkId = "other-fork", BranchId = "x", ActivityId = "task-x" });
+        var context = new ActivityContext
+        {
+            WorkflowInstanceId = Guid.NewGuid(),
+            ActivityId = "fork-1",
+            Properties = new Dictionary<string, object>
+            {
+                ["branches"] = new List<object> { new Dictionary<string, object> { ["id"] = "branch_a", ["name"] = "A" } }
+            },
+            Variables = new Dictionary<string, object> { ["fork_fork-1_results"] = "stale" },
+            WorkflowInstance = instance
+        };
+
+        var result = await fork.ExecuteAsync(context, CancellationToken.None);
+
+        instance.ActiveBranchActivities.Should().ContainSingle(b => b.ForkId == "other-fork", "only this fork's state is dropped");
+        result.OutputData.Should().ContainKey("fork_fork-1_results").WhoseValue.Should().BeNull("the join must not see last round's results");
     }
 
     // --- JoinActivity unit tests ---

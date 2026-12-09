@@ -37,15 +37,16 @@ internal static class WorkflowGraphHelper
         TransitionCache = new();
 
     /// <summary>
-    /// Returns cached parsed transitions for <paramref name="workflowDefinitionId"/>,
+    /// Returns cached parsed transitions for <paramref name="cacheKey"/> (callers pass the
+    /// WorkflowDefinitionVersion id so a newly published version is parsed afresh),
     /// parsing <paramref name="jsonDefinition"/> on first call.
     /// </summary>
     public static IReadOnlyList<(string From, string To, string? Condition)> GetOrParseTransitions(
-        Guid workflowDefinitionId, string jsonDefinition) =>
-        TransitionCache.GetOrAdd(workflowDefinitionId, _ => ParseTransitions(jsonDefinition));
+        Guid cacheKey, string jsonDefinition) =>
+        TransitionCache.GetOrAdd(cacheKey, _ => ParseTransitions(jsonDefinition));
 
     /// <summary>
-    /// Parses the transition list from a workflow definition's <c>JsonDefinition</c> field.
+    /// Parses the transition list from a workflow schema JSON (a version's <c>JsonSchema</c>).
     /// Returns empty list when the JSON is absent or malformed.
     /// </summary>
     public static IReadOnlyList<(string From, string To, string? Condition)> ParseTransitions(

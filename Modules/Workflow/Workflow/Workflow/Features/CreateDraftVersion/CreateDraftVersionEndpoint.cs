@@ -5,6 +5,7 @@ using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Shared.Identity;
 
 namespace Workflow.Workflow.Features.CreateDraftVersion;
 
@@ -14,14 +15,14 @@ public class CreateDraftVersionEndpoint : ICarterModule
     {
         app.MapPost("/api/workflows/definitions/{definitionId:guid}/versions", async (
                 Guid definitionId,
-                CreateDraftVersionRequest request,
                 ISender sender,
+                ICurrentUserService currentUser,
                 CancellationToken cancellationToken) =>
             {
                 var command = new CreateDraftVersionCommand
                 {
                     DefinitionId = definitionId,
-                    CreatedBy = request.CreatedBy
+                    CreatedBy = currentUser.UserCode ?? "system"
                 };
 
                 var result = await sender.Send(command, cancellationToken);
@@ -33,14 +34,10 @@ public class CreateDraftVersionEndpoint : ICarterModule
                     $"/api/workflows/definitions/{definitionId}/versions/{result.VersionId}",
                     result);
             })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("CreateDraftVersion")
             .WithTags("Workflows");
     }
-}
-
-public record CreateDraftVersionRequest
-{
-    public string CreatedBy { get; init; } = default!;
 }
 
 public record CreateDraftVersionCommand : IRequest<CreateDraftVersionResponse>

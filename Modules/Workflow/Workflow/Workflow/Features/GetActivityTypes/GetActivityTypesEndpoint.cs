@@ -15,6 +15,7 @@ public class GetActivityTypesEndpoint : ICarterModule
                 var result = await sender.Send(query, cancellationToken);
                 return Results.Ok(result);
             })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("GetActivityTypes")
             .WithTags("Workflows");
 
@@ -27,6 +28,7 @@ public class GetActivityTypesEndpoint : ICarterModule
                 var result = await sender.Send(query, cancellationToken);
                 return Results.Ok(result);
             })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("GetActivityTypeDefinition")
             .WithTags("Workflows");
     }

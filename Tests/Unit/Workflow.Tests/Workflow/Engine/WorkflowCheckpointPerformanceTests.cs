@@ -221,6 +221,9 @@ public class WorkflowCheckpointPerformanceTests
                 Arg.Any<WorkflowSchema>(), Arg.Any<string>(), Arg.Any<ActivityResult>(),
                 Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
             .Returns((string?)null); // All workflows complete
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        workflowSchema.Transitions.RemoveAll(t => t.From == startActivity.Id);
 
         _lifecycleManager.CompleteWorkflowAsync(Arg.Any<WorkflowInstance>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(true);
@@ -299,6 +302,9 @@ public class WorkflowCheckpointPerformanceTests
                 Arg.Any<WorkflowSchema>(), Arg.Any<string>(), Arg.Any<ActivityResult>(),
                 Arg.Any<Dictionary<string, object>>(), Arg.Any<CancellationToken>())
             .Returns((string?)null); // Complete after resume
+        // Under the new contract "no next activity" only completes the workflow when the activity has no
+        // outgoing transitions; an unmatched decision with edges present is a 409. Keep the schema consistent.
+        workflowSchema.Transitions.RemoveAll(t => t.From == activityId);
 
         _lifecycleManager.CompleteWorkflowAsync(Arg.Any<WorkflowInstance>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(true);

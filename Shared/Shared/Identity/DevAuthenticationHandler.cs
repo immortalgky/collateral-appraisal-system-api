@@ -53,6 +53,8 @@ public class DevAuthenticationHandler(
             new Claim("permissions", "USER_CHANGE_PASSWORD"),
             new Claim("permissions", "USER_RESET_PASSWORD"),
             new Claim("permissions", "JOB_SCHEDULE_MANAGE"),
+            // Workflow builder routes (policy "workflow-builder.manage" = RequireClaim("permissions", "WORKFLOW_MANAGE")).
+            new Claim("permissions", "WORKFLOW_MANAGE"),
             // Both appraisal codes, because this identity is a superuser: it holds everything, so
             // that calling an endpoint with X-Dev-Auth never fails for a permission reason.
             //

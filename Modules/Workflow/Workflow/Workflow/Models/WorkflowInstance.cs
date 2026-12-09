@@ -73,13 +73,13 @@ public class WorkflowInstance : Entity<Guid>
 
     /// <summary>
     /// Migrates this instance to a new workflow definition version, optionally remapping the current activity id.
-    /// Only valid for Running instances. Fork/join branch remap is not supported in this method.
+    /// Only valid for in-flight (Running or Suspended) instances. Fork/join branch remap is not supported in this method.
     /// </summary>
     public void MigrateToVersion(Guid newVersionId, string? remappedCurrentActivityId)
     {
-        if (Status != WorkflowStatus.Running)
+        if (Status is not (WorkflowStatus.Running or WorkflowStatus.Suspended))
             throw new InvalidOperationException(
-                $"Cannot migrate workflow instance {Id} in status {Status}; only Running instances can be migrated.");
+                $"Cannot migrate workflow instance {Id} in status {Status}; only Running or Suspended instances can be migrated.");
 
         WorkflowDefinitionVersionId = newVersionId;
 

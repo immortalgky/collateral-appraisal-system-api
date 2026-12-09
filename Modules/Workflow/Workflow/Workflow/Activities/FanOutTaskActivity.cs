@@ -475,6 +475,18 @@ public class FanOutTaskActivity(
         if (string.IsNullOrEmpty(fanOutVariable))
             errors.Add("FanOutTaskActivity: 'fanOutVariable' property is required");
 
+        // Staged mode: the engine drops a stage that lacks a name or assigneeGroup, then looks the initial
+        // stage up by name (and fails the activity when it is missing).
+        var stages = ParseStageDefinitions(context);
+        if (context.Properties.TryGetValue("stages", out var rawStages) && rawStages is not null &&
+            JsonSerializer.SerializeToElement(rawStages) is { ValueKind: JsonValueKind.Array } stageArray &&
+            stageArray.GetArrayLength() != stages.Count)
+            errors.Add("FanOutTaskActivity: every stage needs a 'name' and an 'assigneeGroup'");
+
+        var initialStage = GetProperty<string>(context, "initialStage");
+        if (stages.Count > 0 && !string.IsNullOrEmpty(initialStage) && stages.All(s => s.Name != initialStage))
+            errors.Add($"FanOutTaskActivity: 'initialStage' '{initialStage}' is not one of the stages");
+
         return Task.FromResult(errors.Any()
             ? Core.ValidationResult.Failure(errors.ToArray())
             : Core.ValidationResult.Success());

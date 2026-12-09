@@ -196,15 +196,15 @@ public class WorkflowPerformanceTests
         var complexSchema = CreateComplexWorkflowSchema();
 
         _workflowEngine.ValidateWorkflowDefinitionAsync(complexSchema, Arg.Any<CancellationToken>())
-            .Returns(true);
+            .Returns(WorkflowValidationResult.Valid());
 
         // Act & Measure
         var stopwatch = Stopwatch.StartNew();
-        var isValid = await _workflowEngine.ValidateWorkflowDefinitionAsync(complexSchema);
+        var validation = await _workflowEngine.ValidateWorkflowDefinitionAsync(complexSchema);
         stopwatch.Stop();
 
         // Assert
-        isValid.Should().BeTrue();
+        validation.IsValid.Should().BeTrue();
         stopwatch.ElapsedMilliseconds.Should().BeLessThan(2000,
             "Complex workflow validation should complete within 2 seconds");
     }

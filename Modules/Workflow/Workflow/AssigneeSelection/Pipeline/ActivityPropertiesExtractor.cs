@@ -1,35 +1,37 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Workflow.Workflow.Models;
 
 namespace Workflow.AssigneeSelection.Pipeline;
 
 /// <summary>
 /// Shared helper that extracts the properties and assignmentRules for a specific
-/// activity from a WorkflowInstance's JSON definition.
+/// activity from a workflow schema JSON.
 /// Centralised here to avoid duplication between GetEligibleAssigneesQueryHandler
 /// and ReassignTaskCommandHandler.
 /// </summary>
 public static class ActivityPropertiesExtractor
 {
     /// <summary>
-    /// Parses the workflow definition JSON and returns properties for the requested activity.
-    /// Returns an empty dictionary when the definition is absent, the activity is not found,
+    /// Parses <paramref name="schemaJson"/> — the <c>JsonSchema</c> of the version pinned on the
+    /// instance (<c>WorkflowInstance.WorkflowDefinitionVersionId</c>), never the header row's
+    /// <c>JsonDefinition</c>, which publish rewrites — and returns properties for the requested activity.
+    /// Returns an empty dictionary when the schema is absent, the activity is not found,
     /// or JSON parsing fails. Parse failures are logged at Warning level when a logger is supplied.
     /// </summary>
     public static Dictionary<string, object> Extract(
-        WorkflowInstance instance,
+        string? schemaJson,
         string activityId,
         ILogger? logger = null)
     {
-        var definition = instance.WorkflowDefinition;
-        if (definition is null || string.IsNullOrEmpty(definition.JsonDefinition))
+        if (string.IsNullOrEmpty(schemaJson))
             return new Dictionary<string, object>();
 
         try
         {
-            using var doc = JsonDocument.Parse(definition.JsonDefinition);
+            using var doc = JsonDocument.Parse(schemaJson);
             var root = doc.RootElement;
+            if (root.TryGetProperty("workflowSchema", out var wrapped))
+                root = wrapped;
 
             if (!root.TryGetProperty("activities", out var activities) ||
                 activities.ValueKind != JsonValueKind.Array)
@@ -57,8 +59,7 @@ public static class ActivityPropertiesExtractor
         catch (JsonException ex)
         {
             logger?.LogWarning(ex,
-                "Failed to parse workflow definition JSON for WorkflowInstanceId {WorkflowInstanceId}, ActivityId {ActivityId}",
-                instance.Id, activityId);
+                "Failed to parse workflow schema JSON for ActivityId {ActivityId}", activityId);
         }
 
         return new Dictionary<string, object>();

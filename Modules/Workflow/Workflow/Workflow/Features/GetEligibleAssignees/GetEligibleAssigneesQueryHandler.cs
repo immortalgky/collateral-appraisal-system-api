@@ -4,28 +4,26 @@ using Workflow.AssigneeSelection.Pipeline;
 using Workflow.AssigneeSelection.Teams;
 using Workflow.Workflow.Activities.Core;
 using Workflow.Workflow.Models;
-using Workflow.Workflow.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Workflow.Data;
 
 namespace Workflow.Workflow.Features.GetEligibleAssignees;
 
 public class GetEligibleAssigneesQueryHandler
     : IRequestHandler<GetEligibleAssigneesQuery, GetEligibleAssigneesResponse>
 {
-    private readonly IWorkflowInstanceRepository _instanceRepository;
-    private readonly IWorkflowDefinitionRepository _definitionRepository;
+    private readonly WorkflowDbContext _dbContext;
     private readonly IAssignmentPipeline _pipeline;
     private readonly ITeamService _teamService;
     private readonly ISqlConnectionFactory _connectionFactory;
 
     public GetEligibleAssigneesQueryHandler(
-        IWorkflowInstanceRepository instanceRepository,
-        IWorkflowDefinitionRepository definitionRepository,
+        WorkflowDbContext dbContext,
         IAssignmentPipeline pipeline,
         ITeamService teamService,
         ISqlConnectionFactory connectionFactory)
     {
-        _instanceRepository = instanceRepository;
-        _definitionRepository = definitionRepository;
+        _dbContext = dbContext;
         _pipeline = pipeline;
         _teamService = teamService;
         _connectionFactory = connectionFactory;
@@ -34,11 +32,19 @@ public class GetEligibleAssigneesQueryHandler
     public async Task<GetEligibleAssigneesResponse> Handle(
         GetEligibleAssigneesQuery request, CancellationToken cancellationToken)
     {
-        var instance = await _instanceRepository.GetByIdAsync(request.WorkflowInstanceId, cancellationToken)
-            ?? throw new InvalidOperationException($"Workflow instance {request.WorkflowInstanceId} not found");
+        // The assignment pipeline reads the instance's variables, started-by and activity executions, so it
+        // still needs the entity; load it untracked and without the definition header it never reads.
+        var instance = await _dbContext.WorkflowInstances.AsNoTracking()
+                           .Include(x => x.ActivityExecutions)
+                           .FirstOrDefaultAsync(x => x.Id == request.WorkflowInstanceId, cancellationToken)
+                       ?? throw new InvalidOperationException($"Workflow instance {request.WorkflowInstanceId} not found");
 
-        // Build activity properties from JSON definition
-        var properties = ActivityPropertiesExtractor.Extract(instance, request.ActivityId);
+        // Build activity properties from the schema of the version pinned on the instance
+        var pinnedSchema = await _dbContext.WorkflowDefinitionVersions.AsNoTracking()
+            .Where(v => v.Id == instance.WorkflowDefinitionVersionId)
+            .Select(v => v.JsonSchema)
+            .FirstOrDefaultAsync(cancellationToken);
+        var properties = ActivityPropertiesExtractor.Extract(pinnedSchema, request.ActivityId);
 
         var activityContext = new ActivityContext
         {

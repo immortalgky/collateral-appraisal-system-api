@@ -14,7 +14,8 @@ public class CustomExceptionHandler(ILogger<CustomExceptionHandler> logger) : IE
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception,
         CancellationToken cancellationToken)
     {
-        logger.LogError(exception, "An error occurred: {Message}", exception.Message);
+        logger.Log(exception is ConflictException ? LogLevel.Warning : LogLevel.Error, exception,
+            "An error occurred: {Message}", exception.Message);
 
         var (detail, title, statusCode) = exception switch
         {

@@ -59,14 +59,35 @@ public enum TransitionType
     Timeout
 }
 
+public static class WorkflowSchemaExtensions
+{
+    /// <summary>
+    /// FlowControlManager only ever follows Normal and Conditional edges; Exception/Timeout edges are never
+    /// taken, so they must not count as "a way out" (unmatched-decision 409, dead end, reachability, impact).
+    /// </summary>
+    public static bool IsFollowed(this TransitionDefinition t) => t.Type is TransitionType.Normal or TransitionType.Conditional;
+
+    /// <summary>
+    /// The single rule for "where does this workflow start", shared by the engine
+    /// (<c>FlowControlManager.GetStartActivity</c>), the validator and instance migration:
+    /// the activity flagged <c>isStartActivity</c>; otherwise the one activity of type StartActivity;
+    /// otherwise null (no start, or an ambiguous pair of typed starts).
+    /// </summary>
+    public static ActivityDefinition? FindStartActivity(this WorkflowSchema schema)
+    {
+        var flagged = schema.Activities.FirstOrDefault(a => a.IsStartActivity);
+        if (flagged is not null) return flagged;
+
+        var typed = schema.Activities.Where(a => a.Type == ActivityTypes.StartActivity).ToList();
+        return typed.Count == 1 ? typed[0] : null;
+    }
+}
+
 public static class ActivityTypes
 {
     public const string TaskActivity = "TaskActivity";
     public const string IfElseActivity = "IfElseActivity";
     public const string SwitchActivity = "SwitchActivity";
-    public const string ServiceActivity = "ServiceActivity";
-    public const string TimerActivity = "TimerActivity";
-    public const string NotificationActivity = "NotificationActivity";
     public const string StartActivity = "StartActivity";
     public const string EndActivity = "EndActivity";
     public const string ForkActivity = "ForkActivity";

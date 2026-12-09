@@ -238,7 +238,9 @@ public class WorkflowService : IWorkflowService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "SERVICE: Failed to resume workflow {WorkflowInstanceId}", workflowInstanceId);
+            // A 409 (e.g. no transition for the decision) is the caller's problem, not a server error.
+            _logger.Log(ex is ConflictException ? LogLevel.Warning : LogLevel.Error, ex,
+                "SERVICE: Failed to resume workflow {WorkflowInstanceId}", workflowInstanceId);
             throw;
         }
     }
@@ -322,7 +324,7 @@ public class WorkflowService : IWorkflowService
         return await _persistenceService.GetCurrentActivitiesAsync(cancellationToken);
     }
 
-    public async Task<bool> ValidateWorkflowDefinitionAsync(
+    public async Task<WorkflowValidationResult> ValidateWorkflowDefinitionAsync(
         WorkflowSchema workflowSchema,
         CancellationToken cancellationToken = default)
     {

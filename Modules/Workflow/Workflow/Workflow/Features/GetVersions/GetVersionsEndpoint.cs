@@ -1,5 +1,6 @@
 using Workflow.Workflow.Models;
 using Workflow.Workflow.Repositories;
+using Workflow.Workflow.Versioning;
 using Carter;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -22,6 +23,7 @@ public class GetVersionsEndpoint : ICarterModule
                 var result = await sender.Send(query, cancellationToken);
                 return Results.Ok(result);
             })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("GetVersions")
             .WithTags("Workflows");
 
@@ -39,6 +41,7 @@ public class GetVersionsEndpoint : ICarterModule
 
                 return Results.Ok(result);
             })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("GetLatestVersion")
             .WithTags("Workflows");
 
@@ -57,6 +60,7 @@ public class GetVersionsEndpoint : ICarterModule
 
                 return Results.Ok(result);
             })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("GetVersionById")
             .WithTags("Workflows");
     }
@@ -77,11 +81,27 @@ public record VersionDto
     public string? PublishedBy { get; init; }
     public DateTime? CreatedAt { get; init; }
     public string CreatedBy { get; init; } = default!;
+
+    /// <summary>
+    /// Last schema/metadata save (CreatedOn for a never-saved version). Echo it back as
+    /// <c>expectedUpdatedOn</c> when saving a draft.
+    /// </summary>
+    public DateTime? UpdatedOn { get; init; }
+
+    /// <summary>Who made that save (CreatedBy for a never-saved version).</summary>
+    public string? UpdatedBy { get; init; }
 }
 
 public record VersionDetailDto : VersionDto
 {
     public string JsonSchema { get; init; } = default!;
+
+    /// <summary>
+    /// activityId -> activityName for every activity that exists in a non-draft (Published/Deprecated) version
+    /// of this definition. The builder must not let these change; save-draft and publish report
+    /// <c>ActivityNameLocked</c> otherwise.
+    /// </summary>
+    public Dictionary<string, string> LockedActivityNames { get; init; } = new();
 }
 
 // --- Queries ---
@@ -134,7 +154,9 @@ public class GetVersionsQueryHandler : IRequestHandler<GetVersionsQuery, GetVers
             PublishedAt = v.PublishedAt,
             PublishedBy = v.PublishedBy,
             CreatedAt = v.CreatedAt,
-            CreatedBy = v.CreatedBy ?? string.Empty
+            CreatedBy = v.CreatedBy ?? string.Empty,
+            UpdatedOn = v.UpdatedAt ?? v.CreatedAt,
+            UpdatedBy = v.UpdatedBy ?? v.CreatedBy
         }).ToList();
 
         return new GetVersionsResponse { Versions = dtos };
@@ -144,10 +166,12 @@ public class GetVersionsQueryHandler : IRequestHandler<GetVersionsQuery, GetVers
 public class GetVersionByIdQueryHandler : IRequestHandler<GetVersionByIdQuery, VersionDetailDto?>
 {
     private readonly IWorkflowDefinitionVersionRepository _repository;
+    private readonly IActivityNameLock _activityNameLock;
 
-    public GetVersionByIdQueryHandler(IWorkflowDefinitionVersionRepository repository)
+    public GetVersionByIdQueryHandler(IWorkflowDefinitionVersionRepository repository, IActivityNameLock activityNameLock)
     {
         _repository = repository;
+        _activityNameLock = activityNameLock;
     }
 
     public async Task<VersionDetailDto?> Handle(GetVersionByIdQuery request, CancellationToken cancellationToken)
@@ -169,7 +193,11 @@ public class GetVersionByIdQueryHandler : IRequestHandler<GetVersionByIdQuery, V
             PublishedBy = version.PublishedBy,
             CreatedAt = version.CreatedAt,
             CreatedBy = version.CreatedBy ?? string.Empty,
-            JsonSchema = version.JsonSchema
+            UpdatedOn = version.UpdatedAt ?? version.CreatedAt,
+            UpdatedBy = version.UpdatedBy ?? version.CreatedBy,
+            JsonSchema = version.JsonSchema,
+            LockedActivityNames = new Dictionary<string, string>(
+                await _activityNameLock.GetLockedNamesAsync(version.DefinitionId, cancellationToken))
         };
     }
 }
@@ -177,10 +205,12 @@ public class GetVersionByIdQueryHandler : IRequestHandler<GetVersionByIdQuery, V
 public class GetLatestVersionQueryHandler : IRequestHandler<GetLatestVersionQuery, VersionDetailDto?>
 {
     private readonly IWorkflowDefinitionVersionRepository _repository;
+    private readonly IActivityNameLock _activityNameLock;
 
-    public GetLatestVersionQueryHandler(IWorkflowDefinitionVersionRepository repository)
+    public GetLatestVersionQueryHandler(IWorkflowDefinitionVersionRepository repository, IActivityNameLock activityNameLock)
     {
         _repository = repository;
+        _activityNameLock = activityNameLock;
     }
 
     public async Task<VersionDetailDto?> Handle(GetLatestVersionQuery request, CancellationToken cancellationToken)
@@ -202,7 +232,11 @@ public class GetLatestVersionQueryHandler : IRequestHandler<GetLatestVersionQuer
             PublishedBy = version.PublishedBy,
             CreatedAt = version.CreatedAt,
             CreatedBy = version.CreatedBy ?? string.Empty,
-            JsonSchema = version.JsonSchema
+            UpdatedOn = version.UpdatedAt ?? version.CreatedAt,
+            UpdatedBy = version.UpdatedBy ?? version.CreatedBy,
+            JsonSchema = version.JsonSchema,
+            LockedActivityNames = new Dictionary<string, string>(
+                await _activityNameLock.GetLockedNamesAsync(version.DefinitionId, cancellationToken))
         };
     }
 }

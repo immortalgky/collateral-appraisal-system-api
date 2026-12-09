@@ -106,6 +106,10 @@ public static class WorkflowModule
             global::Workflow.Workflow.Versioning.SchemaDiffing.WorkflowSchemaDiffer>();
         services.AddScoped<global::Workflow.Workflow.Versioning.IInstanceImpactAnalyzer,
             global::Workflow.Workflow.Versioning.InstanceImpactAnalyzer>();
+        services.AddScoped<global::Workflow.Workflow.Versioning.IActivityNameLock,
+            global::Workflow.Workflow.Versioning.ActivityNameLock>();
+        services.AddScoped<global::Workflow.Workflow.Versioning.IInstanceImpactReader,
+            global::Workflow.Workflow.Versioning.InstanceImpactReader>();
 
         // Additional repositories
         services.AddScoped<IWorkflowOutboxRepository, WorkflowOutboxRepository>();

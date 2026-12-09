@@ -1,5 +1,6 @@
 using Workflow.Data;
 using Workflow.Workflow.Models;
+using Workflow.Workflow.Versioning;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
@@ -323,22 +324,6 @@ public class WorkflowInstanceRepository(
         {
             return false;
         }
-    }
-
-    public async Task<List<WorkflowInstance>> ListRunningByDefinitionIdAsync(Guid definitionId, CancellationToken cancellationToken = default)
-    {
-        return await dbContext.WorkflowInstances
-            .Where(x => x.WorkflowDefinitionId == definitionId && x.Status == WorkflowStatus.Running)
-            .OrderBy(x => x.StartedOn)
-            .ToListAsync(cancellationToken);
-    }
-
-    public async Task<List<WorkflowInstance>> ListRunningByVersionIdAsync(Guid versionId, CancellationToken cancellationToken = default)
-    {
-        return await dbContext.WorkflowInstances
-            .Where(x => x.WorkflowDefinitionVersionId == versionId && x.Status == WorkflowStatus.Running)
-            .OrderBy(x => x.StartedOn)
-            .ToListAsync(cancellationToken);
     }
 
     public async Task<IEnumerable<WorkflowInstance>> GetLongRunningWorkflowsAsync(

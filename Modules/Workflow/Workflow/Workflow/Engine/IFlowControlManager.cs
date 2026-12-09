@@ -35,11 +35,6 @@ public interface IFlowControlManager
         string activityId);
 
     /// <summary>
-    /// Validates that workflow transitions are properly configured
-    /// </summary>
-    bool ValidateWorkflowTransitions(WorkflowSchema workflowSchema);
-    
-    /// <summary>
     /// Gets the initial activity for a workflow schema
     /// </summary>
     ActivityDefinition GetStartActivity(WorkflowSchema workflowSchema);

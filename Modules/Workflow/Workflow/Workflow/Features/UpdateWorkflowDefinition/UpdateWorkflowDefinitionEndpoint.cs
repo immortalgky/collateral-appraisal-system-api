@@ -4,6 +4,7 @@ using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Shared.Identity;
 
 namespace Workflow.Workflow.Features.UpdateWorkflowDefinition;
 
@@ -15,16 +16,16 @@ public class UpdateWorkflowDefinitionEndpoint : ICarterModule
                 Guid definitionId,
                 UpdateWorkflowDefinitionRequest request,
                 ISender sender,
+                ICurrentUserService currentUser,
                 CancellationToken cancellationToken) =>
             {
                 var command = new UpdateWorkflowDefinitionCommand
                 {
                     DefinitionId = definitionId,
-                    Name = request.Name,
                     Description = request.Description,
                     Category = request.Category,
                     IsActive = request.IsActive,
-                    UpdatedBy = request.UpdatedBy
+                    UpdatedBy = currentUser.UserCode ?? "system"
                 };
 
                 var result = await sender.Send(command, cancellationToken);
@@ -34,24 +35,28 @@ public class UpdateWorkflowDefinitionEndpoint : ICarterModule
 
                 return Results.Ok(result);
             })
+            .RequireAuthorization(WorkflowBuilderPolicy.Manage)
             .WithName("UpdateWorkflowDefinition")
             .WithTags("Workflows");
     }
 }
 
+/// <summary>
+/// Metadata-only update. <c>Name</c> is deliberately absent: the engine resolves the definition to run
+/// by <c>WorkflowDefinition.Name</c> (RequestSubmittedIntegrationEventConsumer), so a rename would make
+/// every new request fail with "Workflow definition not found". A <c>name</c> sent by an older client
+/// is ignored by System.Text.Json.
+/// </summary>
 public record UpdateWorkflowDefinitionRequest
 {
-    public string Name { get; init; } = default!;
     public string Description { get; init; } = default!;
     public string Category { get; init; } = default!;
     public bool IsActive { get; init; }
-    public string UpdatedBy { get; init; } = default!;
 }
 
 public record UpdateWorkflowDefinitionCommand : IRequest<UpdateWorkflowDefinitionResponse>
 {
     public Guid DefinitionId { get; init; }
-    public string Name { get; init; } = default!;
     public string Description { get; init; } = default!;
     public string Category { get; init; } = default!;
     public bool IsActive { get; init; }
@@ -82,7 +87,6 @@ public class UpdateWorkflowDefinitionCommandHandler : IRequestHandler<UpdateWork
 
         // Update metadata only (not the JSON schema — that's managed via versions)
         definition.UpdateDefinition(
-            name: request.Name,
             description: request.Description,
             jsonDefinition: definition.JsonDefinition, // Keep existing schema
             category: request.Category,

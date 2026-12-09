@@ -15,6 +15,7 @@ namespace Workflow.Workflow.Pipeline.Steps;
 /// </summary>
 public class RequireNoActiveQuotationStep(
     IWorkflowInstanceRepository workflowInstanceRepository,
+    IWorkflowDefinitionVersionRepository versionRepository,
     ISqlConnectionFactory connectionFactory,
     ILogger<RequireNoActiveQuotationStep> logger) : IActivityProcessStep
 {
@@ -39,7 +40,8 @@ public class RequireNoActiveQuotationStep(
             return ProcessStepResult.Pass();
         }
 
-        if (!ActivityCanRaiseQuotation(workflowInstance.WorkflowDefinition?.JsonDefinition, ctx.ActivityId))
+        var pinnedVersion = await versionRepository.GetByIdAsync(workflowInstance.WorkflowDefinitionVersionId, ct);
+        if (!ActivityCanRaiseQuotation(pinnedVersion?.JsonSchema, ctx.ActivityId))
         {
             logger.LogDebug(
                 "RequireNoActiveQuotationStep: activity {ActivityId} has not opted in — skipping",

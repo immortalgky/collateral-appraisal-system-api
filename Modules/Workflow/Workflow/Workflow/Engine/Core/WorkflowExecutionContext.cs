@@ -18,6 +18,18 @@ public class WorkflowExecutionContext
     /// </summary>
     public WorkflowExecutionMetadata Metadata { get; }
 
+    /// <summary>
+    /// Set by the fork/join helpers when a join completed and the main loop must continue with this
+    /// activity (the one after the join) instead of re-routing from the branch activity that just finished.
+    /// </summary>
+    public ActivityDefinition? ContinueWith { get; set; }
+
+    /// <summary>The actor that completed the activity this run resumed, stamped on hops made by the fork/join helpers.</summary>
+    public string? CompletedBy { get; set; }
+
+    /// <summary>Forks this engine run already skipped (no branch active); skipping one twice means a system-only loop.</summary>
+    public HashSet<string> SkippedForks { get; } = new();
+
     public WorkflowExecutionContext(
         WorkflowSchema schema,
         WorkflowInstance workflowInstance,

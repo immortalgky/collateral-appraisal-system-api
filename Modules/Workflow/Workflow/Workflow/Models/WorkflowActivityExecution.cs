@@ -120,6 +120,15 @@ public class WorkflowActivityExecution : Entity<Guid>
         AssignedTo = assigneeId;
     }
 
+    /// <summary>
+    /// Points this still-open execution at a different activity id. Used only by version migration
+    /// with a manual remap; status and timestamps are untouched.
+    /// </summary>
+    public void RepointActivity(string activityId)
+    {
+        ActivityId = activityId;
+    }
+
     public void StampMovement(string movement)
     {
         Movement = string.IsNullOrWhiteSpace(movement) ? "F" : movement;
