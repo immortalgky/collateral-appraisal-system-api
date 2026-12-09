@@ -34,4 +34,13 @@ jobs:
         run: dotnet test Tests/Unit/Shared.Tests/Shared.Tests.csproj --configuration Release --no-build --filter "FullyQualifiedName~ModelSnapshotDriftTests"
 
       - name: Test
-        run: dotnet test collateral-appraisal-system-api.sln --no-restore --verbosity normal
+        shell: bash          # makes the pipe fail when dotnet test fails
+        run: dotnet test collateral-appraisal-system-api.sln --no-restore --verbosity normal 2>&1 | tee test.log
+
+      - name: Failed tests summary
+        if: failure()
+        run: |
+          echo '### Failed tests' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^\s*Failed[ !]' test.log >> "$GITHUB_STEP_SUMMARY" || echo 'No test failures found (build error?)' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
