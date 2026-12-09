@@ -10,6 +10,7 @@ using Workflow.Workflow.Activities.Core;
 using Workflow.Workflow.Engine;
 using Workflow.Workflow.Engine.Core;
 using Workflow.Workflow.Models;
+using Workflow.Workflow.Repositories;
 using Workflow.Workflow.Schema;
 using Workflow.Workflow.Services;
 using Xunit;
@@ -31,7 +32,7 @@ public class ApprovalResumeLockTests
     private readonly IDateTimeProvider _clock = Substitute.For<IDateTimeProvider>();
 
     private WorkflowService BuildService() =>
-        new(_engine, _persistence, _eventPublisher, _unitOfWork, _outbox, _assignmentRepository,
+        new(_engine, Substitute.For<IWorkflowDefinitionRepository>(), _persistence, _eventPublisher, _unitOfWork, _outbox, _assignmentRepository,
             _clock, Substitute.For<ILogger<WorkflowService>>());
 
     private (Guid instanceId, string activityId) Arrange(bool isApproval, int lockCode = 0)
