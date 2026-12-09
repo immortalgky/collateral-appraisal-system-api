@@ -298,8 +298,11 @@
   const clock = d => d.toLocaleTimeString("en-GB");
 
   // X-Background-Request keeps this timer from counting as user activity, so polling cannot hold an idle session open.
+  // Endpoints are resolved next to this page (/health/ui -> /health/live), so a PathBase (IIS sub-application) carries over.
+  // A trailing slash on the page URL is dropped first, or "live" would resolve under /health/ui/.
+  const here = location.origin + location.pathname.replace(/\/+$/, "");
   async function probe(path) {
-    const r = await fetch(path, { cache: "no-store", redirect: "manual", headers: { "X-Background-Request": "1" } }); // a sign-in redirect is an answer, not something to follow
+    const r = await fetch(new URL(path, here), { cache: "no-store", redirect: "manual", headers: { "X-Background-Request": "1" } }); // a sign-in redirect is an answer, not something to follow
     let body = null;
     try { body = await r.json(); } catch { /* not JSON */ }
     return { code: r.status, body };
@@ -483,9 +486,9 @@
   async function refresh() {
     if (busy) return;
     busy = true; $("chk").disabled = true;
-    const liveP = probe("/health/live").then(x => x.code, () => "—"); // the real answer, or a dash when nothing answers
+    const liveP = probe("live").then(x => x.code, () => "—"); // the real answer, or a dash when nothing answers
     try {
-      const [r, e, d] = await Promise.all([probe("/health/ready"), probe("/health/external"), probe("/health/details").catch(() => null)]);
+      const [r, e, d] = await Promise.all([probe("ready"), probe("external"), probe("details").catch(() => null)]);
       if (!isHealth(r) || !isHealth(e)) throw new Error("not a health response");
       const admin = isHealth(d); // 200 or 503 with a body; 401/403/redirect means the anonymous view
       const out = admin ? d.body.checks : {};
