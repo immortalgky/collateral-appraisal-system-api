@@ -61,33 +61,6 @@ public class GetDecisionSummaryQueryHandler(
             ORDER BY ap.SequenceNumber, CONVERT(char(36), ap.Id)
             """;
 
-        // Query 4: Approval list
-        const string approvalSql = """
-            SELECT
-                c.CommitteeName,
-                'Approved' AS ReviewStatus,
-                ar.Id AS ReviewId,
-                cm.Id AS CommitteeMemberId,
-                cm.MemberName,
-                cm.Role,
-                cv.Vote,
-                CASE
-                    WHEN cv.Vote IS NULL THEN 'Pending'
-                    WHEN cv.Vote = 'Approve' THEN 'Agree'
-                    WHEN cv.Vote = 'Reject' THEN 'Disagree'
-                    WHEN cv.Vote = 'RouteBack' THEN 'Route Back'
-                    ELSE cv.Vote
-                END AS VoteLabel,
-                cv.Comments AS Remark,
-                cv.VotedAt
-            FROM appraisal.AppraisalReviews ar
-            JOIN appraisal.Committees c ON c.Id = ar.CommitteeId
-            JOIN appraisal.CommitteeMembers cm ON cm.CommitteeId = c.Id AND cm.IsActive = 1
-            LEFT JOIN appraisal.CommitteeVotes cv ON cv.ReviewId = ar.Id AND cv.CommitteeMemberId = cm.Id
-            WHERE ar.AppraisalId = @AppraisalId
-            ORDER BY cm.MemberName
-            """;
-
         // Query 5: Appraisal date — appraisal.ValuationAnalyses.ValuationDate, falling back to the
         // most recent non-cancelled appointment when that row does not exist yet. Same expression
         // as the 360 detail view, the printed book, history search and the AS400 result APIs.
@@ -119,7 +92,6 @@ public class GetDecisionSummaryQueryHandler(
         var condoGovernmentPrices = (await connectionFactory.QueryAsync<CondoGovernmentPriceQueryRow>(condoGovPriceSql, param))
             .Select(r => new CondoGovernmentPriceRow(r.TitleNumber, r.RoomNumber, r.UsableArea, r.IsMissingFromSurvey, r.GovernmentPricePerSqm, r.GovernmentPrice))
             .ToList();
-        var approvalRows = (await connectionFactory.QueryAsync<ApprovalRow>(approvalSql, param)).ToList();
         var appraisalDate = await connectionFactory.QueryFirstOrDefaultAsync<DateTime?>(appraisalDateSql, param);
 
         // Stored decision
@@ -151,16 +123,6 @@ public class GetDecisionSummaryQueryHandler(
         // default, and for block also -> project assumption) happens in the Build*ResultAsync methods.
         var forceSaleRateOverride = valuationReview?.ForceSaleRate;
 
-        // Build approval list
-        string? committeeName = approvalRows.Count > 0 ? approvalRows[0].CommitteeName : null;
-        string? reviewStatus = approvalRows.Count > 0 ? approvalRows[0].ReviewStatus : null;
-        Guid? reviewId = approvalRows.Count > 0 ? approvalRows[0].ReviewId : null;
-        var approvalList = approvalRows.Count > 0
-            ? approvalRows.Select(r => new DecisionApprovalListItem(
-                r.CommitteeMemberId, r.MemberName, r.Role,
-                r.Vote, r.VoteLabel, r.Remark, r.VotedAt)).ToList()
-            : null;
-
         if (isBlock)
         {
             return await BuildBlockResultAsync(
@@ -176,10 +138,6 @@ public class GetDecisionSummaryQueryHandler(
                 forceSellingPriceReview,
                 buildingInsuranceReview,
                 forceSaleRateOverride,
-                committeeName,
-                reviewStatus,
-                reviewId,
-                approvalList,
                 decision,
                 appraisalDate,
                 cancellationToken);
@@ -200,10 +158,6 @@ public class GetDecisionSummaryQueryHandler(
             buildingInsuranceReview,
             machineryInsuranceReview,
             forceSaleRateOverride,
-            committeeName,
-            reviewStatus,
-            reviewId,
-            approvalList,
             decision,
             appraisalDate,
             cancellationToken);
@@ -224,10 +178,6 @@ public class GetDecisionSummaryQueryHandler(
         decimal? buildingInsuranceReview,
         decimal? machineryInsuranceReview,
         decimal? forceSaleRateOverride,
-        string? committeeName,
-        string? reviewStatus,
-        Guid? reviewId,
-        List<DecisionApprovalListItem>? approvalList,
         AppraisalDecision? decision,
         DateTime? appraisalDate,
         CancellationToken cancellationToken)
@@ -287,10 +237,6 @@ public class GetDecisionSummaryQueryHandler(
             ForceSellingPriceReview: forceSellingPriceReview,
             BuildingInsuranceReview: buildingInsuranceReview,
             MachineryInsuranceReview: machineryInsuranceReview,
-            CommitteeName: committeeName,
-            ReviewStatus: reviewStatus,
-            ReviewId: reviewId,
-            ApprovalList: approvalList,
             DecisionId: decision?.Id,
             IsPriceVerified: decision?.IsPriceVerified,
             ConditionType: decision?.ConditionType,
@@ -331,10 +277,6 @@ public class GetDecisionSummaryQueryHandler(
         decimal? forceSellingPriceReview,
         decimal? buildingInsuranceReview,
         decimal? forceSaleRateOverride,
-        string? committeeName,
-        string? reviewStatus,
-        Guid? reviewId,
-        List<DecisionApprovalListItem>? approvalList,
         AppraisalDecision? decision,
         DateTime? appraisalDate,
         CancellationToken cancellationToken)
@@ -474,10 +416,6 @@ public class GetDecisionSummaryQueryHandler(
             TotalAppraisalPriceReview: totalAppraisalPriceReview,
             ForceSellingPriceReview: forceSellingPriceReview,
             BuildingInsuranceReview: buildingInsuranceReview,
-            CommitteeName: committeeName,
-            ReviewStatus: reviewStatus,
-            ReviewId: reviewId,
-            ApprovalList: approvalList,
             DecisionId: decision?.Id,
             IsPriceVerified: decision?.IsPriceVerified,
             ConditionType: decision?.ConditionType,
@@ -881,18 +819,5 @@ public class GetDecisionSummaryQueryHandler(
         decimal TotalAppraisalPrice,
         decimal ForceSellingPrice,
         decimal BuildingInsurance
-    );
-
-    private record ApprovalRow(
-        string CommitteeName,
-        string ReviewStatus,
-        Guid ReviewId,
-        Guid CommitteeMemberId,
-        string MemberName,
-        string Role,
-        string? Vote,
-        string VoteLabel,
-        string? Remark,
-        DateTime? VotedAt
     );
 }
