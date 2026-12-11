@@ -35,12 +35,6 @@ public record GetDecisionSummaryResult(
     decimal? ForceSellingPriceReview,
     decimal? BuildingInsuranceReview,
 
-    // Committee Approval
-    string? CommitteeName,
-    string? ReviewStatus,
-    Guid? ReviewId,
-    IReadOnlyList<DecisionApprovalListItem>? ApprovalList,
-
     // Stored Decision fields
     Guid? DecisionId,
     bool? IsPriceVerified,
@@ -113,16 +107,6 @@ public record CondoGovernmentPriceRow(
     bool? IsMissingFromSurvey,
     decimal? GovernmentPricePerSqm,
     decimal? GovernmentPrice
-);
-
-public record DecisionApprovalListItem(
-    Guid CommitteeMemberId,
-    string MemberName,
-    string Role,
-    string? Vote,
-    string VoteLabel,
-    string? Remark,
-    DateTime? VotedAt
 );
 
 public record BlockApproachMatrixRow(
