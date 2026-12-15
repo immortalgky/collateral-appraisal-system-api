@@ -103,9 +103,15 @@ SELECT
     END                                                                     AS Longitude,
 
     -- ── NumberOfFloors number when building or condo NumberOfFloors is non-empty ─
-    CASE 
-        WHEN COALESCE(cad.NumberOfFloors, bad.NumberOfFloors) IS NOT NULL
-            THEN 1 ELSE 0 
+    CASE
+    WHEN COALESCE(cad.NumberOfFloors, bad.NumberOfFloors) IS NOT NULL THEN 1
+        WHEN bad.Id IS NOT NULL
+        AND EXISTS     (SELECT 1 FROM appraisal.BuildingDepreciationDetails d
+                        WHERE d.BuildingAppraisalDetailId = bad.Id)
+        AND NOT EXISTS (SELECT 1 FROM appraisal.BuildingDepreciationDetails d
+                        WHERE d.BuildingAppraisalDetailId = bad.Id AND d.IsBuilding = 1)
+            THEN 1
+        ELSE 0
     END                                                                     AS NumberOfFloors,
 
     -- ── Land identity (from LandAppraisalDetails; 0 for non-condo) ─
