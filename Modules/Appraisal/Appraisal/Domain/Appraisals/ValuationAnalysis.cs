@@ -102,4 +102,38 @@ public class ValuationAnalysis : Entity<Guid>
 
         ForceSaleRate = rate;
     }
+
+    /// <summary>
+    /// Admin data correction of a Completed appraisal (CorrectValuationData): overwrites the stored columns with
+    /// the corrected values. Deliberately derives nothing: unlike <see cref="UpdateSummary"/> it is never driven by
+    /// a recompute, so the other approved figures stay as they were and the admin owns any inconsistency between
+    /// them (e.g. AppraisedValue changed, ForcedSaleValue not).
+    /// </summary>
+    public void ApplyCorrection(
+        string valuationApproach,
+        DateTime valuationDate,
+        decimal appraisedValue,
+        decimal? forcedSaleValue,
+        decimal? insuranceValue,
+        decimal? machineryInsuranceValue,
+        decimal? forceSaleRate,
+        string currency,
+        string? appraiserOpinion,
+        string? valuationNotes)
+    {
+        // Guarded only when it changes: a stored rate that breaks today's rule (migrated data) must not block a
+        // correction of another column.
+        if (forceSaleRate != ForceSaleRate)
+            SetForceSaleRate(forceSaleRate);
+
+        ValuationApproach = valuationApproach;
+        ValuationDate = valuationDate;
+        AppraisedValue = appraisedValue;
+        ForcedSaleValue = forcedSaleValue;
+        InsuranceValue = insuranceValue;
+        MachineryInsuranceValue = machineryInsuranceValue;
+        Currency = currency;
+        AppraiserOpinion = appraiserOpinion;
+        ValuationNotes = valuationNotes;
+    }
 }
