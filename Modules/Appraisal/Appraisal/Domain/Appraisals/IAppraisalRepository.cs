@@ -52,6 +52,9 @@ public interface IAppraisalRepository : IRepository<Appraisal, Guid>
 
     /// <summary>Adds a suspend/reactivate audit row; saved with the appraisal.</summary>
     void AddSuspensionLog(AppraisalSuspensionLog log);
+
+    /// <summary>The appraisal's valuation row (1:1), tracked, or null when it has not been priced yet.</summary>
+    Task<ValuationAnalysis?> GetValuationAnalysisAsync(Guid appraisalId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

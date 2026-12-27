@@ -2,11 +2,13 @@ namespace Appraisal.Domain.Appraisals;
 
 /// <summary>
 /// Append-only record of one admin data correction on a closed appraisal — the single history the data
-/// correction page shows. Two kinds of row share it:
+/// correction page shows. Several kinds of row share it:
 /// - property corrections (AppraisalPropertyId set), written by CorrectPropertyData;
 /// - document-level entries (AppraisalPropertyId null, PropertyType <see cref="DocumentEntryType"/>),
 ///   written by CorrectAppraisalDocuments and by a reasoned summary regeneration. Joins and reports that
-///   assume a property must allow for these.
+///   assume a property must allow for these;
+/// - valuation entries (AppraisalPropertyId null, PropertyType <see cref="ValuationEntryType"/>), written by
+///   CorrectValuationData.
 ///
 /// Deliberately NOT an <see cref="Entity{TId}"/>: audit rows are never updated, so the
 /// CreatedBy/UpdatedBy machinery of AuditableEntityInterceptor would only add noise. The actor and
@@ -54,6 +56,7 @@ public class AppraisalPropertyCorrectionLog
     public const string ProjectModelEntryType = "PROJECT_MODEL";
     public const string ProjectTowerEntryType = "PROJECT_TOWER";
     public const string ProjectUnitPriceEntryType = "PROJECT_UNIT_PRICE";
+    public const string ValuationEntryType = "VALUATION";
 
     private AppraisalPropertyCorrectionLog()
     {
@@ -101,4 +104,15 @@ public class AppraisalPropertyCorrectionLog
         string changedBy,
         DateTime changedAt) =>
         new(appraisalId, null, entryType, changedFields, reason, changedBy, changedAt) { TargetId = targetId };
+
+    /// <summary>
+    /// Entry for a correction of the appraisal's valuation row (ValuationAnalyses). The keys of
+    /// <paramref name="changedFields"/> are <c>Valuation.{Column}</c>.
+    /// </summary>
+    public static AppraisalPropertyCorrectionLog ForValuation(
+        Guid appraisalId,
+        string changedFields,
+        string reason,
+        string changedBy,
+        DateTime changedAt) => new(appraisalId, null, ValuationEntryType, changedFields, reason, changedBy, changedAt);
 }

@@ -108,6 +108,12 @@ public class AppraisalRepository(AppraisalDbContext dbContext, ISqlConnectionFac
     public void AddSuspensionLog(AppraisalSuspensionLog log) => _dbContext.AppraisalSuspensionLogs.Add(log);
 
     /// <inheritdoc />
+    public async Task<Domain.Appraisals.ValuationAnalysis?> GetValuationAnalysisAsync(Guid appraisalId, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.ValuationAnalyses.FirstOrDefaultAsync(a => a.AppraisalId == appraisalId, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<AppraisalSummary>> GetSummariesAsync(
         IReadOnlyList<Guid> appraisalIds,
         CancellationToken cancellationToken = default)
